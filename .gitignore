@@ -147,3 +147,23 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# DJ Setlist Explorer: private catalog/audio
+*.xml
+*.m3u
+*.m3u8
+*.pls
+*.mp3
+*.wav
+*.aiff
+*.aif
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.opus
+private/
+user-data/
+local-library/
+*snapshot*.html
+*Saved_Setlist*.html
