@@ -16,7 +16,16 @@ A local-first DJ set-planning tool that builds and edits setlists from a DJ's Re
 - Refresh unlocked tracks and restore previous generations
 - Save a self-contained HTML snapshot to continue offline
 
-The existing prototype is **not yet committed** because it embeds a real, private Rekordbox catalog. Before importing the application code, we must separate the program from user data and replace all personal tracks with **synthetic test fixtures**.
+The sanitized development baseline is in `src/alpha.html`. It starts with an empty catalog and no saved personal preferences. The original working alpha remains unchanged outside Git because it embeds a private catalog. Build and test instructions, exact changes, verification and known defects are in [docs/ALPHA_BASELINE.md](docs/ALPHA_BASELINE.md).
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+`npm run build` generates `dist/dj-setlist-explorer.html`; `npm run build:demo` generates a separate, clearly labeled fictional demo. Open either HTML directly offline. Generated output and user snapshots are never committed. This baseline retains known alpha defects and is not a tester-ready release.
 
 ## Alpha priorities
 

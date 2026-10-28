@@ -1,0 +1,177 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from '../../scripts/build-offline.mjs';
+import { makeCatalog, toXml } from '../helpers/synthetic.mjs';
+let browser, cleanUrl, demoUrl, temp;
+before(async () => {
+  cleanUrl = (await build()).href; demoUrl = (await build({ demo: true })).href;
+  temp = await mkdtemp(join(tmpdir(), 'dj-synthetic-tests-'));
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+});
+after(async () => { await browser?.close(); if (temp) await rm(temp, { recursive: true, force: true }); });
+async function open(t, url = demoUrl, { storageDenied = false } = {}) {
+  const context = await browser.newContext({ acceptDownloads: true, offline: true });
+  const requests = [], errors = [];
+  await context.route(/^https?:\/\//, route => { requests.push(route.request().url()); return route.abort(); });
+  if (storageDenied) await context.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('synthetic storage denied'); } });
+    Object.defineProperty(window, 'indexedDB', { get() { throw new Error('synthetic database denied'); } });
+  });
+  context.setDefaultTimeout(10000);
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await page.locator('#libraryImportCount').waitFor();
+  t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'No unhandled application errors'); assert.deepEqual(requests, [], 'No app network requests'); });
+  return page;
+}
+const ids = page => page.evaluate(() => playlist.map(t => t.id));
+const fixture = name => fileURLToPath(new URL(`../fixtures/synthetic/${name}`, import.meta.url));
+async function importXml(page, name, count) {
+  await page.locator('#newXmlFile').setInputFiles(fixture(name));
+  await page.waitForFunction(n => library.length === n, count);
+  await page.waitForFunction(() => document.querySelector('#libraryImportMessage').textContent.includes('ACTIVE LIBRARY VERIFIED'));
+}
+async function save(page, name) {
+  const download = page.waitForEvent('download');
+  await page.locator('#saveUpdatedHtml').click();
+  const file = await download;
+  const path = join(temp, name);await file.saveAs(path);return path;
+}
+
+test('clean file:// build starts empty, has all eleven controls and works without storage', async t => {
+  const page = await open(t, cleanUrl, { storageDenied: true });
+  assert.equal(await page.evaluate(() => library.length), 0);
+  assert.equal(await page.locator('#profiles input').count(), 11);
+  assert.equal(await page.locator('#tbody tr').count(), 0);
+  assert.match(await page.locator('#libraryImportOrigin').innerText(), /No library imported/);
+  await importXml(page, 'local.xml', 36);
+  assert.match(await page.locator('#libraryImportMessage').innerText(), /could not store/);
+  const path = await save(page, 'storage-denied.html');
+  const reopened = await open(t, pathToFileURL(path).href, { storageDenied: true });
+  assert.deepEqual(await ids(reopened), await ids(page));
+});
+test('real DOMParser import replaces catalog, excludes streams, undo and malformed input retain previous catalog', async t => {
+  const page = await open(t);
+  await importXml(page, 'local.xml', 36);
+  const before = await ids(page);
+  for (const name of ['malformed.xml', 'empty.xml', 'count-mismatch.xml']) {
+    await page.locator('#newXmlFile').setInputFiles(fixture(name));
+    await page.waitForFunction(() => document.querySelector('#libraryImportMessage').classList.contains('error'));
+    assert.equal(await page.evaluate(() => library.length), 36);
+    assert.deepEqual(await ids(page), before);
+  }
+  await importXml(page, 'mixed.xml', 7);
+  assert.equal(await page.evaluate(() => library.some(t => t.stream)), false);
+  assert.equal(await page.evaluate(() => library.find(t => t.id === '6').title), 'Synthetic 夜 & 星 <demo> "one"');
+  await page.locator('#undoXmlImport').click();
+  assert.equal(await page.evaluate(() => library.length), 36);
+  await page.locator('.advanced-library summary').click();
+  await page.locator('#allowStreams').check();
+  await importXml(page, 'mixed.xml', 8);
+  assert.equal(await page.evaluate(() => library.filter(t => t.stream).length), 1);
+});
+test('all eleven profile controls preserve golden recommendation orders and chart rendering', async t => {
+  const page = await open(t);
+  const golden = JSON.parse(await readFile(new URL('../fixtures/synthetic/generation-golden.json', import.meta.url)));
+  for (const [profile, expected] of Object.entries(golden)) {
+    await page.locator(`#profiles input[value="${profile}"]`).check();
+    assert.deepEqual(await ids(page), expected, profile);
+    assert.equal(await page.locator('#chart polyline').count(), 2);
+    assert.ok((await page.locator('#profileExplanation').innerText()).length > 5);
+  }
+});
+test('artist guidance and JSON preference export/import retain fictional references', async t => {
+  const page = await open(t);
+  await page.locator('#artistSearch').fill('Fictional Producer 01');
+  await page.locator('#artistAdd').click();
+  assert.equal(await page.locator('#artistChips .artist-chip').count(), 1);
+  await page.locator('#styles [data-style="explore"]').click();
+  const download = page.waitForEvent('download');await page.locator('#exportArtistPrefs').click();
+  const path = join(temp, 'synthetic-preferences.json');await (await download).saveAs(path);
+  await page.locator('#clearArtists').click();
+  await page.locator('#importArtistPrefs').setInputFiles(path);
+  await page.waitForFunction(() => cfg.preferredArtists.length === 1);
+  assert.deepEqual(await page.evaluate(() => cfg.preferredArtists), ['Fictional Producer 01']);
+});
+test('swap suggestion, pin, undo, library search, add/remove and edit undo', async t => {
+  const page = await open(t);const original = await ids(page);
+  await page.locator('[data-swap-slot="3"]').click();
+  await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();
+  assert.equal(await page.evaluate(() => cfg.pins.length), 1);
+  assert.notEqual((await ids(page))[3], original[3]);
+  await page.locator('#undoSwap').click();assert.deepEqual(await ids(page), original);
+  await page.locator('#findTrack').fill('Synthetic Track');
+  await page.locator('#catalogue [data-add-track]:not([disabled])').first().click();
+  await page.locator('#confirmAdd').click();assert.equal((await ids(page)).length, 26);
+  await page.locator('[data-remove-slot="3"]').click();assert.equal((await ids(page)).length, 25);
+  await page.locator('#undoOrder').click();assert.equal((await ids(page)).length, 26);
+});
+test('manual selector and arrows preserve order across variation; moved-anchor rebuild restores exactly', async t => {
+  const page = await open(t);const original = await ids(page);
+  await page.locator('[data-move-index="0"]').selectOption('4');
+  assert.equal((await ids(page))[4], original[0]);
+  const manual = await ids(page);
+  await page.locator('#reroll').click();assert.deepEqual(await ids(page), manual);
+  await page.locator('#suggestMoveNeighbors').click();
+  assert.equal(await page.locator('.move-neighbor').count(), 2);
+  await page.locator('#reflowAroundMoved').click();assert.equal((await ids(page))[4], original[0]);
+  await page.locator('#restoreReflow').click();assert.deepEqual(await ids(page), manual);
+  await page.locator('[data-shift="-1"][data-index="4"]').click();assert.equal((await ids(page))[3], original[0]);
+  await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), manual);
+});
+test('Keep Song and fixed slot survive refresh; restore returns exact set and all-protected is no-op', async t => {
+  const page = await open(t);
+  let before = await ids(page);const fixed = before[3];
+  await page.locator(`[data-lock-track="${fixed}"]`).selectOption('position');
+  before = await ids(page);const kept = before[7];
+  await page.locator(`[data-lock-track="${kept}"]`).selectOption('keep');
+  before = await ids(page);
+  await page.locator('#refreshOrder').click();
+  await page.waitForFunction(() => !refreshBusy);
+  const after = await ids(page);assert.equal(after[3], fixed);assert.ok(after.includes(kept));
+  assert.ok(after.some(id => !before.includes(id)));
+  await page.locator('#restoreFullSet').click();assert.deepEqual(await ids(page), before);
+  await page.evaluate(() => { cfg.locks = playlist.map((t, i) => ({ id: t.id, mode: 'position', slot: i, position: i / (playlist.length - 1) })); render(); });
+  const protectedSet = await ids(page);
+  await page.locator('#refreshAll').click();assert.deepEqual(await ids(page), protectedSet);
+  assert.match(await page.locator('#refreshResult').innerText(), /All .* protected/);
+});
+test('manual energy rating and exact automatic HTML snapshot round-trip offline', async t => {
+  const page = await open(t);
+  const id = (await ids(page))[0];await page.locator(`[data-energy-track="${id}"]`).selectOption('8');
+  const keptId = (await ids(page))[0];
+  await page.locator(`[data-lock-track="${keptId}"]`).selectOption('keep');
+  const before = await ids(page);
+  const path = await save(page, 'automatic.html');
+  const reopened = await open(t, pathToFileURL(path).href);
+  assert.deepEqual(await ids(reopened), before);
+  assert.equal(await reopened.evaluate(id => cfg.energyRatings[id], id), 8);
+  assert.equal(await reopened.evaluate(id => selectedLock(id).mode, keptId), 'keep');
+});
+test('manual HTML snapshot and previous-HTML migration preserve order without replacing active XML', async t => {
+  const page = await open(t);
+  await page.locator('[data-move-index="0"]').selectOption('4');
+  const before = await ids(page);
+  const path = await save(page, 'manual.html');
+  const reopened = await open(t, pathToFileURL(path).href);assert.deepEqual(await ids(reopened), before);
+  const target = await open(t, cleanUrl);
+  // Different catalog size, same fictional identity namespace for legacy ID matching.
+  await target.locator('#newXmlFile').setInputFiles({ name: 'synthetic-target.xml', mimeType: 'application/xml', buffer: Buffer.from(toXml(makeCatalog(200))) });
+  await target.waitForFunction(() => library.length === 200);
+  await target.locator('#oldHtmlFile').setInputFiles(path);
+  await target.waitForFunction(() => document.querySelector('#libraryImportMessage').textContent.includes('WITHOUT changing your active library'));
+  assert.equal(await target.evaluate(() => library.length), 200);assert.deepEqual(await ids(target), before);
+});
+test('CSV download matches current set and includes fictional metadata only', async t => {
+  const page = await open(t);const download = page.waitForEvent('download');
+  await page.locator('#download').click();const path = join(temp, 'synthetic-set.csv');await (await download).saveAs(path);
+  const csv = await readFile(path, 'utf8');assert.match(csv, /Synthetic Track/);assert.match(csv, /Fictional Producer/);
+  assert.equal(csv.split('\r\n').length, (await ids(page)).length + 1);
+});
