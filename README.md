@@ -1,2 +1,46 @@
-# dj-setlist-explorer
-An intelligent DJ setlist builder featuring energy-based programming, harmonic mixing, artist-inspired recommendations, and Rekordbox integration.
+# DJ Setlist Explorer
+
+**Status:** Private alpha — under active development. Not yet suitable for public release.
+
+A local-first DJ set-planning tool that builds and edits setlists from a DJ's Rekordbox XML library. The goal is **musically convincing, playable sets**, not merely harmonic or BPM-compatible playlists.
+
+## Alpha capabilities (from the current standalone prototype)
+
+- Import Rekordbox XML and inspect the active catalog
+- Automatically exclude Apple Music streaming references from the default playable library
+- Build sets using selected DJs, genre direction, BPM targets, and duration
+- Select from 11 energy-progression profiles
+- Review an energy chart and set-progression warnings
+- Swap, insert, reorder, and remove tracks
+- **Keep Song (can move)** and **Lock Position** constraints
+- Refresh unlocked tracks and restore previous generations
+- Save a self-contained HTML snapshot to continue offline
+
+The existing prototype is **not yet committed** because it embeds a real, private Rekordbox catalog. Before importing the application code, we must separate the program from user data and replace all personal tracks with **synthetic test fixtures**.
+
+## Alpha priorities
+
+1. Separate UI, generator, importer, scoring, set editor, and persistence
+2. Fix and regression-test imports, saving/restoring, and both lock modes
+3. Improve energy and transition ranking without over-relying on BPM, key, or genre
+4. Model realistic set timing and track overlap
+5. Add safe XML/M3U export workflows and named set saving
+6. Build a tester-ready, private alpha with clear onboarding and bug reporting
+
+See [docs/ALPHA_ROADMAP.md](docs/ALPHA_ROADMAP.md).
+
+## Privacy and data safety
+
+Do **not** commit any personal Rekordbox XML exports, private library snapshots, audio files, playlist exports, or user data. In particular, do not commit the existing large HTML snapshot; it contains a private music catalog even though it has no audio files. Commit only sanitized application code and synthetic fixtures. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Development approach
+
+- Keep the **standalone HTML export** as a supported deliverable for offline DJs.
+- Develop and test the source as a maintainable application, not by repeatedly patching a massive generated HTML file.
+- Use changes reviewed in pull requests and automated regression tests.
+- Preserve the last working alpha version outside this repository until a sanitized, equivalent build is validated.
+- Do not assume XML metadata can accurately measure sonic energy, vocals, breakdowns, or mix-in/mix-out points.
+
+## License
+
+No open-source license has been granted. This repository is currently private.
