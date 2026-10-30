@@ -1,0 +1,11 @@
+/* Regenerate the entire set without changing the user's preferred music settings. */
+.refresh-help{font-size:12px;color:#b9c0cb;line-height:1.55;margin-top:8px}
+.refresh-bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:12px 14px;border:1px solid #4c4661;background:#1b1725;border-radius:10px;margin:12px 0}
+.refresh-bar .refresh-caption{flex:1;min-width:200px;color:#c7c0d6;font-size:12px}
+#refreshAll,#refreshOrder{background:#cdb8ff;color:#191124;border:1px solid #e0d1ff;font-weight:750}
+#refreshAll:hover,#refreshOrder:hover{background:#e2d5ff}
+#restoreFullSet:disabled{opacity:.42;cursor:not-allowed}
+.refresh-help[data-state="success"]{border:1px solid #3a7168;background:#112420;color:#9fe1d5;border-radius:8px;padding:9px 11px}
+.refresh-help[data-state="warning"]{border:1px solid #84683b;background:#2b2114;color:#f3d49e;border-radius:8px;padding:9px 11px}
+.refresh-help[data-state="error"]{border:1px solid #a44d5a;background:#301820;color:#ffb9c3;border-radius:8px;padding:9px 11px}
+.refresh-help[data-state="loading"]{border:1px solid #766a98;background:#211b34;color:#d6c8ff;border-radius:8px;padding:9px 11px}

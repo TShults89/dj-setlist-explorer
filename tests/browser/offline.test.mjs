@@ -175,3 +175,66 @@ test('CSV download matches current set and includes fictional metadata only', as
   const csv = await readFile(path, 'utf8');assert.match(csv, /Synthetic Track/);assert.match(csv, /Fictional Producer/);
   assert.equal(csv.split('\r\n').length, (await ids(page)).length + 1);
 });
+
+test('real mouse pointer reorder and cancellation preserve membership and undo', async t => {
+  const page = await open(t);const original = await ids(page);
+  const handle = page.locator('#tbody tr').nth(0).locator('.drag-handle');
+  await handle.scrollIntoViewIfNeeded();
+  const from = await handle.boundingBox();
+  const target = await page.locator('#tbody tr').nth(2).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 20, target.y + target.height / 2, { steps: 10 });
+  await page.mouse.up();
+  const moved = await ids(page);
+  assert.equal(moved[2], original[0]);
+  assert.deepEqual([...moved].sort(), [...original].sort());
+  await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), original);
+  await page.locator('#tbody tr').nth(0).locator('.drag-handle').scrollIntoViewIfNeeded();
+  const cancelled = await page.locator('#tbody tr').nth(0).locator('.drag-handle').boundingBox();
+  await page.mouse.move(cancelled.x + cancelled.width / 2, cancelled.y + cancelled.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
+  await page.mouse.up();
+  assert.equal(await page.evaluate(() => pointerReorder), null);
+  assert.deepEqual(await ids(page), original);
+});
+
+test('native drag/drop event wiring reorders once and clears transient state', async t => {
+  const page = await open(t);const original = await ids(page);
+  await page.evaluate(() => {
+    const rows = document.querySelectorAll('#tbody tr'), dataTransfer = new DataTransfer();
+    rows[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+    rows[3].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+    rows[3].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+    document.querySelector('#tbody tr').dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+  });
+  assert.equal((await ids(page))[3], original[0]);
+  assert.equal(await page.evaluate(() => dragOrigin), null);
+  assert.equal(await page.locator('#tbody .drop-target,#tbody .dragging').count(), 0);
+  await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), original);
+});
+
+test('all profiles at 60/90/120 minutes retain deterministic selection across saved-file generations', async t => {
+  const page = await open(t);
+  const profiles = await page.evaluate(() => Object.keys(shapes));
+  for (const duration of [60, 90, 120]) {
+    await page.locator(`#presets [data-dur="${duration}"]`).click();
+    for (const profile of profiles) {
+      await page.locator(`#profiles input[value="${profile}"]`).check();
+      const actual = await ids(page);
+      const expected = await page.evaluate(() => generate().map(t => t.id));
+      assert.deepEqual(actual, expected, `${duration}/${profile}`);
+      assert.equal(actual.length, Math.round(duration / 3.6));
+      assert.equal(new Set(actual).size, actual.length);
+    }
+  }
+  const before = await ids(page);
+  const first = await open(t, pathToFileURL(await save(page, 'first-generation.html')).href);
+  assert.deepEqual(await ids(first), before);
+  const second = await open(t, pathToFileURL(await save(first, 'second-generation.html')).href);
+  assert.deepEqual(await ids(second), before);
+  assert.equal(await second.evaluate(() => cfg.duration), 120);
+  assert.equal(await second.evaluate(() => cfg.profile), 'closing');
+  assert.equal(await second.locator('script#appLogic').count(), 1);
+});

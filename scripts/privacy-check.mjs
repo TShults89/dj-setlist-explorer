@@ -3,6 +3,7 @@ import { readFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCatalog, fixtureFiles } from '../tests/helpers/synthetic.mjs';
+import { assembleSource } from './assemble-source.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixturePrefix = 'tests/fixtures/synthetic/';
 const encode = value => JSON.stringify(value);
@@ -17,7 +18,7 @@ export function auditHtml(content, { demo = false } = {}) {
 export function auditFile(path, content) {
   if (/\.(?:mp3|wav|aiff?|flac|m4a|aac|ogg|opus|m3u8?|pls|csv)$/i.test(path)) throw new Error(`Private media/export type: ${path}`);
   if (/(?:^|\/)(?:private|user-data|local-library|private-reference|upload)(?:\/|$)/.test(path)) throw new Error(`Private directory: ${path}`);
-  if (/\.(?:html|xml)$/i.test(path) && path !== 'src/alpha.html' && !Object.hasOwn(fixtureFiles(), path.slice(fixturePrefix.length))) throw new Error(`Unapproved HTML/XML: ${path}`);
+  if (/\.(?:html|xml)$/i.test(path) && path !== 'src/template.html' && !Object.hasOwn(fixtureFiles(), path.slice(fixturePrefix.length))) throw new Error(`Unapproved HTML/XML: ${path}`);
   if (/\.xml$/i.test(path)) {
     if (!path.startsWith(fixturePrefix) || fixtureFiles()[path.slice(fixturePrefix.length)] !== content) throw new Error(`XML is not an exact synthetic fixture: ${path}`);
   }
@@ -33,9 +34,10 @@ export function auditFile(path, content) {
     };
     inspect(JSON.parse(content));
   }
-  if (path === 'src/alpha.html') auditHtml(content);
 }
 export function checkRepository() {
+  // Validate the complete executable source even if dist is missing or stale.
+  auditHtml(assembleSource());
   const paths = [...new Set(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean))];
   for (const path of paths) {
     const full = resolve(root, path);
