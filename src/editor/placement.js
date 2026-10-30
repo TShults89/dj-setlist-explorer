@@ -33,14 +33,14 @@ function openAddPicker(trackId){const t=library.find(x=>String(x.id)===String(tr
  addCandidate=t;addPreviousFocus=document.activeElement;const picks=getPlacementChoices(t),options=document.getElementById('addPosition');
  document.getElementById('addTitle').textContent='Where should it go?';
  document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${t.bpm} BPM · ${camel(t.key)||t.key||'Unknown key'}`;
- options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}">Position ${i+1} · ${i===0?'Before '+(playlist[0]?.title||'start'):i===playlist.length?'After '+playlist[i-1].title:'After '+playlist[i-1].title}</option>`).join('');
+ options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}">Position ${i+1} · ${i===0?'Before '+escapeHTML(playlist[0]?.title||'start'):i===playlist.length?'After '+escapeHTML(playlist[i-1].title):'After '+escapeHTML(playlist[i-1].title)}</option>`).join('');
  const best=picks.slice(0,3);document.getElementById('addPlacements').innerHTML=best.map((p,j)=>`<button type="button" class="placement-option" data-recommended-position="${p.index}"><div><strong>${j===0?'★ Best fit':`Option ${j+1}`} · Position ${p.index+1}</strong><small>${escapeHTML(p.details)}</small></div></button>`).join('');
  options.value=String(picks[0].index);showPositionDetail();document.getElementById('addBackdrop').hidden=false;document.body.style.overflow='hidden';document.getElementById('closeAdd').focus();
 }
 function closeAddPicker(){document.getElementById('addBackdrop').hidden=true;document.body.style.overflow='';addCandidate=null;if(addPreviousFocus&&addPreviousFocus.isConnected)addPreviousFocus.focus()}
 function confirmAddPicker(){const t=addCandidate;if(!t)return;const reason=addEligibility(t);if(reason){document.getElementById('addPlacementReason').textContent='Cannot add: '+reason;return;}
  const i=Number(document.getElementById('addPosition').value);if(!Number.isInteger(i)||i<0||i>playlist.length)return;
- const next=playlist.map(t=>String(t.id));next.splice(i,0,String(t.id));closeAddPicker();manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.');
+ const next=playlist.map(t=>String(t.id));next.splice(i,0,String(t.id));closeAddPicker();if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.'))return;
  const row=document.querySelectorAll('#tbody tr')[i];if(row){row.classList.add('just-added');row.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>row.classList.remove('just-added'),2300);}}
 function renderManualState(){const active=Array.isArray(cfg.manualOrder),missing=active?cfg.manualOrder.length-manualTracks().length:0;
  document.getElementById('orderStatus').textContent=active?'Manual running order · '+playlist.length+' tracks'+(missing?' · '+missing+' missing after library update':''):'Automatic running order';

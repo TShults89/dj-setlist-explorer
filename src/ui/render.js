@@ -1,16 +1,6 @@
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function stamp(m){let s=Math.round(m*60);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-function render(){const edited=manualTracks();if(edited&&edited.length){buildProfiles();lastPool=filterPool();playlist=edited;
- const pinById=new Map(pinSnapshot().map(p=>[p.id,p]));currentPinSlots=new Map(playlist.map((t,i)=>[i,pinById.has(String(t.id))?{track:t,pin:pinById.get(String(t.id))}:null]).filter(v=>v[1]));
- }else if(autoSnapshot&&autoSnapshotFingerprint===selectionFingerprint()){
-  const byId=new Map(library.map(t=>[String(t.id),t]));
-  const saved=autoSnapshot.map(id=>byId.get(id)).filter(Boolean);
-  if(saved.length===autoSnapshot.length){
-   buildProfiles();lastPool=filterPool();playlist=saved;
-   const pins=pinSnapshot(),byPin=new Map(pins.map(v=>[v.id,v]));
-   currentPinSlots=new Map(playlist.flatMap((t,i)=>byPin.has(String(t.id))?[[i,{track:t,pin:byPin.get(String(t.id)),mode:'position'}]]:[]));
-  }else{clearAutoSnapshot();playlist=generate();}
- }else{clearAutoSnapshot();playlist=generate();}const n=playlist.length;const $=s=>document.querySelector(s);
+function render(){const n=playlist.length;const $=s=>document.querySelector(s);
  renderArtists();updateDiscoveryInfo();document.getElementById('profileExplanation').textContent=profileDescriptions[cfg.profile]||profileDescriptions.two;document.getElementById('energyExplainer').textContent=profileDescriptions[cfg.profile]||profileDescriptions.two;$('#durV').textContent=cfg.duration+' min';$('#energyV').textContent=cfg.energy+'/10';$('#startV').textContent=cfg.start;$('#peakV').textContent=cfg.peak;$('#intervalV').textContent=cfg.interval.toFixed(1)+' min';$('#setHeading').textContent=cfg.duration+'-minute set';$('#poolSize').textContent=lastPool.length.toLocaleString();$('#totalSize').textContent=library.length.toLocaleString();for(const id of ['subtitleCount','scopeCount','exploreCount'])document.getElementById(id).textContent=library.length.toLocaleString();$('#num').textContent=n;$('#mix').textContent=(n?cfg.duration/n:cfg.interval).toFixed(2)+'m';$('#harmonic').textContent=playlist.slice(1).filter((t,i)=>match(playlist[i].key,t.key)).length+'/'+Math.max(0,n-1);$('#bpm').textContent=n?Math.min(...playlist.map(t=>t.bpm))+'–'+Math.max(...playlist.map(t=>t.bpm)):'—';
  $('#profileLabel').textContent={two:'Two peaks + breather',build:'Progressive build',late:'Late-night peak',festival:'Festival impact',warmup:'Warm-up',steady:'Steady groove',waves:'Three waves',peak:'Peak time',journey:'Musical journey',after:'After-hours',closing:'Closing / cooldown'}[cfg.profile]||'Energy journey';$('#energyExplainer').textContent=profileDescriptions[cfg.profile]||profileDescriptions.two;
  document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('active',+x.dataset.dur===cfg.duration));document.querySelectorAll('#styles button').forEach(x=>x.classList.toggle('active',x.dataset.style===cfg.style));document.getElementById('genreDirectionInfo').textContent=activeGenreHint();
@@ -26,6 +16,7 @@ function render(){const edited=manualTracks();if(edited&&edited.length){buildPro
   if(expected>.2&&shift<-.7||expected<-.2&&shift>.7)problems.push('Tracks '+i+'→'+(i+1)+': moves against planned energy');
  }
 }
+problems.push(...selectionDiagnostics);
 const flow=document.getElementById('flowCheck');const rated=playlist.filter(energyIsRated).length;
 flow.innerHTML='<strong>Set progression check: '+(problems.length?problems.length+' potential issue'+(problems.length===1?'':'s'):'No major metadata warnings')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Musical energy is estimated until you rate/audition tracks.</div>'+(problems.length?'<div class="profile-warn">'+problems.slice(0,5).map(escapeHTML).join(' · ')+(problems.length>5?' · …':'')+'</div>':'');
 
@@ -40,4 +31,4 @@ function renderBrowser(){const q=document.querySelector('#findTrack').value.trim
  document.querySelector('#browseMore').hidden=matches.length<=browserLimit;
  document.querySelector('#catalogue').innerHTML=matches.slice(0,browserLimit).map(t=>`<tr><td><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')}</div></td><td>${escapeHTML(t.genre||'Unlabeled')}</td><td>${t.bpm||'—'}</td><td>${escapeHTML(camel(t.key)||t.key||'—')}</td><td><span class="browser-status">${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}</span></td><td><button type="button" class="swap-btn browser-add" data-add-track="${escapeHTML(t.id)}" ${addEligibility(t)?'disabled title="'+escapeHTML(addEligibility(t))+'"':''}>${playlist.some(p=>String(p.id)===String(t.id)||normalize(p)===normalize(t))?'In set':'Add to Set'}</button></td></tr>`).join('');
 }
-function setSlider(id,value){const key=id==='dur'?'duration':id;cfg[key]=value;document.querySelector('#'+id).value=value;render()}
+function setSlider(id,value){return changeSettings(()=>{cfg[id==='dur'?'duration':id]=value;});}

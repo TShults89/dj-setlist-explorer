@@ -29,7 +29,7 @@ export function makeAlpha(tracks = makeCatalog()) {
   run('library=testLibrary;rebuildArtistIndexes();');
   // Tests that call commands explicitly replace rendering with headless selection.
   function headlessRender() {
-    run(`render=()=>{const edited=manualTracks();playlist=edited&&edited.length?edited:(autoSnapshot&&autoSnapshotFingerprint===selectionFingerprint()?autoSnapshot.map(id=>library.find(t=>String(t.id)===id)):generate());};
+    run(`render=()=>updateSelection();
       renderArtists=()=>{};renderSwapState=()=>{};renderManualState=()=>{};renderMoveAssist=()=>{};
       updateDiscoveryInfo=()=>{};`);
   }

@@ -1,5 +1,5 @@
-function generate(){buildProfiles();const pool=filterPool();lastPool=pool;const count=minMax(Math.round(cfg.duration/cfg.interval),7,70);const out=[];const used=new Set(),names=new Set();let recent=[];
- const pins=resolvedPinSlots(count,pool);currentPinSlots=pins.slots;
+function planGeneratedSet(){buildProfiles();const pool=filterPool();const requested=minMax(Math.round(cfg.duration/cfg.interval),7,70);const capacity=generationCapacity(pool,requested),count=capacity.count;const out=[];const used=new Set(),names=new Set();let recent=[];
+ const pins=resolvedPinSlots(count,pool);
  const avoidance=new Set((cfg.refreshAvoid||[]).map(String));
  const avoidanceNames=new Set(library.filter(t=>avoidance.has(String(t.id))).map(normalize));
   // Recent sets stay out of the candidate pool, not just the immediately prior set.
@@ -11,9 +11,9 @@ function generate(){buildProfiles();const pool=filterPool();lastPool=pool;const 
   const recentlyUsedNames=new Set(library.filter(t=>recentIds.has(String(t.id))).map(normalize));
   const eligibleFresh=pool.filter(t=>!recentIds.has(String(t.id))&&!recentlyUsedNames.has(normalize(t))).length;
   // If the library is tiny or heavily filtered, allow repeats rather than output an incomplete set.
-  const enforceRotation=eligibleFresh>=count+12;
+  let enforceRotation=new Set(pool.filter(t=>(cfg.featureArtists||!preferredDirectIds.has(t.id))&&!recentIds.has(String(t.id))&&!pins.reservedNames.has(normalize(t))).map(normalize)).size>=count+12;
  for(let i=0;i<count;i++){
-  const p=i/(count-1),b=desiredBpm(p),e=desiredEnergy(p),prev=out[out.length-1];let winner=null,best=-1e10;
+  const p=i/Math.max(1,count-1),b=desiredBpm(p),e=desiredEnergy(p),prev=out[out.length-1];let winner=null,best=-1e10;
   if(pins.slots.has(i)){winner=pins.slots.get(i).track;out.push(winner);used.add(winner.id);names.add(normalize(winner));recent=out.slice(-7);continue;}
   for(let t of pool){if(used.has(t.id)||names.has(normalize(t))||pins.reservedIds.has(t.id)||pins.reservedNames.has(normalize(t))||(!cfg.featureArtists&&preferredDirectIds.has(t.id)))continue;
      if(enforceRotation&&(recentIds.has(String(t.id))||recentlyUsedNames.has(normalize(t))))continue;
@@ -39,10 +39,15 @@ function generate(){buildProfiles();const pool=filterPool();lastPool=pool;const 
     if(!t.genre)score-=5;
     if(score>best){winner=t;best=score;}
   }
-  if(!winner)break;
+  if(!winner&&enforceRotation){enforceRotation=false;i--;continue;}
+  if(!winner)throw new ConstraintError('Not enough distinct eligible tracks to fill the unprotected slots. Previous set retained.');
   out.push(winner);used.add(winner.id);names.add(normalize(winner));recent=out.slice(-7);
  }
  if(optimizeSoftPositions)placeMovableSongs(out,pins);
  smoothUnprotectedOrder(out,pins);
- return out;
+ assertProtectedSet(out,capacity.requests,requested);
+ return {tracks:out,pool,pins:pins.slots,diagnostics:[...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[])]};
 }
+
+// Compatibility entrypoint for command callers; no rendering or playlist mutation.
+function generate(){const result=planGeneratedSet();lastPool=result.pool;currentPinSlots=result.pins;return result.tracks;}

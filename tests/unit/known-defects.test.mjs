@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeAlpha } from '../helpers/alpha-vm.mjs';
 import { makeCatalog } from '../helpers/synthetic.mjs';
-// Desired behaviors are executable TODOs, not passing assertions of bad behavior.
-// Node reports these failures as TODO, so new unexpected regressions still fail CI.
+// Historical audit regressions. Every case here is now an ordinary passing test.
 test('A03: failed import should leave active catalog unchanged', () => {
   const a = makeAlpha();
   assert.ok(a.run(`(()=>{const old=library;render=()=>{throw Error('synthetic failure')};try{applyLibrary([{...old[0],id:'replacement'}],{name:'Synthetic'})}catch{}return library===old})()`));
 });
-for (const mode of ['position','keep']) test(`A04: sparse pool must retain late ${mode} lock`, { todo: 'Protected-song capacity repair is deferred' }, () => {
-  const a = makeAlpha(makeCatalog(3));a.context.modeUnderTest = mode;
-  assert.ok(a.run("cfg.locks=[{id:'3',mode:modeUnderTest,slot:20,position:.8}];generate().some(t=>t.id==='3')"));
+test('A04: sparse late Keep Song is retained; impossible fixed slot is explicitly rejected',()=>{
+ const a=makeAlpha(makeCatalog(3));
+ assert.ok(a.run("cfg.locks=[{id:'3',mode:'keep',slot:20,position:.8}];generate().some(t=>t.id==='3')"));
+ assert.throws(()=>a.run("cfg.locks=[{id:'3',mode:'position',slot:20,position:.8}];generate()"),/locked slot/);
 });
-test('A08: distinct Unicode tracks must not share duplicate identity', { todo: 'Unicode/version identity repair deferred' }, () => {
+test('A08: distinct Unicode tracks must not share duplicate identity', () => {
   const a = makeAlpha();
   assert.notEqual(a.run("normalize({title:'夜',artist:'音'})"), a.run("normalize({title:'星',artist:'曲'})"));
 });
@@ -27,6 +27,6 @@ test('A16: zero influence must survive preference JSON normalization', () => {
   a.headlessRender(); a.run('loadPreferenceFile({})');
   assert.equal(a.run('cfg.influence'), 0);
 });
-test('A17: distinct string IDs should have distinct variation jitter', { todo: 'Seed/hash behavior preserved pending musical review' }, () => {
+test('A17: distinct string IDs should have distinct variation jitter', () => {
   const a = makeAlpha();assert.notEqual(a.run("hash('alpha-id',1,2)"), a.run("hash('beta-id',1,2)"));
 });

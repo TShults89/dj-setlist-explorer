@@ -15,7 +15,7 @@ function loadPreferenceFile(file){
    const raw=JSON.parse(reader.result);
    const prefs={artists:raw.preferredArtists,influence:raw.influence??75,feature:raw.featurePreferredArtists??true,manualStyles:raw.manualStyles??{}};
    validateSavedPrefs(prefs);
-   sessionTransaction(()=>{cfg.preferredArtists=prefs.artists;cfg.influence=prefs.influence;cfg.featureArtists=prefs.feature;cfg.manualStyles=prefs.manualStyles;syncSessionControls();render();});
+   sessionTransaction(()=>{cfg.preferredArtists=prefs.artists;cfg.influence=prefs.influence;cfg.featureArtists=prefs.feature;cfg.manualStyles=prefs.manualStyles;syncSessionControls();updateAndRender();});
    savePrefs();document.querySelector('#notify').textContent='Preferences loaded.';
   }catch(err){document.querySelector('#notify').textContent='Could not load preferences: '+err.message+'. Current preferences unchanged.';}
  };reader.onerror=()=>{document.querySelector('#notify').textContent='Could not read preferences file.';};reader.readAsText(file);

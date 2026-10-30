@@ -1,18 +1,21 @@
 
 function pinnedAt(i){return currentPinSlots.get(i)||null;}
 function pushUndo(){swapUndo.push({frame:selectionFrame(),pins:pinSnapshot(),locks:lockSnapshot(),manualOrder:Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null});if(swapUndo.length>40)swapUndo.shift();}
-function changePin(slot,trackId){
+function changePin(slot,trackId){return runEditorCommand(()=>{
  if(!playlist[slot])return;
  const candidate=library.find(t=>String(t.id)===String(trackId));if(!candidate)return;
  const status=swapEligibility(candidate,slot);
  if(status)return document.getElementById('notify').textContent='Cannot use that track: '+status;
- pushUndo();clearAutoSnapshot();if(Array.isArray(cfg.manualOrder)){cfg.manualOrder[slot]=String(trackId);saveManualOrder();}const previousPin=pinnedAt(slot)?.pin;const replacedId=String(playlist[slot].id);cfg.locks=lockSnapshot().filter(l=>l.id!==replacedId&&l.id!==String(trackId));saveSongLocks();
+ if(selectedLock(playlist[slot].id))throw new ConstraintError('Unlock the protected song before replacing it.');
+ pushUndo();clearAutoSnapshot();if(Array.isArray(cfg.manualOrder)){cfg.manualOrder[slot]=String(trackId);}const previousPin=pinnedAt(slot)?.pin;const replacedId=String(playlist[slot].id);cfg.locks=lockSnapshot().filter(l=>l.id!==replacedId&&l.id!==String(trackId));
  cfg.pins=pinSnapshot().filter(p=>!(previousPin&&p.id===previousPin.id&&Math.abs(p.position-previousPin.position)<.000001));
- cfg.pins.push({id:String(trackId),position:playlist.length>1?slot/(playlist.length-1):0});
- keepSwaps();closeSwapPicker();render();document.getElementById('notify').textContent='Replaced track '+(slot+1)+' with '+candidate.title+'. This slot is now pinned.';
-}
-function unpin(slot){const pin=pinnedAt(slot)?.pin;if(!pin)return;pushUndo();clearAutoSnapshot();cfg.pins=pinSnapshot().filter(p=>!(p.id===pin.id&&Math.abs(p.position-pin.position)<.000001));keepSwaps();render();document.getElementById('notify').textContent='Replacement unpinned. Automatic selection restored for that position.';}
+ cfg.pins.push({id:String(trackId),slot,position:playlist.length>1?slot/(playlist.length-1):0});
+ closeSwapPicker();updateAndRender();document.getElementById('notify').textContent='Replaced track '+(slot+1)+' with '+candidate.title+'. This slot is now pinned.';
+});}
+
+function unpin(slot){return runEditorCommand(()=>{const pin=pinnedAt(slot)?.pin;if(!pin)return;pushUndo();clearAutoSnapshot();cfg.pins=pinSnapshot().filter(p=>!(p.id===pin.id&&Math.abs(p.position-pin.position)<.000001));updateAndRender();document.getElementById('notify').textContent='Replacement unpinned. Automatic selection restored for that position.';});}
 function swapEligibility(t,slot){
+ if(playlist[slot]&&selectedLock(playlist[slot].id))return 'Unlock the protected song before replacing it';
  if(!t||!Number.isFinite(t.bpm)||t.bpm<=0)return 'No usable BPM';
  if(t.stream&&!cfg.allowStreams)return 'Apple Music reference: turn on “Also include Apple Music references” first';
  if((t.sample||t.seconds<100)&&!cfg.allowSamples)return 'Short or sampler track: turn on “Include short / sampler tracks” first';
