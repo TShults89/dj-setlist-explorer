@@ -18,6 +18,7 @@ function validateSavedControls(c){
   if(!Array.isArray(out[k])||out[k].length>120)throw Error('Invalid saved constraints.');
   const seen=new Set();for(const v of out[k]){
    if(!v||typeof v.id!=='string'||seen.has(v.id)||!Number.isFinite(v.position)||v.position<0||v.position>1)throw Error('Invalid saved constraint.');seen.add(v.id);
+   if(v.slot!=null&&(!Number.isInteger(v.slot)||v.slot<0||v.slot>119))throw Error('Invalid saved fixed slot.');
    if(k==='locks'&&(!['keep','position'].includes(v.mode)||(v.slot!=null&&(!Number.isInteger(v.slot)||v.slot<0||v.slot>119))))throw Error('Invalid saved lock.');
   }
  }

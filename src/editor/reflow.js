@@ -23,7 +23,8 @@ function renderMoveAssist(){
  }).join('');
 }
 function suggestMoveNeighbors(){if(!moveAssist)return;moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Suggested changes are optional. Your moved song stays fixed.';}
-function reflowAroundMoved(){
+function reflowAroundMoved(){return runEditorCommand(performReflowAroundMoved);}
+function performReflowAroundMoved(){
  if(!moveAssist)return;
  const index=playlist.findIndex(t=>String(t.id)===moveAssist.id),anchor=playlist[index];if(index<0||!anchor)return;
  const prior=playlist.slice(),n=prior.length;
@@ -66,9 +67,9 @@ function reflowAroundMoved(){
  const rebuilt=output.filter(Boolean);if(rebuilt.length!==n){lastReflow=null;document.getElementById('moveAssistNotice').textContent='Not enough eligible songs to rebuild all positions. Your set was not changed.';return;}
  pushManualUndo();cfg.manualOrder=rebuilt.map(t=>String(t.id));
  // Save the fixed moved track at its new relative position, and keep all other pinned songs at their existing slots.
- cfg.pins=pinSnapshot().filter(p=>slots.has(prior.findIndex(t=>String(t.id)===p.id))).map(p=>({...p,position:rebuilt.findIndex(t=>String(t.id)===p.id)/(n-1)}));cfg.locks=lockSnapshot().map(l=>({...l,position:rebuilt.findIndex(t=>String(t.id)===l.id)/(n-1),slot:rebuilt.findIndex(t=>String(t.id)===l.id)}));if(!selectedLock(anchor.id))cfg.locks.push({id:String(anchor.id),mode:'position',position:index/(n-1),slot:index});saveSongLocks();
- saveManualOrder();keepSwaps();
- render();moveAssist.show=true;renderMoveAssist();
+ cfg.pins=pinSnapshot().filter(p=>slots.has(prior.findIndex(t=>String(t.id)===p.id))).map(p=>({...p,position:rebuilt.findIndex(t=>String(t.id)===p.id)/(n-1)}));cfg.locks=lockSnapshot().map(l=>({...l,position:rebuilt.findIndex(t=>String(t.id)===l.id)/(n-1),slot:rebuilt.findIndex(t=>String(t.id)===l.id)}));if(!selectedLock(anchor.id))cfg.locks.push({id:String(anchor.id),mode:'position',position:index/(n-1),slot:index});
+
+ updateAndRender();moveAssist.show=true;renderMoveAssist();
  const changed=rebuilt.filter((t,i)=>String(t.id)!==String(prior[i].id)).length;
  const txt='Rebuilt '+n+' slots around “'+anchor.title+'” at #'+(index+1)+'. '+changed+' position(s) changed; '+(n-changed)+' kept the same. Other pinned songs stayed fixed. Restore is available.';
  document.getElementById('moveAssistNotice').textContent=txt;document.getElementById('notify').textContent=txt;
@@ -82,7 +83,7 @@ function restorePreReflow(){
    const h=saved.history;manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;
    applySelectionFrame(saved.frame);
   });
-  saveSongLocks();saveManualOrder();keepSwaps();
-  document.getElementById('notify').textContent='Exact pre-rebuild session restored.';
+
+  saveSongLocks();saveManualOrder();keepSwaps();document.getElementById('notify').textContent='Exact pre-rebuild session restored.';
  }catch(err){importNotice('Could not restore rebuild: '+err.message+'. Current session unchanged.','error');}
 }

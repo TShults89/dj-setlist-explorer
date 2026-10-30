@@ -92,7 +92,7 @@ function syncSessionControls(){
 function applySelectionFrame(frame){
  cfg=cloneSessionValue(frame.cfg);clearAutoSnapshot();
  if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(frame.playlist);
- syncSessionControls();render();
+ syncSessionControls();updateAndRender();
  const actual=playlist.map(t=>String(t.id));
  if(JSON.stringify(actual)!==JSON.stringify(frame.playlist))throw Error('Saved selections could not be restored exactly.');
 }
@@ -111,7 +111,7 @@ function applyPortableSession(payload,replaceCatalog=false){
   manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;
   rebuildArtistIndexes();applySelectionFrame(payload.session.frame);
  }
- else{rebuildArtistIndexes();render();}
+ else{rebuildArtistIndexes();updateAndRender();}
  // Import Undo carries a different catalog. Offer it only on full-file reopening,
  // never when restoring settings over a newer active XML.
  undoState=replaceCatalog&&payload.importUndo?{portable:payload.importUndo}:null;
@@ -123,13 +123,13 @@ function undoManualEdit(){
  sessionTransaction(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
   if(entry&&entry.frame)applySelectionFrame(entry.frame);
-  else{cfg.manualOrder=entry;if(locks){cfg.locks=locks.locks;cfg.pins=locks.pins;}clearAutoSnapshot();render();}
+  else{cfg.manualOrder=entry;if(locks){cfg.locks=locks.locks;cfg.pins=locks.pins;}clearAutoSnapshot();updateAndRender();}
  });
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 function undoSwapEdit(){
  if(!swapUndo.length)return;
- sessionTransaction(()=>{const entry=swapUndo.pop();if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();render();}});
+ sessionTransaction(()=>{const entry=swapUndo.pop();if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 

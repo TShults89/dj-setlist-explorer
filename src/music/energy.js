@@ -17,11 +17,11 @@ function sectionLabel(i,n){
  return desiredEnergy(p)>cfg.energy-.6?'Peak / sustain':'Groove / hold';
 }
 function energyIsRated(t){return Object.hasOwn(cfg.energyRatings||{},String(t.id))}
-function setTrackEnergy(id,value){
+function setTrackEnergy(id,value){return runEditorCommand(()=>{
  cfg.energyRatings=cfg.energyRatings||{};
  if(value==='auto')delete cfg.energyRatings[String(id)];
  else cfg.energyRatings[String(id)]=minMax(Number(value)||5,1,10);
+ clearAutoSnapshot();updateAndRender();
  try{writeTrackStorage('dj_energy_ratings_v1',JSON.stringify(cfg.energyRatings));}catch{}
- clearAutoSnapshot();render();
- document.getElementById('notify').textContent='Track energy updated. The running order will use the rating on your next refresh; save the HTML to preserve it.';
-}
+ document.getElementById('notify').textContent='Track energy updated. Save the HTML to preserve it.';
+});}

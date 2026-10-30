@@ -15,7 +15,7 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
   rebuildArtistIndexes();browserLimit=50;
   document.getElementById('findTrack').value='';document.getElementById('artistSearch').value='';
   document.getElementById('artistSuggestions').innerHTML='';
-  updateLibraryImportStatus();render();
+  updateLibraryImportStatus();updateAndRender();
   if(makeUndo)undoState=before;
   libraryChangedThisSession=true;
   document.getElementById('undoXmlImport').disabled=!undoState;

@@ -393,3 +393,55 @@ test('every existing genre direction saves and reopens exactly',async t=>{
   assert.equal(await exactSession(reopened),before);
  }
 });
+
+test('painting is read-only; selection changes happen through the planning controller',async t=>{
+ const page=await open(t);const before=await exactSession(page);
+ await page.evaluate(()=>{originalPlanner=planGeneratedSet;planningCalls=0;planGeneratedSet=(...args)=>{planningCalls++;return originalPlanner(...args)};render();render();});
+ assert.equal(await page.evaluate(()=>planningCalls),0);assert.equal(await exactSession(page),before);
+ await page.locator('#profiles input[value="build"]').check();assert.ok(await page.evaluate(()=>planningCalls>0));
+});
+test('sparse XML retains every kept identity on refresh and reports a shorter set',async t=>{
+ const page=await open(t,cleanUrl);
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-sparse.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(makeCatalog(3)))});
+ await page.waitForFunction(()=>!importBusy&&library.length===3);
+ const id=(await ids(page))[2];await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');
+ await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ assert.equal((await ids(page)).length,3);assert.ok((await ids(page)).includes(id));
+ assert.match(await page.locator('#flowCheck').innerText(),/Short set/);
+ const reopened=await open(t,pathToFileURL(await save(page,'sparse-protected.html')).href);assert.deepEqual(await ids(reopened),await ids(page));
+});
+test('impossible fixed-slot shortening rolls back settings and preserves exact set and locks',async t=>{
+ const page=await open(t),beforeIds=await ids(page);const id=beforeIds[24];
+ await page.locator(`[data-lock-track="${id}"]`).selectOption('position');const before=await exactSession(page);
+ await page.locator('#presets [data-dur="60"]').click();
+ assert.equal(await exactSession(page),before);assert.equal(await page.locator('#dur').inputValue(),'90');
+ assert.match(await page.locator('#libraryImportMessage').innerText(),/locked slot/i);
+ await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);assert.equal((await ids(page))[24],id);
+});
+test('explicit editing cannot remove, replace, or shift a protected song until it is unlocked',async t=>{
+ const page=await open(t),id=(await ids(page))[3];await page.locator(`[data-lock-track="${id}"]`).selectOption('position');const before=await exactSession(page);
+ await page.locator('[data-move-index="3"]').selectOption('5');assert.equal(await exactSession(page),before);
+ await page.locator('[data-remove-slot="3"]').click();assert.equal(await exactSession(page),before);
+ await page.locator('[data-swap-slot="3"]').click();assert.equal(await page.locator('#swapResults [data-use-track]:not([disabled])').count(),0);
+ await page.locator('#closeSwap').click();
+ await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');await page.locator('[data-move-index="3"]').selectOption('5');assert.equal((await ids(page))[5],id);
+ await page.locator(`[data-lock-track="${id}"]`).selectOption('none');await page.locator('[data-remove-slot="5"]').click();assert.equal((await ids(page)).includes(id),false);
+ await page.locator('#undoOrder').click();assert.equal((await ids(page))[5],id);
+});
+test('Unicode, remixes and nonnumeric source IDs survive generation, editing, refresh and save',async t=>{
+ const page=await open(t,cleanUrl);const tracks=makeCatalog(8).map((t,i)=>({...t,id:'synthetic-id-'+i}));
+ tracks[0].title='Synthetic 夜';tracks[1].title='Synthetic 星';tracks[2].title='Synthetic One (Original Mix)';tracks[3].title='Synthetic One (Remix)';tracks[3].artist=tracks[2].artist;tracks[7]={...tracks[0],id:'synthetic-id-7'};
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-unicode.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(()=>!importBusy&&library.length===8);
+ const order=await ids(page);assert.equal(order.length,7);assert.ok(order.includes('synthetic-id-1'));assert.ok(order.includes('synthetic-id-2'));assert.ok(order.includes('synthetic-id-3'));
+ await page.locator('#reroll').click();assert.equal(new Set(await ids(page)).size,7);
+ await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ const reopened=await open(t,pathToFileURL(await save(page,'unicode-versions.html')).href);assert.deepEqual(await ids(reopened),await ids(page));
+});
+
+test('clear pinned replacements recomputes after reopening and undo restores the saved swapped set',async t=>{
+ const page=await open(t),original=await ids(page);
+ await page.locator('[data-swap-slot="3"]').click();await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();const swapped=await ids(page);
+ const reopened=await open(t,pathToFileURL(await save(page,'clear-pins.html')).href);
+ await reopened.locator('#clearSwaps').click();assert.deepEqual(await ids(reopened),original);assert.equal(await reopened.evaluate(()=>cfg.pins.length),0);
+ await reopened.locator('#undoSwap').click();assert.deepEqual(await ids(reopened),swapped);assert.equal(await reopened.evaluate(()=>cfg.pins.length),1);
+});

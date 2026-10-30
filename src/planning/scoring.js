@@ -49,8 +49,17 @@ function quality(t){let ty=tagType(t),family=genreFamily(t);let score=ty==='tech
  if(cfg.style==='explore')score+=genreFamily(t)==='unknown'?-4:5;
  if(t.bitrate>0&&t.bitrate<192)score-=3;
  return score;}
-function normalize(t){return (t.title+' '+t.artist).toLowerCase().replace(/\s*\([^)]*(?:extended|original|radio|mix|edit|remix)[^)]*\)/g,'').replace(/(?:-|\s)+[23]$/g,'').replace(/[^a-z0-9]/g,'').slice(0,65)}
-function hash(s,i,v){let n=Number(s)||151;return ((Math.sin(n*.0000198+i*7.11+v*21.047)*43758.5453)%1+1)%1}
+function normalize(t){
+ const text=value=>String(value??'').normalize('NFC').toLowerCase().replace(/\s+/gu,' ').trim();
+ return JSON.stringify([text(t.title),text(t.artist),Number(t.seconds)||0]);
+}
+function hash(s,i,v){
+ let n=Number(s);
+ if(!Number.isFinite(n)){
+  n=2166136261;for(const c of String(s)){n^=c.codePointAt(0);n=Math.imul(n,16777619)>>>0;}
+ }else n=n||151;
+ return ((Math.sin(n*.0000198+i*7.11+v*21.047)*43758.5453)%1+1)%1;
+}
 function filterPool(){let allowed=library.filter(t=>t.bpm>=Math.max(100,cfg.start-13)&&t.bpm<=Math.min(154,cfg.peak+13)&&t.seconds>=(!cfg.allowSamples?100:1)&&t.bpm>0&&(cfg.allowStreams||!t.stream)&&(cfg.allowSamples||!t.sample));
  allowed=allowed.filter(t=>genreFamily(t)!=='outside');
  if(cfg.style==='blend')allowed=allowed.filter(t=>['tech','house','deep','afro','melodic','funky','bass','unknown'].includes(genreFamily(t)));

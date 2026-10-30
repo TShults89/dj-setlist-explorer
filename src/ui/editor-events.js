@@ -63,16 +63,16 @@ document.getElementById('closeSwap').addEventListener('click',closeSwapPicker);
 document.getElementById('swapBackdrop').addEventListener('click',e=>{if(e.target.id==='swapBackdrop')closeSwapPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('swapBackdrop').hidden)closeSwapPicker();});
 document.getElementById('undoSwap').addEventListener('click',()=>{try{undoSwapEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
-document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Unlock all protected songs? They can then be replaced on refresh.'))return;cfg.locks=[];cfg.pins=[];saveSongLocks();keepSwaps();render();document.getElementById('notify').textContent='All songs unlocked.';});
-document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;pushUndo();cfg.pins=[];keepSwaps();render();document.getElementById('notify').textContent='All pinned replacements cleared. Automatic track selection restored.';});
+document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Unlock all protected songs? They can then be replaced on refresh.'))return;changeSettings(()=>{cfg.locks=[];cfg.pins=[];});document.getElementById('notify').textContent='All songs unlocked.';});
+document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;runEditorCommand(()=>{pushUndo();cfg.pins=[];clearAutoSnapshot();updateAndRender();});document.getElementById('notify').textContent='All pinned replacements cleared. Automatic track selection restored.';});
 
 // Preferred artists and sound reference controls.
 document.querySelector('#artistAdd').addEventListener('click',()=>addArtist(document.querySelector('#artistSearch').value));
 document.querySelector('#artistSearch').addEventListener('input',renderSuggestions);
 document.querySelector('#artistSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=document.querySelector('#artistSuggestions button');addArtist(first?artistDisplay.get(first.dataset.artistId):document.querySelector('#artistSearch').value);}if(e.key==='Escape')document.querySelector('#artistSuggestions').innerHTML='';});
 document.querySelectorAll('#artistIdeas button').forEach(b=>b.addEventListener('click',()=>addArtist(b.dataset.artist)));
-document.querySelector('#influence').addEventListener('input',e=>{cfg.influence=Number(e.target.value);render();savePrefs()});
-document.querySelector('#featureArtists').addEventListener('change',e=>{cfg.featureArtists=e.target.checked;render();savePrefs()});
+document.querySelector('#influence').addEventListener('input',e=>{if(changeSettings(()=>{cfg.influence=Number(e.target.value);}))savePrefs()});
+document.querySelector('#featureArtists').addEventListener('change',e=>{if(changeSettings(()=>{cfg.featureArtists=e.target.checked;}))savePrefs()});
 document.querySelector('#exportArtistPrefs').addEventListener('click',downloadPrefs);
 document.querySelector('#importArtistPrefs').addEventListener('change',e=>{loadPreferenceFile(e.target.files[0]);e.target.value='';});
-document.querySelector('#clearArtists').addEventListener('click',()=>{cfg.preferredArtists=[];cfg.manualStyles={};render();savePrefs()});
+document.querySelector('#clearArtists').addEventListener('click',()=>{if(changeSettings(()=>{cfg.preferredArtists=[];cfg.manualStyles={};}))savePrefs()});

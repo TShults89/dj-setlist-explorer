@@ -1,51 +1,39 @@
 
 
-// Pin a chosen track to its relative slot. Relative positions keep intent across different set lengths.
+// Pinned replacements preserve exact slots; relative positions adapt legacy saved data.
 const SWAPS_STORAGE_KEY='offline_dj_set_track_swaps_v2';
 let currentPinSlots=new Map(),swapUndo=[],swapSlot=null,swapTab='suggested',swapPreviousFocus=null;
-function pinSnapshot(){return (Array.isArray(cfg.pins)?cfg.pins:[]).map(p=>({id:String(p.id),position:Number(p.position)}));}
+function pinSnapshot(){return (Array.isArray(cfg.pins)?cfg.pins:[]).map(p=>({id:String(p.id),position:Number(p.position),...(p.slot!=null?{slot:p.slot}:{})}));}
 function keepSwaps(){try{writeTrackStorage(SWAPS_STORAGE_KEY,JSON.stringify(pinSnapshot()));}catch{}}
 function loadSwaps(){try{const data=JSON.parse(readTrackStorage(SWAPS_STORAGE_KEY)||'null');if(Array.isArray(data)&&!cfg.pins.length&&!(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.pins)))cfg.pins=data.filter(p=>p&&p.id!=null&&Number.isFinite(Number(p.position))).slice(0,70).map(p=>({id:String(p.id),position:minMax(Number(p.position),0,1)}));}catch{}}
 // Song locks: "keep" reserves the track, but does not fix its position. "position" fixes both.
 let optimizeSoftPositions=false;
 const SONG_LOCK_STORAGE='offline_dj_set_song_locks_v1';
-function lockSnapshot(){return (Array.isArray(cfg.locks)?cfg.locks:[]).filter(v=>v&&v.id!=null).map(v=>({id:String(v.id),mode:v.mode==='position'?'position':'keep',position:minMax(Number(v.position)||0,0,1),slot:Number.isInteger(Number(v.slot))?Math.max(0,Number(v.slot)):null}));}
+function lockSnapshot(){return (Array.isArray(cfg.locks)?cfg.locks:[]).filter(v=>v&&v.id!=null).map(v=>({id:String(v.id),mode:v.mode==='position'?'position':'keep',position:minMax(Number(v.position)||0,0,1),slot:v.slot!=null&&Number.isInteger(Number(v.slot))?Math.max(0,Number(v.slot)):null}));}
 function saveSongLocks(){try{writeTrackStorage(SONG_LOCK_STORAGE,JSON.stringify(lockSnapshot()));}catch{}}
-function loadSongLocks(){try{if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.locks))return;const list=JSON.parse(readTrackStorage(SONG_LOCK_STORAGE)||'null');if(Array.isArray(list))cfg.locks=list.filter(x=>x&&x.id!=null&&['keep','position'].includes(x.mode)&&Number.isFinite(Number(x.position))).slice(0,70).map(x=>({id:String(x.id),mode:x.mode,position:minMax(Number(x.position),0,1),slot:Number.isInteger(Number(x.slot))?Math.max(0,Number(x.slot)):null}));}catch{}}
+function loadSongLocks(){try{if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.locks))return;const list=JSON.parse(readTrackStorage(SONG_LOCK_STORAGE)||'null');if(Array.isArray(list))cfg.locks=list.filter(x=>x&&x.id!=null&&['keep','position'].includes(x.mode)&&Number.isFinite(Number(x.position))).slice(0,70).map(x=>({id:String(x.id),mode:x.mode,position:minMax(Number(x.position),0,1),slot:x.slot!=null&&Number.isInteger(Number(x.slot))?Math.max(0,Number(x.slot)):null}));}catch{}}
 function selectedLock(id){const x=lockSnapshot().find(l=>l.id===String(id));if(x)return x;return pinSnapshot().some(p=>p.id===String(id))?{id:String(id),mode:'position',legacy:true}:null;}
-function syncChosenPositions(ids){const n=ids.length;const lookup=new Map(ids.map((id,i)=>[String(id),i]));cfg.locks=lockSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);cfg.pins=pinSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)}:l);saveSongLocks();keepSwaps();}
-function setSongLock(id,mode){id=String(id);const ix=playlist.findIndex(t=>String(t.id)===id);if(ix<0)return;const title=playlist[ix].title;if(mode!=='keep'&&mode!=='position'&&mode!=='none')return;
+function syncChosenPositions(ids){const n=ids.length;const lookup=new Map(ids.map((id,i)=>[String(id),i]));cfg.locks=lockSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);cfg.pins=pinSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);}
+function setSongLock(id,mode){return runEditorCommand(()=>{id=String(id);const ix=playlist.findIndex(t=>String(t.id)===id);if(ix<0)return;const title=playlist[ix].title;if(mode!=='keep'&&mode!=='position'&&mode!=='none')return;
  const before=lockSnapshot();const priorPins=pinSnapshot();cfg.locks=before.filter(l=>l.id!==id);cfg.pins=priorPins.filter(p=>p.id!==id);
  if(mode!=='none')cfg.locks.push({id,mode,position:ix/Math.max(1,playlist.length-1),slot:ix});
- saveSongLocks();keepSwaps();render();document.getElementById('notify').textContent=mode==='keep'?'Kept “'+title+'”. Refresh may move it to fit the mix.':mode==='position'?'Locked “'+title+'” at track #'+(ix+1)+'.':'Unlocked song. It may be replaced on refresh.';
-}
+ if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(playlist.map(t=>String(t.id)));updateAndRender();document.getElementById('notify').textContent=mode==='keep'?'Kept “'+title+'”. Refresh may move it to fit the mix.':mode==='position'?'Locked “'+title+'” at track #'+(ix+1)+'.':'Unlocked song. It may be replaced on refresh.';
+});}
+
 function lockStats(){const locks=lockSnapshot(),legacy=pinSnapshot().filter(p=>!locks.some(l=>l.id===p.id));const keep=locks.filter(l=>l.mode==='keep').length,fix=locks.filter(l=>l.mode==='position').length+legacy.length;const el=document.getElementById('locksCount');if(el)el.textContent=keep+' kept · '+fix+' fixed';const clear=document.getElementById('clearSongLocks');if(clear)clear.disabled=(keep+fix===0);}
 function resolvedPinSlots(count,pool){
- const byId=new Map(library.map(t=>[String(t.id),t])),slots=new Map(),occupied=new Set(),reservedIds=new Set(),reservedNames=new Set(),softLocks=[];
- const locks=lockSnapshot();let req=[...locks];
- for(const p of pinSnapshot())if(!req.some(l=>l.id===p.id))req.push({...p,mode:'position',legacy:true});
- const available=req.filter(l=>byId.has(String(l.id))&&count>0);
- function place(l,at){const t=byId.get(l.id);if(!t)return;slots.set(at,{track:t,pin:l,mode:l.mode});occupied.add(at);reservedIds.add(String(t.id));reservedNames.add(normalize(t));}
- // Only Position locks and legacy pinned swaps reserve a fixed slot.
- for(const l of available.filter(l=>l.mode==='position')){
-  if(reservedIds.has(l.id)||occupied.size>=count)continue;
-  const home=Number.isInteger(l.slot)?Math.min(count-1,l.slot):Math.round(minMax(l.position,0,1)*(count-1));let at=-1;
-  for(let d=0;d<count&&at<0;d++)for(const i of d?[home-d,home+d]:[home])if(i>=0&&i<count&&!occupied.has(i)){at=i;break;}
-  if(at>=0)place(l,at);
+ const byId=new Map(library.map(t=>[String(t.id),t])),slots=new Map(),reservedIds=new Set(),reservedNames=new Set(),softLocks=[];
+ const req=protectedRequests();
+ function place(lock,slot){const track=byId.get(lock.id);if(!track)throw new ConstraintError('Missing protected track '+lock.id+'.');slots.set(slot,{track,pin:lock,mode:lock.mode});reservedIds.add(lock.id);reservedNames.add(normalize(track));}
+ for(const lock of req.filter(l=>l.mode==='position')){
+  const slot=fixedSlot(lock,count);if(slot>=count||slots.has(slot))throw new ConstraintError('Conflicting or unavailable locked slot '+(slot+1)+'. No locks were moved.');
+  place(lock,slot);
  }
- for(const l of available.filter(l=>l.mode==='keep')){
-  if(reservedIds.has(l.id)||occupied.size+softLocks.length>=count)continue;
-  const t=byId.get(l.id);if(!t)continue;
-  if(optimizeSoftPositions){
-   // During Refresh, Keep Song reserves ONLY its identity, never its former slot.
-   // First build the new unlocked set, then evaluate its actual neighboring tracks.
-   reservedIds.add(String(t.id));reservedNames.add(normalize(t));softLocks.push(l);
-  }else{
-   // Changing a lock dropdown by itself must not rearrange the current set.
-   const home=Math.round(minMax(l.position,0,1)*(count-1));let at=-1;
-   for(let d=0;d<count&&at<0;d++)for(const i of d?[home-d,home+d]:[home])if(i>=0&&i<count&&!occupied.has(i)){at=i;break;}
-   if(at>=0)place(l,at);
-  }
+ for(const lock of req.filter(l=>l.mode==='keep')){
+  const home=Math.min(count-1,Math.round(minMax(Number(lock.position)||0,0,1)*Math.max(0,count-1)));
+  let slot=-1;for(let d=0;d<count&&slot<0;d++)for(const at of d?[home-d,home+d]:[home])if(at>=0&&at<count&&!slots.has(at)){slot=at;break;}
+  if(slot<0)throw new ConstraintError('Not enough slots for all kept songs.');
+  place(lock,slot);if(optimizeSoftPositions)softLocks.push(lock);
  }
  return {slots,reservedIds,reservedNames,softLocks};
 }
@@ -65,26 +53,19 @@ function movableSongSlotScore(track,slot,set){
 }
 function placeMovableSongs(set,pins){
  if(!pins.softLocks.length)return;
- const byId=new Map(library.map(t=>[String(t.id),t]));
- const frozen=new Set(pins.slots.keys());
- // Most constrained songs get first choice among available slots.
- const requests=pins.softLocks.map(l=>{
-  const t=byId.get(l.id);
-  const scores=set.map((_,i)=>frozen.has(i)?-Infinity:movableSongSlotScore(t,i,set));
-  const valid=scores.filter(Number.isFinite).sort((a,b)=>b-a);
-  return {l,t,spread:(valid[0]??0)-(valid[Math.min(valid.length-1,4)]??0)};
- }).sort((a,b)=>b.spread-a.spread);
- for(const {l,t} of requests){
-  if(!t)continue;
-  let best=-Infinity,bestSlot=-1;
+ const frozen=new Set([...pins.slots].filter(([,v])=>v.mode==='position').map(([i])=>i));
+ // Evaluate existing neighboring metadata, retaining every kept identity by
+ // swapping into a free position rather than overwriting another kept song.
+ for(const lock of pins.softLocks){
+  const from=set.findIndex(t=>String(t.id)===lock.id);if(from<0)throw new ConstraintError('Kept song '+lock.id+' was not selected.');
+  let best=-Infinity,slot=from;
   for(let i=0;i<set.length;i++){
    if(frozen.has(i))continue;
-   const score=movableSongSlotScore(t,i,set);
-   if(score>best){best=score;bestSlot=i;}
+   if(i!==from&&pins.softLocks.some(l=>l.id===String(set[i].id)))continue;
+   const score=movableSongSlotScore(set[from],i,set);if(score>best){best=score;slot=i;}
   }
-  if(bestSlot<0)continue;
-  set[bestSlot]=t;
-  pins.slots.set(bestSlot,{track:t,pin:l,mode:'keep'});
-  frozen.add(bestSlot);
+  [set[from],set[slot]]=[set[slot],set[from]];frozen.add(slot);
  }
+ for(const [slot,value] of [...pins.slots])if(value.mode==='keep')pins.slots.delete(slot);
+ for(const lock of pins.softLocks){const slot=set.findIndex(t=>String(t.id)===lock.id);pins.slots.set(slot,{track:set[slot],pin:lock,mode:'keep'});}
 }
