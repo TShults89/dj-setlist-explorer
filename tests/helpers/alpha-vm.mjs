@@ -1,18 +1,15 @@
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { assembleSource, readSourceParts, sourceManifest } from '../../scripts/assemble-source.mjs';
 import { makeCatalog } from './synthetic.mjs';
-export const source = readFileSync(new URL('../../src/alpha.html', import.meta.url), 'utf8');
+export const source = assembleSource();
 export const appScript = source.match(/<script id="appLogic">([\s\S]*)<\/script>/)[1];
-function section(start, end) {
-  const a = appScript.indexOf(start), b = appScript.indexOf(end, a);
-  if (a < 0 || b <= a) throw new Error(`Missing alpha harness boundary: ${start}`);
-  return appScript.slice(a, b);
-}
-// Execute existing function bodies without startup event wiring; not a DOM simulation.
-const executable = section("'use strict';", "for(const id of ['dur','energy','start','peak','interval'])")
-  + section('let refreshBusy=false;', "for(const id of ['refreshAll','refreshOrder'])document")
-  + section('function csv(){', "document.querySelector('#copy').addEventListener")
-  + section('let libraryInfo=', "document.getElementById('newXmlFile').addEventListener");
+// Select responsibility files directly; no event wiring or startup in this VM.
+// Real browser integration remains mandatory for DOM/storage/event behavior.
+const parts = readSourceParts();
+const executable = parts.scripts.filter((_, i) => ![
+  'ui/generation-events.js', 'ui/refresh-events.js', 'ui/editor-events.js',
+  'ui/startup.js', 'ui/library-events.js',
+].includes(sourceManifest.scripts[i])).join('');
 export function makeAlpha(tracks = makeCatalog()) {
   const storage = new Map(), elements = new Map(), timers = [];
   const element = id => {

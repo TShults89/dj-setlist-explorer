@@ -1,9 +1,8 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeCatalog } from '../tests/helpers/synthetic.mjs';
-// Deliberately a copy/fixture packaging foundation, not a module extraction.
-// Snapshot marker compatibility and application logic remain unchanged.
+import { assembleSource } from './assemble-source.mjs';
 export function buildHtml(source, { demo = false } = {}) {
   const library = source.match(/\/\*__LIBRARY_START__\*\/\s*let library=(.*);\s*\/\*__LIBRARY_END__\*\//);
   if (!library || library[1] !== '[]') throw new Error('Source must contain an empty catalog');
@@ -20,7 +19,7 @@ export function buildHtml(source, { demo = false } = {}) {
     .replace('No library is bundled. Import your Rekordbox XML to begin;', 'SYNTHETIC DEMO: fictional tracks only. Import your Rekordbox XML to replace them;');
 }
 export async function build({ demo = false } = {}) {
-  const source = await readFile(new URL('../src/alpha.html', import.meta.url), 'utf8');
+  const source = assembleSource();
   const html = buildHtml(source, { demo });
   const dir = new URL('../dist/', import.meta.url);
   await mkdir(dir, { recursive: true });

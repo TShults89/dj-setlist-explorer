@@ -16,7 +16,7 @@ A local-first DJ set-planning tool that builds and edits setlists from a DJ's Re
 - Refresh unlocked tracks and restore previous generations
 - Save a self-contained HTML snapshot to continue offline
 
-The sanitized development baseline is in `src/alpha.html`. It starts with an empty catalog and no saved personal preferences. The original working alpha remains unchanged outside Git because it embeds a private catalog. Build and test instructions, exact changes, verification and known defects are in [docs/ALPHA_BASELINE.md](docs/ALPHA_BASELINE.md).
+The development source is separated into `src/template.html`, `src/styles/`, and JavaScript responsibility files listed in `src/source-manifest.json`. It starts with an empty catalog and no saved personal preferences. The original working alpha remains unchanged outside Git because it embeds a private catalog. See [docs/MILESTONE_2.md](docs/MILESTONE_2.md) for the source map, build contract, verification, remaining coupling and deferred defects. [docs/ALPHA_BASELINE.md](docs/ALPHA_BASELINE.md) records the preceding baseline milestone.
 
 ```sh
 npm ci --ignore-scripts
@@ -26,6 +26,8 @@ npm run test:browser
 ```
 
 `npm run build` generates `dist/dj-setlist-explorer.html`; `npm run build:demo` generates a separate, clearly labeled fictional demo. Open either HTML directly offline. Generated output and user snapshots are never committed. This baseline retains known alpha defects and is not a tester-ready release.
+
+The dependency-free assembler preserves the classic script scope, execution order, snapshot markers and CSS cascade. The clean assembled HTML must match the approved sanitized baseline's SHA-256 exactly for this extraction milestone. Source files are edited directly; there is no generated HTML checked into source. Node is needed only to build/test, never to open the distribution.
 
 ## Alpha priorities
 

@@ -1,0 +1,74 @@
+
+function pinnedAt(i){return currentPinSlots.get(i)||null;}
+function pushUndo(){swapUndo.push({pins:pinSnapshot(),locks:lockSnapshot(),manualOrder:Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null});if(swapUndo.length>40)swapUndo.shift();}
+function changePin(slot,trackId){
+ if(!playlist[slot])return;
+ const candidate=library.find(t=>String(t.id)===String(trackId));if(!candidate)return;
+ const status=swapEligibility(candidate,slot);
+ if(status)return document.getElementById('notify').textContent='Cannot use that track: '+status;
+ pushUndo();clearAutoSnapshot();if(Array.isArray(cfg.manualOrder)){cfg.manualOrder[slot]=String(trackId);saveManualOrder();}const previousPin=pinnedAt(slot)?.pin;const replacedId=String(playlist[slot].id);cfg.locks=lockSnapshot().filter(l=>l.id!==replacedId&&l.id!==String(trackId));saveSongLocks();
+ cfg.pins=pinSnapshot().filter(p=>!(previousPin&&p.id===previousPin.id&&Math.abs(p.position-previousPin.position)<.000001));
+ cfg.pins.push({id:String(trackId),position:playlist.length>1?slot/(playlist.length-1):0});
+ keepSwaps();closeSwapPicker();render();document.getElementById('notify').textContent='Replaced track '+(slot+1)+' with '+candidate.title+'. This slot is now pinned.';
+}
+function unpin(slot){const pin=pinnedAt(slot)?.pin;if(!pin)return;pushUndo();clearAutoSnapshot();cfg.pins=pinSnapshot().filter(p=>!(p.id===pin.id&&Math.abs(p.position-pin.position)<.000001));keepSwaps();render();document.getElementById('notify').textContent='Replacement unpinned. Automatic selection restored for that position.';}
+function swapEligibility(t,slot){
+ if(!t||!Number.isFinite(t.bpm)||t.bpm<=0)return 'No usable BPM';
+ if(t.stream&&!cfg.allowStreams)return 'Apple Music reference: turn on “Also include Apple Music references” first';
+ if((t.sample||t.seconds<100)&&!cfg.allowSamples)return 'Short or sampler track: turn on “Include short / sampler tracks” first';
+ if(!cfg.allGenres&&!['tech','house','groovy','bass','unknown'].includes(tagType(t)))return 'Current genre filter excludes this track';
+ if(playlist[slot]&&String(playlist[slot].id)===String(t.id))return 'Already at this position';
+ if(playlist.some((p,i)=>i!==slot&&(String(p.id)===String(t.id)||normalize(p)===normalize(t))))return 'Already in the running order';
+ return '';
+}
+function swapMetric(t,slot){
+ const prev=playlist[slot-1],next=playlist[slot+1];const pos=slot/Math.max(1,playlist.length-1),b=desiredBpm(pos),e=desiredEnergy(pos);
+ let score=quality(t)*1.2-Math.abs(t.bpm-b)*3.8-Math.abs(energyGuess(t)-e)*10.5+preferenceImpact(t);
+ const original=playlist[slot];if(original){if(t.genre&&t.genre===original.genre)score+=10;else if(tagType(t)===tagType(original))score+=5;else if(tagType(t)==='other'||tagType(t)==='dance')score-=15;}
+ if(['tech','house','groovy','bass'].includes(tagType(t)))score+=7;else if(tagType(t)==='other')score-=28;
+ let hits=0,total=0;
+ for(const neighbor of [prev,next])if(neighbor){total++;const keyGood=match(neighbor.key,t.key);if(keyGood){score+=38;hits++;}else score-=camel(t.key)&&camel(neighbor.key)?16:4;
+   const delta=Math.abs(neighbor.bpm-t.bpm);score-=Math.max(0,delta-1)*6;
+ }
+ const artist=(t.artist||'').split(/[,/&]/)[0].toLowerCase().trim();
+ if(artist.length>4&&[prev,next].some(n=>n&&n.artist.toLowerCase().includes(artist)))score-=10;
+ if(t.seconds/60<Math.max(1.25,cfg.interval-1.35))score-=21;
+ return {score,hits,total,delta:t.bpm-b,fit:artistSimilarity(t)};
+}
+function swapReason(t,slot,metric){
+ let parts=[`${metric.hits}/${metric.total} adjacent keys compatible`,`${t.bpm} BPM`];
+ const prev=playlist[slot-1],next=playlist[slot+1];
+ if(prev)parts.push(`${(t.bpm-prev.bpm)>=0?'+':''}${Number((t.bpm-prev.bpm).toFixed(1))} vs prior`);
+ if(next)parts.push(`${(next.bpm-t.bpm)>=0?'+':''}${Number((next.bpm-t.bpm).toFixed(1))} into next`);
+ if(Math.abs(metric.delta)>8)parts.push('Large tempo difference — audition transition');
+ if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% fit');
+ return parts.join(' · ');
+}
+function showSwapOptions(){
+ if(swapSlot===null||!playlist[swapSlot])return;
+ const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim().toLowerCase();
+ let candidates;
+ if(swapTab==='suggested'){
+  candidates=filterPool().filter(t=>!swapEligibility(t,swapSlot)&&['tech','house','groovy','bass','unknown'].includes(tagType(t)));
+  candidates=candidates.map(t=>({t,metric:swapMetric(t,swapSlot)})).sort((a,b)=>b.metric.score-a.metric.score).slice(0,12);
+ }else{
+  if(!query){results.innerHTML='<div class="swap-empty">Search by song or artist to browse all '+library.length.toLocaleString()+' Rekordbox entries.</div>';return;}
+  candidates=library.filter(t=>[t.title,t.artist,t.genre,t.key,camel(t.key),String(t.bpm),String(t.id)].some(x=>String(x||'').toLowerCase().includes(query))).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));
+ }
+ results.innerHTML=candidates.length?candidates.map(({t,metric})=>{
+  const reason=swapReason(t,swapSlot,metric),disabled=swapEligibility(t,swapSlot);
+  const label=disabled?disabled:reason;
+  return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div></div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
+ }).join(''):'<div class="swap-empty">No matching alternatives. Try another artist or title.</div>';
+}
+function openSwapPicker(slot){if(!playlist[slot])return;swapPreviousFocus=document.activeElement;swapSlot=slot;swapTab='suggested';
+ const t=playlist[slot],prev=playlist[slot-1],next=playlist[slot+1],backdrop=document.getElementById('swapBackdrop');
+ document.getElementById('swapTitle').textContent='Replace track '+(slot+1);
+ document.getElementById('swapCurrent').textContent=t.title+' · '+(t.artist||'Artist unknown')+' · '+t.bpm+' BPM';
+ const info=[prev?'Previous: '+prev.title+' ('+prev.bpm+' BPM, '+(camel(prev.key)||'?')+')':'Opening track',next?'Next: '+next.title+' ('+next.bpm+' BPM, '+(camel(next.key)||'?')+')':'Closing track'];
+ document.getElementById('swapContext').textContent=info.join('   →   ');
+ document.getElementById('swapSearch').value='';backdrop.hidden=false;document.body.style.overflow='hidden';setSwapTab('suggested');document.getElementById('closeSwap').focus();
+}
+function setSwapTab(tab){swapTab=tab;document.querySelectorAll('[data-swap-tab]').forEach(b=>b.classList.toggle('active',b.dataset.swapTab===tab));document.getElementById('swapSearch').hidden=tab!=='manual';document.getElementById('swapSuggestionHelp').hidden=tab==='manual';showSwapOptions();if(tab==='manual')document.getElementById('swapSearch').focus();}
+function closeSwapPicker(){const backdrop=document.getElementById('swapBackdrop');backdrop.hidden=true;document.body.style.overflow='';swapSlot=null;if(swapPreviousFocus&&swapPreviousFocus.isConnected)swapPreviousFocus.focus();}
+function renderSwapState(){const activePins=pinSnapshot().filter(p=>playlist.some(t=>String(t.id)===p.id)).length;document.getElementById('swapsCount').textContent=activePins+' pinned replacement'+(activePins===1?'':'s')+(cfg.pins.length>activePins?' · '+(cfg.pins.length-activePins)+' unavailable in current scope':'');document.getElementById('undoSwap').disabled=!swapUndo.length;document.getElementById('clearSwaps').disabled=!cfg.pins.length;}

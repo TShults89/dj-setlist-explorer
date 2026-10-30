@@ -1,0 +1,40 @@
+{
+  "template": "template.html",
+  "styles": [
+    "styles/base.css",
+    "styles/swap.css",
+    "styles/editor.css",
+    "styles/refresh.css",
+    "styles/move-assist.css"
+  ],
+  "scripts": [
+    "state/session.js",
+    "music/keys.js",
+    "planning/profiles.js",
+    "music/genres.js",
+    "music/energy.js",
+    "planning/scoring.js",
+    "music/artists.js",
+    "ui/artists.js",
+    "persistence/preferences.js",
+    "editor/constraints.js",
+    "editor/swaps.js",
+    "editor/order.js",
+    "editor/reflow.js",
+    "editor/placement.js",
+    "planning/generator.js",
+    "ui/render.js",
+    "ui/generation-events.js",
+    "editor/refresh.js",
+    "ui/refresh-events.js",
+    "export/csv.js",
+    "ui/editor-events.js",
+    "ui/startup.js",
+    "state/catalog.js",
+    "import/rekordbox.js",
+    "state/replace-library.js",
+    "persistence/browser.js",
+    "persistence/snapshot.js",
+    "ui/library-events.js"
+  ]
+}
