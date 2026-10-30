@@ -4,14 +4,14 @@
 const SWAPS_STORAGE_KEY='offline_dj_set_track_swaps_v2';
 let currentPinSlots=new Map(),swapUndo=[],swapSlot=null,swapTab='suggested',swapPreviousFocus=null;
 function pinSnapshot(){return (Array.isArray(cfg.pins)?cfg.pins:[]).map(p=>({id:String(p.id),position:Number(p.position)}));}
-function keepSwaps(){try{localStorage.setItem(SWAPS_STORAGE_KEY,JSON.stringify(pinSnapshot()));}catch{}}
-function loadSwaps(){try{const data=JSON.parse(localStorage.getItem(SWAPS_STORAGE_KEY)||'null');if(Array.isArray(data)&&!cfg.pins.length&&!(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.pins)))cfg.pins=data.filter(p=>p&&p.id!=null&&Number.isFinite(Number(p.position))).slice(0,70).map(p=>({id:String(p.id),position:minMax(Number(p.position),0,1)}));}catch{}}
+function keepSwaps(){try{writeTrackStorage(SWAPS_STORAGE_KEY,JSON.stringify(pinSnapshot()));}catch{}}
+function loadSwaps(){try{const data=JSON.parse(readTrackStorage(SWAPS_STORAGE_KEY)||'null');if(Array.isArray(data)&&!cfg.pins.length&&!(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.pins)))cfg.pins=data.filter(p=>p&&p.id!=null&&Number.isFinite(Number(p.position))).slice(0,70).map(p=>({id:String(p.id),position:minMax(Number(p.position),0,1)}));}catch{}}
 // Song locks: "keep" reserves the track, but does not fix its position. "position" fixes both.
 let optimizeSoftPositions=false;
 const SONG_LOCK_STORAGE='offline_dj_set_song_locks_v1';
 function lockSnapshot(){return (Array.isArray(cfg.locks)?cfg.locks:[]).filter(v=>v&&v.id!=null).map(v=>({id:String(v.id),mode:v.mode==='position'?'position':'keep',position:minMax(Number(v.position)||0,0,1),slot:Number.isInteger(Number(v.slot))?Math.max(0,Number(v.slot)):null}));}
-function saveSongLocks(){try{localStorage.setItem(SONG_LOCK_STORAGE,JSON.stringify(lockSnapshot()));}catch{}}
-function loadSongLocks(){try{if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.locks))return;const list=JSON.parse(localStorage.getItem(SONG_LOCK_STORAGE)||'null');if(Array.isArray(list))cfg.locks=list.filter(x=>x&&x.id!=null&&['keep','position'].includes(x.mode)&&Number.isFinite(Number(x.position))).slice(0,70).map(x=>({id:String(x.id),mode:x.mode,position:minMax(Number(x.position),0,1),slot:Number.isInteger(Number(x.slot))?Math.max(0,Number(x.slot)):null}));}catch{}}
+function saveSongLocks(){try{writeTrackStorage(SONG_LOCK_STORAGE,JSON.stringify(lockSnapshot()));}catch{}}
+function loadSongLocks(){try{if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.locks))return;const list=JSON.parse(readTrackStorage(SONG_LOCK_STORAGE)||'null');if(Array.isArray(list))cfg.locks=list.filter(x=>x&&x.id!=null&&['keep','position'].includes(x.mode)&&Number.isFinite(Number(x.position))).slice(0,70).map(x=>({id:String(x.id),mode:x.mode,position:minMax(Number(x.position),0,1),slot:Number.isInteger(Number(x.slot))?Math.max(0,Number(x.slot)):null}));}catch{}}
 function selectedLock(id){const x=lockSnapshot().find(l=>l.id===String(id));if(x)return x;return pinSnapshot().some(p=>p.id===String(id))?{id:String(id),mode:'position',legacy:true}:null;}
 function syncChosenPositions(ids){const n=ids.length;const lookup=new Map(ids.map((id,i)=>[String(id),i]));cfg.locks=lockSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);cfg.pins=pinSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)}:l);saveSongLocks();keepSwaps();}
 function setSongLock(id,mode){id=String(id);const ix=playlist.findIndex(t=>String(t.id)===id);if(ix<0)return;const title=playlist[ix].title;if(mode!=='keep'&&mode!=='position'&&mode!=='none')return;

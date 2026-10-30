@@ -44,7 +44,7 @@ test('manual energy ratings override estimates and auto removes override', () =>
   const a = makeAlpha(); a.headlessRender();
   a.run("setTrackEnergy('1','10')");
   assert.equal(a.run('energyGuess(library[0])'), 10);
-  assert.ok(a.storage.has('dj_energy_ratings_v1'));
+  assert.ok(a.storage.has(a.run("scopedStorageKey('dj_energy_ratings_v1')")));
   a.run("setTrackEnergy('1','auto')");
   assert.equal(a.run('energyIsRated(library[0])'), false);
 });

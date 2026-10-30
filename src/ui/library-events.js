@@ -1,45 +1,54 @@
 document.getElementById('newXmlFile').addEventListener('change',async e=>{
- const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;userImportStarted=true;
+ const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+ if(importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
+ importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
  btn.style.pointerEvents='none';btn.textContent='Reading XML…';
  importNotice('Reading and validating '+file.name+'. Your current library will stay intact if anything fails.');
  try{
+  if(file.size>45000000)throw Error('XML exceeds the 45 MB limit.');
   const xml=await file.text();
   const allParsed=extractRekordboxXML(xml);
   const excludedApple=cfg.allowStreams?0:allParsed.filter(t=>t.stream).length;
   const next=cfg.allowStreams?allParsed:allParsed.filter(t=>!t.stream);
   if(!next.length)throw Error('No non-Apple Music tracks were found. Your existing library has not been changed.');
-  const before=library.length;
-  const oldIds=new Set(library.map(t=>t.id));
+   const oldIds=new Set(library.map(t=>t.id));
   const newIds=new Set(next.map(t=>t.id));
   const added=next.filter(t=>!oldIds.has(t.id)).length;
   const removed=library.filter(t=>!newIds.has(t.id)).length;
   const oldApple=catalogStats(library).apple;
-  applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length});
+  const revision=await catalogRevision(next);
+  const priorById=new Map(library.map(t=>[t.id,t]));
+  const matches=next.filter(t=>priorById.has(t.id)&&sameRecording(priorById.get(t.id),t)).length;
+  const update=matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.');
+  applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update);
   libraryChangedThisSession=true;
   const summary=catalogStats(library);
-  const importedStats=catalogStats(next);
-  if(summary.fingerprint!==importedStats.fingerprint||summary.count!==importedStats.count||summary.apple!==importedStats.apple){
-    throw Error('Imported XML verification failed: active catalog differs from parsed XML. Please do not save this state.');
-  }
-  let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks · '+summary.apple.toLocaleString()+' Apple Music refs (was '+oldApple+'). '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music entries from imported XML. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and controls are preserved.';
+
+  let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks · '+summary.apple.toLocaleString()+' Apple Music refs (was '+oldApple+'). '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music entries from imported XML. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
+  const unknown=library.filter(t=>!t.bpm||!t.key||t.title==='Untitled').length;
+  if(unknown)note+=' '+unknown+' tracks have missing BPM, key or title; unknown BPM stays 0, unknown key stays blank, missing title is Untitled.';
   if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
   else note+=' No Apple Music references remain in the active catalog.';
   try{await storeCurrentLibrary();note+=' Saved in this browser.';}catch{note+=' This browser could not store it automatically.';}
   importNotice(note+' Click “Save updated HTML” for a permanent, portable copy.','success');
  }catch(err){importNotice('Import cancelled: '+(err.message||String(err))+'. Your previous library is unchanged.','error');}
- finally{btn.style.pointerEvents='';btn.textContent='Choose updated XML';}
+ finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose updated XML';}
 });
 document.getElementById('undoXmlImport').addEventListener('click',async()=>{
- if(!undoState)return;
- const previous=undoState;undoState=null;applyLibrary(previous.library,previous.info,false);
+ if(!undoState||importBusy)return;
+ importBusy=true;
+ try{undoLibraryImport();}catch(err){importBusy=false;importNotice('Undo failed; current session preserved: '+err.message,'error');return;}
  try{await storeCurrentLibrary();}catch{}
- importNotice('Reverted to previous library ('+library.length.toLocaleString()+' entries). Preferred artists and controls unchanged.','success');
+ importBusy=false;
+ importNotice('Reverted to previous library ('+library.length.toLocaleString()+' entries). Exact previous session restored.','success');
 });
 // Optional migration: read a previously saved standalone explorer WITHOUT executing its code.
 // This is useful when changing to a new version without losing the current manual running order.
 document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+ if(importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
+ importBusy=true;
  const status='Previous saved HTML';
  try{
   if(file.size>45000000)throw Error('HTML file is unexpectedly large (over 45 MB).');
@@ -50,7 +59,7 @@ document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
   const libEntry=libPart[1].match(/\blet library=([^\r\n]*);/);
   if(!libEntry)throw Error('No embedded library was found in that HTML.');
   const newLibrary=JSON.parse(libEntry[1]);
-  if(!Array.isArray(newLibrary)||newLibrary.length<1||newLibrary.some(t=>!t||!t.id||!t.title||!Number.isFinite(Number(t.bpm))))throw Error('The old HTML contains invalid library data.');
+  validateCatalog(newLibrary);
   const getEmbedded=name=>{
     const m=statePart[1].match(new RegExp('\\bconst '+name+'=([^\\r\\n]*);'));
     if(!m)return null;
@@ -66,9 +75,14 @@ document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
      throw Error('Could not read '+name+' from this older version. '+err.message);
     }
   };
-  const controls=getEmbedded('EMBEDDED_CONTROLS');
+  const rawControls=getEmbedded('EMBEDDED_CONTROLS');
+  const controls=rawControls==null?null:validateSavedControls(rawControls);
   const prefs=getEmbedded('EMBEDDED_PREFS');
   const info=getEmbedded('EMBEDDED_LIBRARY_INFO');
+  validateSavedPrefs(prefs);
+  if(controls)reconcileReferences(newLibrary,library,controls);
+  if(controls&&newLibrary[0].collectionId&&collectionScope(newLibrary)!==collectionScope()&&!confirm('This saved set belongs to a different collection. All referenced TrackIDs match title, artist, duration and kind. Restore these corroborated references into the active collection?'))throw Error('Cross-collection settings restore cancelled.');
+  sessionTransaction(()=>{
   // A saved HTML is a source of SETTINGS only, not an implicit library replacement.
   // A user's recent XML must never be overwritten by an older embedded snapshot.
   if(controls&&typeof controls==='object'){
@@ -101,11 +115,13 @@ document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
   if(controls&&Array.isArray(controls.savedPlaylist)&&!Array.isArray(cfg.manualOrder)){
     adoptAutoSnapshot(controls.savedPlaylist.filter(id=>valid.has(String(id))));render();
   }
+  });
   savePrefs();saveSongLocks();keepSwaps();saveManualOrder();
-  const saved=controls&&Array.isArray(controls.manualOrder)?' Your saved running order and locks have been restored where TrackIDs still exist.':' Settings imported.';
+  const saved=controls&&Array.isArray(controls.manualOrder)?' Your saved running order and locks were restored using corroborated track metadata.':' Settings imported.';
   const message='Preferences and controls restored from '+file.name+' WITHOUT changing your active library ('+library.length+' tracks, '+catalogStats(library).apple+' Apple Music references).'+saved+' For a NEW library, choose the latest Rekordbox XML above, then save updated HTML.';
   importNotice(message,'success');showRefreshStatus(message,'success');
  }catch(err){importNotice('Could not restore '+status+': '+(err.message||String(err))+'. The current set was not replaced.','error');}
+ finally{importBusy=false;}
 });
 
 document.getElementById('saveUpdatedHtml').addEventListener('click',downloadUpdatedHtml);

@@ -10,8 +10,8 @@ function downloadUpdatedHtml(){
   if(!libBlock.test(src)||!stateBlock.test(src))throw Error('Library save markers not found.');
   const pref={artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles};
   const controls={duration:cfg.duration,profile:cfg.profile,energy:cfg.energy,start:cfg.start,peak:cfg.peak,interval:cfg.interval,style:cfg.style,variation:cfg.variation,allGenres:cfg.allGenres,allowStreams:cfg.allowStreams,allowSamples:cfg.allowSamples,pins:pinSnapshot(),locks:lockSnapshot(),manualOrder:Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null,savedPlaylist:!Array.isArray(cfg.manualOrder)?playlist.map(t=>String(t.id)):null,refreshAvoid:[...(cfg.refreshAvoid||[])],discovery:cfg.discovery,refreshHistory:(cfg.refreshHistory||[]).map(a=>[...a]),energyRatings:{...(cfg.energyRatings||{})}};
-  src=src.replace(libBlock,'/*__LIBRARY_START__*/\nlet library='+safeJSJSON(library)+';\n/*__LIBRARY_END__*/');
-  src=src.replace(stateBlock,'/*__SNAPSHOT_STATE_START__*/\nconst EMBEDDED_LIBRARY_INFO='+safeJSJSON(libraryInfo)+';\nconst EMBEDDED_PREFS='+safeJSJSON(pref)+';\nconst EMBEDDED_CONTROLS='+safeJSJSON(controls)+';\n/*__SNAPSHOT_STATE_END__*/');
+  src=src.replace(libBlock,()=>'/*__LIBRARY_START__*/\nlet library='+safeJSJSON(library)+';\n/*__LIBRARY_END__*/');
+  src=src.replace(stateBlock,()=>'/*__SNAPSHOT_STATE_START__*/\nconst EMBEDDED_LIBRARY_INFO='+safeJSJSON(libraryInfo)+';\nconst EMBEDDED_PREFS='+safeJSJSON(pref)+';\nconst EMBEDDED_CONTROLS='+safeJSJSON(controls)+';\n/*__SNAPSHOT_STATE_END__*/');
   // JavaScript source is stored as text, not executed until the saved page is reopened.
   code.textContent=src;
   const html='<!doctype html>\n'+copy.outerHTML;

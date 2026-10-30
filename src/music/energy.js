@@ -21,7 +21,7 @@ function setTrackEnergy(id,value){
  cfg.energyRatings=cfg.energyRatings||{};
  if(value==='auto')delete cfg.energyRatings[String(id)];
  else cfg.energyRatings[String(id)]=minMax(Number(value)||5,1,10);
- try{localStorage.setItem('dj_energy_ratings_v1',JSON.stringify(cfg.energyRatings));}catch{}
+ try{writeTrackStorage('dj_energy_ratings_v1',JSON.stringify(cfg.energyRatings));}catch{}
  clearAutoSnapshot();render();
  document.getElementById('notify').textContent='Track energy updated. The running order will use the rating on your next refresh; save the HTML to preserve it.';
 }

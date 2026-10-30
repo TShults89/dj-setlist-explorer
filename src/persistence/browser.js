@@ -7,11 +7,12 @@ function openLibraryDatabase(){
  });
 }
 async function storeCurrentLibrary(){
+ const payload={library,info:libraryInfo};
  const db=await openLibraryDatabase();
  try{
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(LIBRARY_STORE,'readwrite');
-   tx.objectStore(LIBRARY_STORE).put({library,info:libraryInfo},'current');
+   tx.objectStore(LIBRARY_STORE).put(payload,'current');
    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Unable to save library'));
    tx.onabort=()=>reject(tx.error||Error('Library storage cancelled'));
   });

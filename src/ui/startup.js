@@ -1,5 +1,5 @@
 loadPrefs();
-try{if(!EMBEDDED_CONTROLS){const stored=JSON.parse(localStorage.getItem('dj_energy_ratings_v1')||'{}');if(stored&&typeof stored==='object')cfg.energyRatings=stored;}}catch{}
+try{if(!EMBEDDED_CONTROLS){const stored=JSON.parse(readTrackStorage('dj_energy_ratings_v1')||'{}');if(stored&&typeof stored==='object')cfg.energyRatings=stored;}}catch{}
 if(EMBEDDED_CONTROLS&&typeof EMBEDDED_CONTROLS==='object'){
  for(const key of ['duration','profile','energy','start','peak','interval','style','variation','allGenres','allowStreams','allowSamples','pins','locks','manualOrder','refreshAvoid','discovery','refreshHistory','energyRatings']){
   if(Object.prototype.hasOwnProperty.call(EMBEDDED_CONTROLS,key))cfg[key]=EMBEDDED_CONTROLS[key];

@@ -4,7 +4,7 @@ import { makeAlpha } from '../helpers/alpha-vm.mjs';
 import { makeCatalog } from '../helpers/synthetic.mjs';
 // Desired behaviors are executable TODOs, not passing assertions of bad behavior.
 // Node reports these failures as TODO, so new unexpected regressions still fail CI.
-test('A02: snapshot replacement must not resurrect previous catalog', { todo: 'Deferred serializer repair; algorithm/UI unchanged in baseline' }, () => {
+test('A02: snapshot replacement must not resurrect previous catalog', () => {
   const a = makeAlpha();
   a.context.Blob = Blob; a.context.URL = { createObjectURL: () => 'blob:synthetic', revokeObjectURL() {} };
   a.run(`testSavedCode={textContent:'/*__LIBRARY_START__*/let library=[{"title":"OLD_SYNTHETIC"}];/*__LIBRARY_END__*/\\n/*__SNAPSHOT_STATE_START__*/const EMBEDDED_PREFS=null;/*__SNAPSHOT_STATE_END__*/'};
@@ -14,7 +14,7 @@ test('A02: snapshot replacement must not resurrect previous catalog', { todo: 'D
   const output = a.run('testSavedCode.textContent');
   assert.equal(output.includes('OLD_SYNTHETIC'), false);
 });
-test('A03: failed import should leave active catalog unchanged', { todo: 'Atomic import is a later milestone' }, () => {
+test('A03: failed import should leave active catalog unchanged', () => {
   const a = makeAlpha();
   assert.ok(a.run(`(()=>{const old=library;render=()=>{throw Error('synthetic failure')};try{applyLibrary([{...old[0],id:'replacement'}],{name:'Synthetic'})}catch{}return library===old})()`));
 });
@@ -26,7 +26,7 @@ test('A08: distinct Unicode tracks must not share duplicate identity', { todo: '
   const a = makeAlpha();
   assert.notEqual(a.run("normalize({title:'夜',artist:'音'})"), a.run("normalize({title:'星',artist:'曲'})"));
 });
-test('A14: metadata revision must change when BPM/key/artist changes', { todo: 'Catalog revision model deferred' }, () => {
+test('A14: metadata revision must change when BPM/key/artist changes', () => {
   const a = makeAlpha();
   assert.notEqual(a.run('catalogFingerprint(library)'), a.run('catalogFingerprint(library.map(t=>({...t,bpm:t.bpm+1,key:"2B",artist:"Fictional Other"})))'));
 });

@@ -238,3 +238,64 @@ test('all profiles at 60/90/120 minutes retain deterministic selection across sa
   assert.equal(await second.evaluate(() => cfg.profile), 'closing');
   assert.equal(await second.locator('script#appLogic').count(), 1);
 });
+
+test('unsafe and ambiguous XML inputs leave the complete active session unchanged', async t => {
+ const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
+ const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
+ const xml=toXml(makeCatalog(36));
+ const invalid=[xml.replace('TrackID="2"','TrackID="1"'),xml.replace('TrackID="1"','TrackID=""'),xml.replace('AverageBpm="120"','AverageBpm="Infinity"'),xml.replace('TotalTime="360"','TotalTime="-1"'),'<!DOCTYPE DJ_PLAYLISTS [<!ENTITY x "bad">]>'+xml,xml.replace('file://localhost/synthetic/','javascript:')];
+ for(const raw of invalid){
+  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-invalid.xml',mimeType:'application/xml',buffer:Buffer.from(raw)});
+  await page.waitForFunction(()=>!importBusy&&document.querySelector('#libraryImportMessage').classList.contains('error'));
+  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo})),before);
+ }
+});
+test('new collection with overlapping IDs clears annotations; undo restores exact order, histories and prior editor undo', async t=>{
+ const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
+ const first=(await ids(page))[0];await page.locator(`[data-lock-track="${first}"]`).selectOption('keep');
+ await page.locator(`[data-energy-track="${first}"]`).selectOption('8');
+ const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
+ const tracks=makeCatalog(60).map(t=>({...t,title:'Synthetic Other '+t.id,artist:'Fictional Other'}));
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-overlap.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});
+ await page.waitForFunction(()=>!importBusy&&library.length===60);
+ assert.equal(await page.evaluate(()=>cfg.locks.length),0);assert.equal(await page.evaluate(()=>Object.keys(cfg.energyRatings).length),0);
+ const path=await save(page,'scoped.html'),reopened=await open(t,pathToFileURL(path).href);
+ assert.equal(await reopened.evaluate(()=>collectionScope()),await page.evaluate(()=>collectionScope()));
+ assert.equal(await reopened.evaluate(()=>catalogRevision(library)),await reopened.evaluate(()=>libraryInfo.revision));
+ await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>library.length===180);
+ assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo})),before);
+ await page.locator('#undoOrder').click();assert.notDeepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
+});
+test('confirmed collection updates preserve exact set; missing selected IDs and reassigned IDs report conflicts',async t=>{
+ const page=await open(t);await importXml(page,'local.xml',36);await page.locator('[data-move-index="0"]').selectOption('4');
+ const before=await ids(page),scope=await page.evaluate(()=>collectionScope());
+ page.on('dialog',d=>d.accept());
+ const upload=async tracks=>{await page.locator('#newXmlFile').setInputFiles({name:'synthetic-update.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(()=>!importBusy);};
+ await upload(makeCatalog(36).map(t=>({...t,bpm:t.bpm+1})));
+ assert.deepEqual(await ids(page),before);assert.equal(await page.evaluate(()=>collectionScope()),scope);
+ const stable=await page.evaluate(()=>JSON.stringify({library,cfg,playlist}));
+ for(const tracks of [makeCatalog(36).map(t=>({...t,id:t.id===before[0]?'changed-id':t.id})),makeCatalog(36).map(t=>({...t,title:t.id===before[0]?'Synthetic Reassigned':t.title}))]){
+  await upload(tracks);assert.match(await page.locator('#libraryImportMessage').innerText(),/Unresolved/);
+  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),stable);
+ }
+});
+test('actual render failure rolls back XML and saved-state operations, including visible running order',async t=>{
+ const page=await open(t);const path=await save(page,'valid-state.html');
+ const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),table=await page.locator('#tbody').innerHTML();
+ await page.evaluate(()=>{originalRender=render;render=()=>{originalRender();throw Error('synthetic render fault')};});
+ await page.locator('#newXmlFile').setInputFiles(fixture('local.xml'));
+ await page.waitForFunction(()=>!importBusy);
+ assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);assert.equal(await page.locator('#tbody').innerHTML(),table);
+ await page.locator('#oldHtmlFile').setInputFiles(path);await page.waitForFunction(()=>!importBusy);
+ assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);assert.equal(await page.locator('#tbody').innerHTML(),table);
+ await page.evaluate(()=>{render=originalRender;});
+ // Reject well-formed but unsafe saved controls before changing any state.
+ const raw=(await readFile(path,'utf8')).replace(/"duration":90/, '"duration":"bad"');
+ await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-bad-state.html',mimeType:'text/html',buffer:Buffer.from(raw)});
+ await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/Invalid saved duration/);
+ assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);
+ const collision=(await readFile(path,'utf8')).replace('\"title\":\"Synthetic Track 00003\"','\"title\":\"Synthetic Reassigned\"');
+ await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-conflict.html',mimeType:'text/html',buffer:Buffer.from(collision)});
+ await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/Unresolved/);
+ assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);
+});
