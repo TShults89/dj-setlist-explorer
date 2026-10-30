@@ -15,6 +15,7 @@
    <input id="oldHtmlFile" type="file" accept=".html,text/html" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" aria-label="Restore settings and song locks from previous Setlist Explorer HTML; the current XML catalog will not be replaced">
    <button class="button" type="button" id="undoXmlImport" disabled>Undo last import</button>
  </div>
+<div class="small-note"><button type="button" class="button tiny" id="restoreBrowserSession">Restore browser session</button> <span id="sessionPersistenceStatus" role="status" aria-live="polite">Save updated HTML for a portable copy.</span></div>
  <div class="hint" style="margin-top:10px">The importer <b>replaces</b> the tool’s track catalog with your new XML export. It never edits Rekordbox, your USB, or your original files. Musical direction and selected DJ references shape each generated set.</div>
  <div class="import-notice" id="libraryImportMessage" role="status" aria-live="polite">No library is bundled. Import your Rekordbox XML to begin; Apple Music references are skipped by default. Save updated HTML and reopen it to retain your imported catalog.</div>
  <div class="hint">For predictable results, this version NEVER silently loads a library from browser storage. An XML import changes the currently open app; Save updated HTML embeds the new catalog permanently. Downloaded HTML files do not automatically replace your current bookmark.</div>
@@ -62,6 +63,7 @@
   </div>
  </section>
 </div>
+<script id="sessionData" type="application/json">null</script>
 <script id="appLogic">{{SCRIPT}}
 
 </script></body></html>

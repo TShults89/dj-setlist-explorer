@@ -1,4 +1,5 @@
 import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
 import { assembleSource, readSourceParts, sourceManifest } from '../../scripts/assemble-source.mjs';
 import { makeCatalog } from './synthetic.mjs';
 export const source = assembleSource();
@@ -17,7 +18,7 @@ export function makeAlpha(tracks = makeCatalog()) {
     return elements.get(id);
   };
   const context = vm.createContext({
-    console, setTimeout: fn => timers.push(fn),
+    console, TextEncoder, crypto:webcrypto, setTimeout: fn => timers.push(fn),
     window: { setTimeout: fn => timers.push(fn) }, confirm: () => true,
     localStorage: { setItem: (k, v) => storage.set(k, v), getItem: k => storage.get(k) ?? null },
     document: { body: { style: {} }, getElementById: element, querySelector: element },
@@ -28,7 +29,7 @@ export function makeAlpha(tracks = makeCatalog()) {
   run('library=testLibrary;rebuildArtistIndexes();');
   // Tests that call commands explicitly replace rendering with headless selection.
   function headlessRender() {
-    run(`render=()=>{const edited=manualTracks();playlist=edited&&edited.length?edited:generate();};
+    run(`render=()=>{const edited=manualTracks();playlist=edited&&edited.length?edited:(autoSnapshot&&autoSnapshotFingerprint===selectionFingerprint()?autoSnapshot.map(id=>library.find(t=>String(t.id)===id)):generate());};
       renderArtists=()=>{};renderSwapState=()=>{};renderManualState=()=>{};renderMoveAssist=()=>{};
       updateDiscoveryInfo=()=>{};`);
   }

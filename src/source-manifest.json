@@ -30,7 +30,6 @@
     "ui/refresh-events.js",
     "export/csv.js",
     "ui/editor-events.js",
-    "ui/startup.js",
     "state/catalog.js",
     "import/rekordbox.js",
     "state/transaction.js",
@@ -38,6 +37,10 @@
     "state/replace-library.js",
     "persistence/browser.js",
     "persistence/snapshot.js",
-    "ui/library-events.js"
+    "ui/library-events.js",
+    "persistence/session-codec.js",
+    "import/legacy-html.js",
+    "persistence/session-cache.js",
+    "ui/startup.js"
   ]
 }

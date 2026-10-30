@@ -9,9 +9,14 @@ const fixturePrefix = 'tests/fixtures/synthetic/';
 const encode = value => JSON.stringify(value);
 export function auditHtml(content, { demo = false } = {}) {
   const m = content.match(/\/\*__LIBRARY_START__\*\/\s*let library=([^\n]*);\s*\/\*__LIBRARY_END__\*\//);
-  if (!m || encode(JSON.parse(m[1])) !== encode(demo ? makeCatalog() : [])) throw new Error('Unexpected embedded catalog');
+  if (!m || encode(JSON.parse(m[1])) !== encode([])) throw new Error('Unexpected embedded catalog');
+  const payloads=[...content.matchAll(/<script id="sessionData" type="application\/json">([\s\S]*?)<\/script>/g)];
+  if(payloads.length!==1)throw new Error('Missing/ambiguous session data');
+  const data=JSON.parse(payloads[0][1]);
+  const expected=demo?{format:'dj-setlist-explorer',version:1,bootstrap:true,library:makeCatalog(),info:{name:'SYNTHETIC DEMO — 180 fictional tracks',importedAt:null,filteredSnapshot:true},session:null,importUndo:null}:null;
+  if(encode(data)!==encode(expected))throw new Error('Unexpected session payload');
   for (const key of ['PREFS', 'CONTROLS']) if (!content.includes(`const EMBEDDED_${key}=null;`)) throw new Error(`Embedded ${key} must be null`);
-  if ((content.match(/<script\b/gi) || []).length !== 1 || /<script[^>]*\bsrc\s*=|<link[^>]*\bhref\s*=/i.test(content)) throw new Error('Unexpected external runtime resource');
+  if ((content.match(/<script\b/gi) || []).length !== 2 || /<script[^>]*\bsrc\s*=|<link[^>]*\bhref\s*=/i.test(content)) throw new Error('Unexpected external runtime resource');
   if (/https?:\/\/|(?:src|href)=[\"']\/\//i.test(content.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''))) throw new Error('Unexpected runtime URL');
   if (/\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/.test(content)) throw new Error('Unexpected network API');
 }

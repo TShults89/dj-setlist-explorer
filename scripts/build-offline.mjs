@@ -10,13 +10,8 @@ export function buildHtml(source, { demo = false } = {}) {
     if (!source.includes(`const EMBEDDED_${name}=null;`)) throw new Error(`Nonempty embedded ${name}`);
   }
   if (!demo) return source;
-  const encode = value => JSON.stringify(value).replace(/</g, '\\u003c');
-  return source
-    .replace(/\/\*__LIBRARY_START__\*\/[\s\S]*?\/\*__LIBRARY_END__\*\//,
-      () => `/*__LIBRARY_START__*/\nlet library=${encode(makeCatalog())};\n/*__LIBRARY_END__*/`)
-    .replace(/const EMBEDDED_LIBRARY_INFO=[^\n]*;/,
-      () => 'const EMBEDDED_LIBRARY_INFO={"name":"SYNTHETIC DEMO — 180 fictional tracks","importedAt":null,"filteredSnapshot":true};')
-    .replace('No library is bundled. Import your Rekordbox XML to begin;', 'SYNTHETIC DEMO: fictional tracks only. Import your Rekordbox XML to replace them;');
+  const payload={format:'dj-setlist-explorer',version:1,bootstrap:true,library:makeCatalog(),info:{name:'SYNTHETIC DEMO — 180 fictional tracks',importedAt:null,filteredSnapshot:true},session:null,importUndo:null};
+  return source.replace('<script id="sessionData" type="application/json">null</script>',()=>'<script id="sessionData" type="application/json">'+JSON.stringify(payload).replace(/</g,'\\u003c')+'</script>');
 }
 export async function build({ demo = false } = {}) {
   const source = assembleSource();

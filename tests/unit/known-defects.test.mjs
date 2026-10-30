@@ -4,16 +4,6 @@ import { makeAlpha } from '../helpers/alpha-vm.mjs';
 import { makeCatalog } from '../helpers/synthetic.mjs';
 // Desired behaviors are executable TODOs, not passing assertions of bad behavior.
 // Node reports these failures as TODO, so new unexpected regressions still fail CI.
-test('A02: snapshot replacement must not resurrect previous catalog', () => {
-  const a = makeAlpha();
-  a.context.Blob = Blob; a.context.URL = { createObjectURL: () => 'blob:synthetic', revokeObjectURL() {} };
-  a.run(`testSavedCode={textContent:'/*__LIBRARY_START__*/let library=[{"title":"OLD_SYNTHETIC"}];/*__LIBRARY_END__*/\\n/*__SNAPSHOT_STATE_START__*/const EMBEDDED_PREFS=null;/*__SNAPSHOT_STATE_END__*/'};
-    document.documentElement={cloneNode:()=>({querySelector:()=>testSavedCode,outerHTML:'synthetic'})};
-    document.createElement=()=>({click(){},remove(){}});document.body.appendChild=()=>{};
-    library=[{...library[0],title:'$&'}];downloadUpdatedHtml();`);
-  const output = a.run('testSavedCode.textContent');
-  assert.equal(output.includes('OLD_SYNTHETIC'), false);
-});
 test('A03: failed import should leave active catalog unchanged', () => {
   const a = makeAlpha();
   assert.ok(a.run(`(()=>{const old=library;render=()=>{throw Error('synthetic failure')};try{applyLibrary([{...old[0],id:'replacement'}],{name:'Synthetic'})}catch{}return library===old})()`));
@@ -30,7 +20,7 @@ test('A14: metadata revision must change when BPM/key/artist changes', () => {
   const a = makeAlpha();
   assert.notEqual(a.run('catalogFingerprint(library)'), a.run('catalogFingerprint(library.map(t=>({...t,bpm:t.bpm+1,key:"2B",artist:"Fictional Other"})))'));
 });
-test('A16: zero influence must survive preference JSON normalization', { todo: 'Preference import repair deferred' }, () => {
+test('A16: zero influence must survive preference JSON normalization', () => {
   const a = makeAlpha();
   // Exercise the actual FileReader handler, not a duplicate of its expression.
   a.context.FileReader = class { readAsText() { this.result = '{"preferredArtists":[],"influence":0}'; this.onload(); } };
