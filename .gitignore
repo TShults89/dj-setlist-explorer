@@ -167,3 +167,17 @@ user-data/
 local-library/
 *snapshot*.html
 *Saved_Setlist*.html
+
+
+# Sanitized alpha development outputs and personal working files
+/dist/
+/test-results/
+/playwright-report/
+/coverage/
+/artifacts/
+/private-reference/
+DJ_Setlist_Explorer_Library_*.html
+DJ_Artist_Preferences.json
+*.csv
+# Only reviewed, independently generated XML fixtures may be tracked.
+!tests/fixtures/synthetic/*.xml

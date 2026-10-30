@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC FIXTURE: independently invented, not a real music catalog. -->
+<DJ_PLAYLISTS Version="1.0.0">
+  <PRODUCT Name="Synthetic Fixture" Version="1" Company="Fictional"/>
+  <COLLECTION Entries="8">
+    <TRACK TrackID="1" Name="Synthetic Track 00001" Artist="Fictional Producer 01" Genre="Tech House" AverageBpm="120" Tonality="1B" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 01" Size="1000000" Location="file://localhost/synthetic/track-1.mp3"/>
+    <TRACK TrackID="2" Name="Synthetic Track 00002" Artist="Fictional Producer 02" Genre="House" AverageBpm="121" Tonality="2A" TotalTime="360" PlayCount="0" BitRate="320" Kind="Unknown Format" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 02" Size="0" Location="apple-music://synthetic/2"/>
+    <TRACK TrackID="3" Name="Synthetic Track 00003" Artist="Fictional Producer 03" Genre="Deep House" AverageBpm="122" Tonality="3B" TotalTime="45" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 03" Size="1000000" Location="file://localhost/synthetic/Sampler/track-3.mp3"/>
+    <TRACK TrackID="4" Name="Synthetic Track 00004" Artist="Fictional Producer 04" Genre="Bass House" AverageBpm="0" Tonality="" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 04" Size="1000000" Location="file://localhost/synthetic/track-4.mp3"/>
+    <TRACK TrackID="5" Name="Synthetic Track 00005" Artist="Fictional Producer 05" Genre="" AverageBpm="124" Tonality="" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 05" Size="1000000" Location="file://localhost/synthetic/track-5.mp3"/>
+    <TRACK TrackID="6" Name="Synthetic 夜 &amp; 星 &lt;demo&gt; &quot;one&quot;" Artist="Fictional 音" Genre="House" AverageBpm="125" Tonality="6A" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 01" Size="1000000" Location="file://localhost/synthetic/track-6.mp3"/>
+    <TRACK TrackID="7" Name="Synthetic Track 00007" Artist="Fictional Producer 07" Genre="Drum &amp; Bass" AverageBpm="174" Tonality="7B" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 02" Size="1000000" Location="file://localhost/synthetic/track-7.mp3"/>
+    <TRACK TrackID="8" Name="Synthetic Track 00008" Artist="Fictional Producer 08" Genre="Bass House" AverageBpm="127" Tonality="8A" TotalTime="360" PlayCount="0" BitRate="320" Kind="MP3" DateAdded="2000-01-01" Year="2000" Label="Fictional Label 03" Size="1000000" Location="file://localhost/synthetic/track-8.mp3"/>
+  </COLLECTION>
+</DJ_PLAYLISTS>

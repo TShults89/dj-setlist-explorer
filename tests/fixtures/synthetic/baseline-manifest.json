@@ -1,0 +1,5 @@
+{
+  "referenceSha256": "6c1e056d87a70fcfe3d47328056a211fad542875f67645a3e6548dec9766174d",
+  "sanitizedSha256": "8b65109fd7066eecff03501ca76e855160150adbf047b19b97703c85ca2c5916",
+  "note": "The unchanged private reference is outside Git. Only its checksum is recorded. UI/script parity was checked locally after documented data/status substitutions."
+}

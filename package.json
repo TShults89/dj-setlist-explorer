@@ -1,0 +1,17 @@
+{
+  "name": "dj-setlist-explorer",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build-offline.mjs",
+    "build:demo": "node scripts/build-offline.mjs --demo",
+    "fixtures:check": "node scripts/fixtures.mjs --check",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.test.mjs",
+    "privacy:check": "node scripts/privacy-check.mjs",
+    "check": "npm run fixtures:check && npm test && npm run build && npm run build:demo && npm run privacy:check"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}
