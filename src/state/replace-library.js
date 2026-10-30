@@ -1,18 +1,24 @@
-function applyLibrary(newLibrary,info,makeUndo=true){
- if(!document.getElementById('swapBackdrop').hidden)closeSwapPicker();if(!document.getElementById('addBackdrop').hidden)closeAddPicker();
-  if(makeUndo)undoState={library,info:libraryInfo};
- moveAssist=null;lastReflow=null;clearAutoSnapshot();
- library=newLibrary;
-  const present=new Set(library.map(t=>String(t.id)));
-  cfg.refreshHistory=(Array.isArray(cfg.refreshHistory)?cfg.refreshHistory:[]).map(arr=>arr.filter(id=>present.has(String(id)))).filter(a=>a.length);
-  cfg.refreshAvoid=(cfg.refreshAvoid||[]).filter(id=>present.has(String(id)));
- libraryInfo={...info};
- rebuildArtistIndexes();
- browserLimit=50;
- document.getElementById('findTrack').value='';
- document.getElementById('artistSearch').value='';
- document.getElementById('artistSuggestions').innerHTML='';
- document.getElementById('undoXmlImport').disabled=!undoState;
- updateLibraryImportStatus();
- render();
+function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
+ validateCatalog(newLibrary);
+ return sessionTransaction(before=>{
+  const controls=cloneSessionValue(cfg);
+  if(confirmedUpdate){reconcileReferences(library,newLibrary,{...controls,savedPlaylist:playlist.map(t=>String(t.id))});}
+  const scope=confirmedUpdate?collectionScope():(globalThis.crypto?.randomUUID?.()||'collection-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+  const candidate=newLibrary.map(t=>({...t,sourceId:t.id,collectionId:scope}));
+  if(!confirmedUpdate){
+   cfg.pins=[];cfg.locks=[];cfg.manualOrder=null;cfg.energyRatings={};cfg.refreshAvoid=[];cfg.refreshHistory=[];
+  }
+  library=candidate;libraryInfo={...info,collectionId:scope,identityVersion:1};
+  manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;moveAssist=null;lastReflow=null;
+  swapSlot=null;addCandidate=null;clearAutoSnapshot();
+  if(confirmedUpdate&&!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(before.playlist.map(t=>String(t.id)));
+  rebuildArtistIndexes();browserLimit=50;
+  document.getElementById('findTrack').value='';document.getElementById('artistSearch').value='';
+  document.getElementById('artistSuggestions').innerHTML='';
+  updateLibraryImportStatus();render();
+  if(makeUndo)undoState=before;
+  libraryChangedThisSession=true;
+  document.getElementById('undoXmlImport').disabled=!undoState;
+  return library;
+ });
 }

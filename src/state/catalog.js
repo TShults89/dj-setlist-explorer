@@ -2,11 +2,12 @@
 
 // === Rekordbox XML library replacement (no changes to Rekordbox or device files) ===
 let libraryInfo={...EMBEDDED_LIBRARY_INFO},undoState=null;
+let importBusy=false;
 let libraryChangedThisSession=false, userImportStarted=false;
 function catalogFingerprint(items){
  let hash=2166136261>>>0;
  for(const t of items){
-  const value=String(t.id||'')+'|'+String(t.title||'')+'|'+(t.stream?'A':'L')+';';
+  const value=JSON.stringify(Object.keys(t).sort().map(k=>[k,t[k]]));
   for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
  }
  return (hash>>>0).toString(16).toUpperCase().padStart(8,'0');
@@ -43,4 +44,12 @@ function updateLibraryImportStatus(){
 }
 function importNotice(text,kind=''){
  const el=document.getElementById('libraryImportMessage');el.textContent=text;el.className='import-notice'+(kind?' '+kind:'');
+}
+
+function canonicalCatalog(items){
+ return JSON.stringify(items.map(t=>Object.keys(t).filter(k=>!['collectionId','sourceId'].includes(k)).sort().map(k=>[k,t[k]])));
+}
+async function catalogRevision(items){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalCatalog(items)));
+ return 'v1-sha256-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }

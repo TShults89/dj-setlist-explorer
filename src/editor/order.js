@@ -5,8 +5,8 @@ const MANUAL_ORDER_STORAGE='offline_dj_set_manual_order_v1';
 let manualUndo=[],lockUndo=[],addCandidate=null,addPreviousFocus=null,dragOrigin=null,pointerReorder=null;
 let moveAssist=null,lastReflow=null;
 const idsUnique=arr=>{let seen=new Set(),clean=[];for(let id of (arr||[])){id=String(id);if(!seen.has(id)){seen.add(id);clean.push(id)}}return clean.slice(0,120)};
-function saveManualOrder(){try{localStorage.setItem(MANUAL_ORDER_STORAGE,JSON.stringify(cfg.manualOrder))}catch{}}
-function loadManualOrder(){try{if(cfg.manualOrder===null&&!(EMBEDDED_CONTROLS&&Object.prototype.hasOwnProperty.call(EMBEDDED_CONTROLS,'manualOrder'))){let value=JSON.parse(localStorage.getItem(MANUAL_ORDER_STORAGE)||'null');if(Array.isArray(value)&&value.length)cfg.manualOrder=idsUnique(value);}}catch{}}
+function saveManualOrder(){try{writeTrackStorage(MANUAL_ORDER_STORAGE,JSON.stringify(cfg.manualOrder))}catch{}}
+function loadManualOrder(){try{if(cfg.manualOrder===null&&!(EMBEDDED_CONTROLS&&Object.prototype.hasOwnProperty.call(EMBEDDED_CONTROLS,'manualOrder'))){let value=JSON.parse(readTrackStorage(MANUAL_ORDER_STORAGE)||'null');if(Array.isArray(value)&&value.length)cfg.manualOrder=idsUnique(value);}}catch{}}
 function manualTracks(){if(!Array.isArray(cfg.manualOrder))return null;const byId=new Map(library.map(t=>[String(t.id),t]));return idsUnique(cfg.manualOrder).map(id=>byId.get(id)).filter(Boolean)}
 function lockManualOrder(){if(!Array.isArray(cfg.manualOrder))cfg.manualOrder=playlist.map(t=>String(t.id));}
 function pushManualUndo(){manualUndo.push(Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null);lockUndo.push({locks:lockSnapshot(),pins:pinSnapshot()});if(manualUndo.length>60){manualUndo.shift();lockUndo.shift();}}
