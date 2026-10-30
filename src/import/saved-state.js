@@ -6,7 +6,7 @@ function validateSavedControls(c){
   if(Object.hasOwn(out,key)&&(typeof out[key]!=='number'||!Number.isFinite(out[key])||out[key]<min||out[key]>max))throw Error('Invalid saved '+key);
  }
  if(Object.hasOwn(out,'profile')&&!Object.hasOwn(shapes,out.profile))throw Error('Unknown energy profile.');
- if(Object.hasOwn(out,'style')&&!['auto','tech','house','groovy','bass','dance','explore'].includes(out.style))throw Error('Unknown genre style.');
+ if(Object.hasOwn(out,'style')&&!['auto','blend','tech','house','groovy','bass','dance','explore'].includes(out.style))throw Error('Unknown genre style.');
  if(Object.hasOwn(out,'discovery')&&!['balanced','fresh','deep'].includes(out.discovery))throw Error('Unknown discovery mode.');
  for(const k of ['allGenres','allowStreams','allowSamples'])if(Object.hasOwn(out,k)&&typeof out[k]!=='boolean')throw Error('Invalid saved flag.');
  const ids=(arr,max=100000)=>{

@@ -27,7 +27,7 @@ async function open(t, url = demoUrl, { storageDenied = false } = {}) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
-  await page.locator('#libraryImportCount').waitFor();
+  await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
   t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'No unhandled application errors'); assert.deepEqual(requests, [], 'No app network requests'); });
   return page;
 }
@@ -292,10 +292,104 @@ test('actual render failure rolls back XML and saved-state operations, including
  // Reject well-formed but unsafe saved controls before changing any state.
  const raw=(await readFile(path,'utf8')).replace(/"duration":90/, '"duration":"bad"');
  await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-bad-state.html',mimeType:'text/html',buffer:Buffer.from(raw)});
- await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/Invalid saved duration/);
+ await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/integrity|Invalid saved duration/);
  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);
  const collision=(await readFile(path,'utf8')).replace('\"title\":\"Synthetic Track 00003\"','\"title\":\"Synthetic Reassigned\"');
  await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-conflict.html',mimeType:'text/html',buffer:Buffer.from(collision)});
- await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/Unresolved/);
+ await page.waitForFunction(()=>!importBusy);assert.match(await page.locator('#libraryImportMessage').innerText(),/integrity|Unresolved/);
  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);
+});
+
+const exactSession = page => page.evaluate(()=>JSON.stringify({cfg,ids:playlist.map(t=>t.id),manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist}));
+test('versioned data is inert and exact across three generations; executable script stays unchanged',async t=>{
+ let page=await open(t);await importXml(page,'local.xml',36);
+ await page.locator('#artistSearch').fill('Fictional Producer 01');await page.locator('#artistAdd').click();
+ await page.locator('#influence').fill('0');await page.locator('#influence').dispatchEvent('input');
+ const id=(await ids(page))[0];await page.locator(`[data-energy-track="${id}"]`).selectOption('8');
+ await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');
+ const beforeMove=await ids(page);await page.locator('[data-move-index="0"]').selectOption('4');
+ const before=await exactSession(page),code=await page.locator('#appLogic').textContent(),scope=await page.evaluate(()=>collectionScope());
+ for(let i=0;i<3;i++){
+  const path=await save(page,`session-generation-${i}.html`);page=await open(t,pathToFileURL(path).href);
+  assert.equal(await exactSession(page),before);assert.equal(await page.locator('#appLogic').textContent(),code);
+  assert.equal(await page.evaluate(()=>collectionScope()),scope);
+  assert.equal(await page.locator('#sessionData').getAttribute('type'),'application/json');
+  assert.equal(await page.evaluate(()=>cfg.influence),0);
+ }
+ await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),beforeMove);
+ // Portable import undo also restores the catalog preceding the XML import.
+ await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>library.length===180);
+ assert.equal(await page.evaluate(()=>cfg.influence),75);
+});
+test('refresh restore and editor undo remain exact after reopening with storage denied',async t=>{
+ const page=await open(t,demoUrl,{storageDenied:true});
+ await page.locator('[data-move-index="0"]').selectOption('4');const before=await exactSession(page);
+ await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ const after=await exactSession(page),path=await save(page,'refresh-history.html');
+ const reopened=await open(t,pathToFileURL(path).href,{storageDenied:true});assert.equal(await exactSession(reopened),after);
+ assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/could not be saved/);
+ await reopened.locator('#restoreFullSet').click();assert.equal(await exactSession(reopened),before);
+ await reopened.locator('#undoOrder').click();assert.equal(await reopened.evaluate(()=>cfg.manualOrder),null);
+});
+test('browser cache restores only on explicit request and retains active catalog',async t=>{
+ const page=await open(t);await importXml(page,'local.xml',36);
+ const before=await exactSession(page),catalog=await page.evaluate(()=>canonicalCatalog(library));
+ await save(page,'browser-cache.html');
+ await page.locator('#reroll').click();assert.notEqual(await exactSession(page),before);
+ await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy&&document.querySelector('#sessionPersistenceStatus').textContent.includes('restored explicitly'));
+ assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>canonicalCatalog(library)),catalog);
+ await page.evaluate(()=>localStorage.setItem(SESSION_CACHE_KEY+collectionScope(),'{broken'));
+ await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy);
+ assert.equal(await exactSession(page),before);assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/restore failed/);
+});
+test('legacy adapter accepts JSON markers and old info literals without executing uploaded code',async t=>{
+ const page=await open(t);const order=(await ids(page)).reverse();
+ const legacy=await page.evaluate(order=>{
+  const controls={...cfg,savedPlaylist:order,manualOrder:null};
+  const prefs={artists:['Fictional Producer 01'],influence:0,feature:true,manualStyles:{}};
+  const enc=v=>JSON.stringify(v).replace(/</g,'\\u003c');
+  return '<script id="appLogic">window.legacyExecuted=true;\n/*__LIBRARY_START__*/let library='+enc(library)+';/*__LIBRARY_END__*/\n/*__SNAPSHOT_STATE_START__*/const EMBEDDED_LIBRARY_INFO={name:\'Legacy Synthetic\',importedAt:null};\nconst EMBEDDED_PREFS='+enc(prefs)+';\nconst EMBEDDED_CONTROLS='+enc(controls)+';\n/*__SNAPSHOT_STATE_END__*/</script>';
+ },order);
+ await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-legacy.html',mimeType:'text/html',buffer:Buffer.from(legacy)});
+ await page.waitForFunction(()=>!importBusy);assert.deepEqual(await ids(page),order);assert.equal(await page.evaluate(()=>window.legacyExecuted),undefined);assert.equal(await page.evaluate(()=>cfg.influence),0);
+ const stable=await exactSession(page);
+ await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-bad-legacy.html',mimeType:'text/html',buffer:Buffer.from(legacy.replace('"savedPlaylist":[','"savedPlaylist":["missing",'))});
+ await page.waitForFunction(()=>!importBusy);assert.equal(await exactSession(page),stable);assert.match(await page.locator('#libraryImportMessage').innerText(),/Unresolved/);
+});
+test('corrupted and future-version snapshots open safely without falling back to browser state',async t=>{
+ const page=await open(t),path=await save(page,'integrity-source.html');
+ const raw=await readFile(path,'utf8');
+ for(const [i,bad] of [raw.replace('"influence":75','"influence":74'),raw.replace('"version":1','"version":999')].entries()){
+  const target=join(temp,`corrupt-${i}.html`);const {writeFile}=await import('node:fs/promises');await writeFile(target,bad);
+  const reopened=await open(t,pathToFileURL(target).href);assert.equal(await reopened.evaluate(()=>library.length),0);
+  assert.match(await reopened.locator('#libraryImportMessage').innerText(),/could not be opened/);
+ }
+});
+test('zero artist influence persists through artist JSON and invalid preferences leave session unchanged',async t=>{
+ const page=await open(t);const pref={preferredArtists:['Fictional Producer 01'],influence:0,featurePreferredArtists:true,manualStyles:{}};
+ await page.locator('#importArtistPrefs').setInputFiles({name:'synthetic-prefs.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pref))});
+ await page.waitForFunction(()=>cfg.influence===0);const before=await exactSession(page);
+ await page.locator('#importArtistPrefs').setInputFiles({name:'synthetic-bad-prefs.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...pref,influence:'bad'}))});
+ await page.waitForFunction(()=>document.querySelector('#notify').textContent.includes('Could not load preferences'));
+ assert.equal(await exactSession(page),before);
+ await page.reload();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+ assert.equal(await page.evaluate(()=>cfg.influence),0);assert.deepEqual(await page.evaluate(()=>cfg.preferredArtists),pref.preferredArtists);
+});
+
+test('rebuild restore retains exact settings and prior editor history after portable reopening',async t=>{
+ const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
+ await page.locator('#suggestMoveNeighbors').click();const before=await exactSession(page);
+ await page.locator('#reflowAroundMoved').click();const rebuilt=await exactSession(page);
+ const reopened=await open(t,pathToFileURL(await save(page,'rebuild-history.html')).href);assert.equal(await exactSession(reopened),rebuilt);
+ await reopened.locator('#reroll').click();await reopened.locator('#restoreReflow').click();
+ assert.equal(await exactSession(reopened),before);
+});
+
+test('every existing genre direction saves and reopens exactly',async t=>{
+ const page=await open(t);
+ for(const style of ['auto','blend','explore']){
+  await page.locator('#styles [data-style="'+style+'"]').click();const before=await exactSession(page);
+  const reopened=await open(t,pathToFileURL(await save(page,'direction-'+style+'.html')).href);
+  assert.equal(await exactSession(reopened),before);
+ }
 });

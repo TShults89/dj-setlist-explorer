@@ -32,7 +32,7 @@ function reflowAroundMoved(){
  for(let i=0;i<n;i++)if(i!==index&&pinIds.has(String(prior[i].id)))slots.set(i,prior[i]);
  const otherPins=slots.size-1;
  if(otherPins && !confirm('Rebuild around “'+anchor.title+'” at #'+(index+1)+'? '+otherPins+' other pinned track(s) will stay in their current positions. Unpinned songs may be replaced or reordered. You can restore the previous set afterward.'))return;
- lastReflow={manualOrder:[...cfg.manualOrder],pins:pinSnapshot(),locks:lockSnapshot(),lockUndo:lockUndo.map(x=>({locks:x.locks.map(v=>({...v})),pins:x.pins.map(v=>({...v}))})),manualUndo:manualUndo.map(x=>Array.isArray(x)?[...x]:null),swapUndo:swapUndo.map(x=>({pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}))};
+ lastReflow={frame:selectionFrame(),history:historyFrame(),manualOrder:[...cfg.manualOrder],pins:pinSnapshot(),locks:lockSnapshot(),lockUndo:lockUndo.map(x=>({locks:x.locks.map(v=>({...v})),pins:x.pins.map(v=>({...v}))})),manualUndo:cloneSessionValue(manualUndo),swapUndo:swapUndo.map(x=>({...cloneSessionValue(x),pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}))};
  const output=new Array(n).fill(null),usedIds=new Set(),usedNames=new Set();
  for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(normalize(t));}
  const previousIds=new Set(prior.map(t=>String(t.id)));
@@ -75,11 +75,14 @@ function reflowAroundMoved(){
 }
 function restorePreReflow(){
  if(!lastReflow)return;
- const saved=lastReflow;lastReflow=null;
- cfg.manualOrder=[...saved.manualOrder];cfg.pins=saved.pins.map(p=>({...p}));cfg.locks=(saved.locks||[]).map(p=>({...p}));lockUndo=saved.lockUndo||[];saveSongLocks();
- manualUndo=saved.manualUndo.map(x=>Array.isArray(x)?[...x]:null);
- swapUndo=saved.swapUndo.map(x=>({pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}));
- saveManualOrder();keepSwaps();render();
- document.getElementById('moveAssistNotice').textContent='Your exact pre-rebuild order and pins have been restored.';
- document.getElementById('notify').textContent='Pre-rebuild set restored.';
+ try{
+  sessionTransaction(()=>{
+   const saved=cloneSessionValue(lastReflow);
+   if(!saved.frame||!saved.history)throw Error('This old rebuild history has no exact session frame.');
+   const h=saved.history;manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;
+   applySelectionFrame(saved.frame);
+  });
+  saveSongLocks();saveManualOrder();keepSwaps();
+  document.getElementById('notify').textContent='Exact pre-rebuild session restored.';
+ }catch(err){importNotice('Could not restore rebuild: '+err.message+'. Current session unchanged.','error');}
 }

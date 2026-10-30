@@ -1,6 +1,6 @@
 
 function pinnedAt(i){return currentPinSlots.get(i)||null;}
-function pushUndo(){swapUndo.push({pins:pinSnapshot(),locks:lockSnapshot(),manualOrder:Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null});if(swapUndo.length>40)swapUndo.shift();}
+function pushUndo(){swapUndo.push({frame:selectionFrame(),pins:pinSnapshot(),locks:lockSnapshot(),manualOrder:Array.isArray(cfg.manualOrder)?[...cfg.manualOrder]:null});if(swapUndo.length>40)swapUndo.shift();}
 function changePin(slot,trackId){
  if(!playlist[slot])return;
  const candidate=library.find(t=>String(t.id)===String(trackId));if(!candidate)return;

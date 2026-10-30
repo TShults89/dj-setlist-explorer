@@ -29,5 +29,5 @@ function sessionTransaction(action){
 function undoLibraryImport(){
  if(!undoState)return;
  const previous=undoState;
- sessionTransaction(()=>{restoreSession(previous);undoState=null;document.getElementById('undoXmlImport').disabled=true;});
+ sessionTransaction(()=>{if(previous.portable)applyPortableSession(previous.portable,true);else restoreSession(previous);undoState=null;document.getElementById('undoXmlImport').disabled=true;});
 }

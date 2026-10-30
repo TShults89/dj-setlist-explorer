@@ -54,7 +54,7 @@ document.getElementById('confirmAdd').addEventListener('click',confirmAddPicker)
 document.getElementById('closeAdd').addEventListener('click',closeAddPicker);
 document.getElementById('addBackdrop').addEventListener('click',e=>{if(e.target.id==='addBackdrop')closeAddPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('addBackdrop').hidden)closeAddPicker();});
-document.getElementById('undoOrder').addEventListener('click',()=>{if(!manualUndo.length)return;cfg.manualOrder=manualUndo.pop();const lockState=lockUndo.pop();if(lockState){cfg.locks=lockState.locks;cfg.pins=lockState.pins;saveSongLocks();keepSwaps();}saveManualOrder();render();document.getElementById('notify').textContent='Last manual edit undone.';});
+document.getElementById('undoOrder').addEventListener('click',()=>{try{undoManualEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
 document.getElementById('clearOrder').addEventListener('click',()=>{if(Array.isArray(cfg.manualOrder)&&confirm('Return to automatic generation? This discards manual additions and custom track order. Previously pinned swaps are retained.'))clearManualOrder();});
 document.getElementById('swapResults').addEventListener('click',e=>{const b=e.target.closest('[data-use-track]');if(b&&!b.disabled&&swapSlot!==null)changePin(swapSlot,b.dataset.useTrack);});
 document.querySelectorAll('[data-swap-tab]').forEach(b=>b.addEventListener('click',()=>setSwapTab(b.dataset.swapTab)));
@@ -62,7 +62,7 @@ document.getElementById('swapSearch').addEventListener('input',showSwapOptions);
 document.getElementById('closeSwap').addEventListener('click',closeSwapPicker);
 document.getElementById('swapBackdrop').addEventListener('click',e=>{if(e.target.id==='swapBackdrop')closeSwapPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('swapBackdrop').hidden)closeSwapPicker();});
-document.getElementById('undoSwap').addEventListener('click',()=>{if(!swapUndo.length)return;const undone=swapUndo.pop();cfg.pins=undone.pins;cfg.locks=undone.locks||cfg.locks;cfg.manualOrder=undone.manualOrder;saveSongLocks();keepSwaps();saveManualOrder();render();document.getElementById('notify').textContent='Last pin change undone.';});
+document.getElementById('undoSwap').addEventListener('click',()=>{try{undoSwapEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
 document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Unlock all protected songs? They can then be replaced on refresh.'))return;cfg.locks=[];cfg.pins=[];saveSongLocks();keepSwaps();render();document.getElementById('notify').textContent='All songs unlocked.';});
 document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;pushUndo();cfg.pins=[];keepSwaps();render();document.getElementById('notify').textContent='All pinned replacements cleared. Automatic track selection restored.';});
 

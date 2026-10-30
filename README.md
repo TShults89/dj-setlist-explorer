@@ -27,7 +27,7 @@ npm run test:browser
 
 `npm run build` generates `dist/dj-setlist-explorer.html`; `npm run build:demo` generates a separate, clearly labeled fictional demo. Open either HTML directly offline. Generated output and user snapshots are never committed. This baseline retains known alpha defects and is not a tester-ready release.
 
-The dependency-free assembler preserves the classic script scope, execution order, snapshot markers and CSS cascade. Milestone 3 adds atomic imports and collection-scoped persistence; see [docs/MILESTONE_3.md](docs/MILESTONE_3.md) for reconciliation, compatibility, validation and intentional behavior changes. Frozen recommendation goldens remain enforced. Source files are edited directly; there is no generated HTML checked into source. Node is needed only to build/test, never to open the distribution.
+The dependency-free assembler preserves the classic script scope, execution order, snapshot markers and CSS cascade. Milestone 3 adds atomic imports and collection-scoped persistence. Milestone 4 adds versioned JSON session payloads, exact portable editing history and explicit browser-session restore; see [docs/MILESTONE_4.md](docs/MILESTONE_4.md) for the data contract and compatibility limits. Frozen recommendation goldens remain enforced. Source files are edited directly; there is no generated HTML checked into source. Node is needed only to build/test, never to open the distribution.
 
 ## Alpha priorities
 

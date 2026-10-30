@@ -1,18 +1,14 @@
-loadPrefs();
-try{if(!EMBEDDED_CONTROLS){const stored=JSON.parse(readTrackStorage('dj_energy_ratings_v1')||'{}');if(stored&&typeof stored==='object')cfg.energyRatings=stored;}}catch{}
-if(EMBEDDED_CONTROLS&&typeof EMBEDDED_CONTROLS==='object'){
- for(const key of ['duration','profile','energy','start','peak','interval','style','variation','allGenres','allowStreams','allowSamples','pins','locks','manualOrder','refreshAvoid','discovery','refreshHistory','energyRatings']){
-  if(Object.prototype.hasOwnProperty.call(EMBEDDED_CONTROLS,key))cfg[key]=EMBEDDED_CONTROLS[key];
- }
- for(const [id,key] of [['dur','duration'],['energy','energy'],['start','start'],['peak','peak'],['interval','interval']])document.getElementById(id).value=cfg[key];
- for(const id of ['allGenres','allowStreams','allowSamples'])document.getElementById(id).checked=cfg[id];
- const option=document.querySelector(`#profiles input[value="${cfg.profile}"]`);if(option)option.checked=true;
-  if(!['balanced','fresh','deep'].includes(cfg.discovery))cfg.discovery='fresh';
-  if(!Array.isArray(cfg.refreshHistory))cfg.refreshHistory=[];
-  document.getElementById('discoveryMode').value=cfg.discovery;
+async function startApplication(){
+ document.body.dataset.sessionReady='false';
+ let payload=null;
+ try{payload=readPayloadElement(document);if(payload)await verifySessionIntegrity(payload);}
+ catch(err){render();updateLibraryImportStatus();importNotice('Saved session could not be opened: '+err.message+'. Import XML or restore a valid saved file; no browser catalog was substituted.','error');document.body.dataset.sessionReady='true';wireSessionPersistence();return;}
+ try{
+  renderProfilePreviews();
+  if(payload){if(payload.session===null)loadPrefs();applyPortableSession(payload,true);}
+  else{loadPrefs();normalizeGenreStyle();render();updateLibraryImportStatus();}
+  syncSessionControls();if(payload?.session)persistenceNotice('Opened saved session. New edits are unsaved until Save updated HTML.');wireSessionPersistence();
+ }catch(err){library=[];cfg=cloneSessionValue(DEFAULT_SETTINGS);playlist=[];lastPool=[];manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;lastReflow=null;moveAssist=null;undoState=null;clearAutoSnapshot();rebuildArtistIndexes();render();syncSessionControls();wireSessionPersistence();importNotice('Saved session could not be opened: '+err.message,'error');}
+ document.body.dataset.sessionReady='true';
 }
-normalizeGenreStyle();renderProfilePreviews();
-document.querySelector('#influence').value=cfg.influence;document.querySelector('#featureArtists').checked=cfg.featureArtists;
-loadSwaps();loadSongLocks();loadManualOrder();
-if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.savedPlaylist)&&!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(EMBEDDED_CONTROLS.savedPlaylist);
-render();
+startApplication();
