@@ -512,3 +512,72 @@ test('alpha: older manual snapshot with equivalent edits preserves exact songs, 
  await reopened.locator('#refreshAll').click();await reopened.waitForFunction(()=>!refreshBusy);
  assert.equal(await reopened.evaluate(()=>new Set(playlist.map(recordingKey)).size),6);
 });
+
+test('studio: real 3206-entry import, compact workspace, stable scroll/focus, editing and exact undo',async t=>{
+ const page=await open(t,cleanUrl);
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-studio.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});
+ await page.waitForFunction(()=>library.length===3206&&!importBusy);
+ await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
+ assert.equal(await page.locator('#studioTracks tr').count(),25);assert.equal(await page.evaluate(()=>filterPool().length),2758);
+ await page.locator('#studioToggleEnergy').click();await page.locator('#studioList').evaluate(el=>el.scrollTop=250);
+ const top=await page.locator('#studioList').evaluate(el=>el.scrollTop),id=await page.evaluate(()=>playlist[8].id);
+ await page.locator(`[data-studio-select="${id}"]`).click();assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.locator('#studioLock').selectOption('keep');await page.locator('#studioRating').focus();await page.locator('#studioRating').selectOption('8');assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');
+ await page.locator('#studioLock').selectOption('keep');assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.locator('#studioLock').selectOption('none');const before=await ids(page);
+ await page.locator('#studioDown').click();assert.equal((await ids(page))[9],id);assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.evaluate(()=>{studioDrag=new DataTransfer();document.querySelectorAll('#studioTracks tr')[8].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:studioDrag}));});
+ assert.equal(await page.evaluate(()=>dragOrigin),8);await page.evaluate(()=>downloadUpdatedHtml());assert.match(await page.locator('#libraryImportMessage').innerText(),/Finish the active operation/);
+ await page.evaluate(()=>document.querySelectorAll('#studioTracks tr')[9].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:studioDrag})));
+ assert.equal(await page.evaluate(()=>dragOrigin),null);assert.equal((await ids(page))[9],id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);
+ const frame=await exactSession(page);await page.evaluate(()=>{render();render()});assert.equal(await exactSession(page),frame);
+ // A detached/rebuilt row elsewhere must not steal this control's identity.
+ await page.locator('#studioLock').selectOption('position');assert.match(await page.locator('#studioProtectionHelp').innerText(),/exact track/);
+});
+
+test('studio: laptop and mobile editors stay in the viewport and return keyboard focus without list jumps',async t=>{
+ const page=await open(t);
+ for(const [width,height] of [[950,800],[1024,800],[1200,800],[390,844]]){
+  await page.setViewportSize({width,height});await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
+  const id=await page.evaluate(()=>playlist[4].id);await page.locator('#studioList').evaluate(el=>el.scrollTop=150);
+  await page.locator(`[data-studio-select="${id}"]`).click();const top=await page.locator('#studioList').evaluate(el=>el.scrollTop);
+  const bounds=await page.locator('#studioInspector').boundingBox();assert.ok(bounds.y>=64&&bounds.y+bounds.height<=height);
+  await page.locator('#studioLock').selectOption('keep');await page.locator('#studioRating').focus();await page.locator('#studioRating').selectOption('7');assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+  await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioInspector').isVisible());assert.equal(await page.evaluate(()=>document.activeElement.dataset.studioSelect),id);
+  await page.locator('#studioOpenEditor').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');await page.locator('#studioCloseEditor').click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await page.locator('#studioConfigure').click();await page.locator('#studioProfile').selectOption('build');assert.equal(await page.evaluate(()=>cfg.profile),'build');await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioDirection').isVisible());await page.locator('#studioConfigure').click();await page.locator('#studioDirection a[href="#artistSection"]').click();assert.ok(!await page.locator('#studioDirection').isVisible());
+});
+
+test('studio: genuine swap/pin, refresh/restore and session generations retain exact production data',async t=>{
+ const page=await open(t);await page.locator('[data-studio-select]').nth(3).click();
+ await page.locator('#studioSwap').click();await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();
+ assert.ok(await page.evaluate(()=>cfg.pins.length===1));await page.locator('[data-studio-select]').nth(3).click();assert.match(await page.locator('#studioProtectionHelp').innerText(),/pinned/);
+ await page.locator('#studioLock').selectOption('keep');assert.ok(await page.evaluate(()=>cfg.pins.length===0&&cfg.locks.some(l=>l.mode==='keep')));
+ const kept=await page.evaluate(()=>studioSelectedId),before=await exactSession(page);await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);assert.ok((await ids(page)).includes(kept));
+ await page.locator('#restoreFullSet').click();assert.equal(await exactSession(page),before);
+ const path=await save(page,'studio-generation.html'),reopened=await open(t,pathToFileURL(path).href);assert.equal(await exactSession(reopened),before);
+ assert.ok(!await reopened.locator('#swapBackdrop').isVisible());assert.ok(await reopened.locator('#studioTracks tr').count());assert.ok(await reopened.evaluate(()=>!document.body.classList.contains('studio-editor-open')));
+});
+
+test('studio: failed XML transaction restores selected track, viewport and existing editing state',async t=>{
+ const page=await open(t);await page.locator('#studioList').evaluate(el=>el.scrollTop=200);const id=await page.evaluate(()=>playlist[7].id);
+ await page.locator(`[data-studio-select="${id}"]`).click();const frame=await exactSession(page),top=await page.locator('#studioList').evaluate(el=>el.scrollTop);
+ await page.evaluate(()=>{savedPaint=render;render=()=>{savedPaint();throw Error('synthetic studio paint failure')};});
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-rollback.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(10)))});await page.waitForFunction(()=>!importBusy);
+ assert.equal(await exactSession(page),frame);assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.evaluate(()=>{render=savedPaint;});
+});
+
+test('studio: all eleven quick profiles preserve frozen recommendations; rating retains library context',async t=>{
+ const page=await open(t);const golden=JSON.parse(await readFile(new URL('../fixtures/synthetic/generation-golden.json',import.meta.url)));
+ for(const [profile,expected] of Object.entries(golden)){
+  await page.locator('#studioProfile').selectOption(profile);assert.deepEqual(await ids(page),expected,profile);
+ }
+ const id=await page.evaluate(()=>playlist[4].id);await page.locator(`[data-studio-select="${id}"]`).click();
+ await page.locator('#studioRating').focus();await page.locator('#studioRating').selectOption('10');
+ assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.evaluate(id=>cfg.energyRatings[id],id),10);
+ if(!(await ids(page)).includes(id)){assert.match(await page.locator('#studioProtectionHelp').innerText(),/no longer in the running order/);assert.ok(await page.locator('#studioLock').isDisabled());}
+});

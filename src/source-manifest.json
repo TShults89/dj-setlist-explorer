@@ -5,7 +5,8 @@
     "styles/swap.css",
     "styles/editor.css",
     "styles/refresh.css",
-    "styles/move-assist.css"
+    "styles/move-assist.css",
+    "styles/workspace.css"
   ],
   "scripts": [
     "state/session.js",
@@ -45,6 +46,7 @@
     "persistence/session-codec.js",
     "import/legacy-html.js",
     "persistence/session-cache.js",
+    "ui/workspace.js",
     "ui/startup.js"
   ]
 }

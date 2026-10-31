@@ -24,6 +24,7 @@ $('#tbody').innerHTML=playlist.map((t,i)=>{let prev=playlist[i-1];let status=i==
   renderSwapState();renderManualState();renderMoveAssist();lockStats();
   document.getElementById('restoreFullSet').disabled=!lastFullRefresh;
  renderBrowser();
+ if(typeof renderStudio==='function')renderStudio();
 }
 let browserLimit=50;
 function renderBrowser(){const q=document.querySelector('#findTrack').value.trim().toLowerCase();let matches=library.filter(t=>!q||[t.title,t.artist,t.genre,t.id,String(t.bpm),t.key].some(s=>String(s).toLowerCase().includes(q)));
