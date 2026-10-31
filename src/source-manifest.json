@@ -6,7 +6,8 @@
     "styles/editor.css",
     "styles/refresh.css",
     "styles/move-assist.css",
-    "styles/workspace.css"
+    "styles/workspace.css",
+    "styles/discovery.css"
   ],
   "scripts": [
     "state/session.js",
@@ -46,6 +47,7 @@
     "persistence/session-codec.js",
     "import/legacy-html.js",
     "persistence/session-cache.js",
+    "ui/discovery.js",
     "ui/workspace.js",
     "ui/startup.js"
   ]

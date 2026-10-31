@@ -41,6 +41,7 @@ function closeAddPicker(){document.getElementById('addBackdrop').hidden=true;doc
 function confirmAddPicker(){const t=addCandidate;if(!t)return;const reason=addEligibility(t);if(reason){document.getElementById('addPlacementReason').textContent='Cannot add: '+reason;return;}
  const i=Number(document.getElementById('addPosition').value);if(!Number.isInteger(i)||i<0||i>playlist.length)return;
  const next=playlist.map(t=>String(t.id));next.splice(i,0,String(t.id));closeAddPicker();if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.'))return;
+ if(typeof discoveryReady!=='undefined'&&discoveryReady){returnDiscoveryToSet(t.id);return;}
  const row=document.querySelectorAll('#tbody tr')[i];if(row){row.classList.add('just-added');row.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>row.classList.remove('just-added'),2300);}}
 function renderManualState(){const active=Array.isArray(cfg.manualOrder),missing=active?cfg.manualOrder.length-manualTracks().length:0;
  document.getElementById('orderStatus').textContent=active?'Manual running order · '+playlist.length+' tracks'+(missing?' · '+missing+' missing after library update':''):'Automatic running order';

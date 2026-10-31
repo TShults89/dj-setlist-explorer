@@ -15,7 +15,7 @@ before(async () => {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
 });
 after(async () => { await browser?.close(); if (temp) await rm(temp, { recursive: true, force: true }); });
-async function open(t, url = demoUrl, { storageDenied = false } = {}) {
+async function open(t, url = demoUrl, { storageDenied = false, configExpanded = true } = {}) {
   const context = await browser.newContext({ acceptDownloads: true, offline: true });
   const requests = [], errors = [];
   await context.route(/^https?:\/\//, route => { requests.push(route.request().url()); return route.abort(); });
@@ -28,6 +28,7 @@ async function open(t, url = demoUrl, { storageDenied = false } = {}) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+  if(configExpanded)await page.locator('#studioDirection details.studio-config-section').evaluateAll(nodes=>nodes.forEach(d=>d.open=true));
   t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'No unhandled application errors'); assert.deepEqual(requests, [], 'No app network requests'); });
   return page;
 }
@@ -48,7 +49,7 @@ async function save(page, name) {
 test('clean file:// build starts empty, has all eleven controls and works without storage', async t => {
   const page = await open(t, cleanUrl, { storageDenied: true });
   assert.equal(await page.evaluate(() => library.length), 0);
-  assert.equal(await page.locator('#profiles input').count(), 11);
+  assert.equal(await page.locator('#studioProfile option').count(), 11);
   assert.equal(await page.locator('#tbody tr').count(), 0);
   assert.match(await page.locator('#libraryImportOrigin').innerText(), /No library imported/);
   await importXml(page, 'local.xml', 36);
@@ -81,7 +82,7 @@ test('all eleven profile controls preserve golden recommendation orders and char
   const page = await open(t);
   const golden = JSON.parse(await readFile(new URL('../fixtures/synthetic/generation-golden.json', import.meta.url)));
   for (const [profile, expected] of Object.entries(golden)) {
-    await page.locator(`#profiles input[value="${profile}"]`).check();
+    await page.locator('#studioProfile').selectOption(profile);
     assert.deepEqual(await ids(page), expected, profile);
     assert.equal(await page.locator('#chart polyline').count(), 2);
     assert.ok((await page.locator('#profileExplanation').innerText()).length > 5);
@@ -140,7 +141,7 @@ test('Keep Song and fixed slot survive refresh; restore returns exact set and al
   await page.locator('#restoreFullSet').click();assert.deepEqual(await ids(page), before);
   await page.evaluate(() => { cfg.locks = playlist.map((t, i) => ({ id: t.id, mode: 'position', slot: i, position: i / (playlist.length - 1) })); render(); });
   const protectedSet = await ids(page);
-  await page.locator('#refreshAll').click();assert.deepEqual(await ids(page), protectedSet);
+  await page.locator('#refreshOrder').click();assert.deepEqual(await ids(page), protectedSet);
   assert.match(await page.locator('#refreshResult').innerText(), /All .* protected/);
 });
 test('manual energy rating and exact automatic HTML snapshot round-trip offline', async t => {
@@ -221,7 +222,7 @@ test('all profiles at 60/90/120 minutes retain deterministic selection across sa
   for (const duration of [60, 90, 120]) {
     await page.locator(`#presets [data-dur="${duration}"]`).click();
     for (const profile of profiles) {
-      await page.locator(`#profiles input[value="${profile}"]`).check();
+      await page.locator('#studioProfile').selectOption(profile);
       const actual = await ids(page);
       const expected = await page.evaluate(() => generate().map(t => t.id));
       assert.deepEqual(actual, expected, `${duration}/${profile}`);
@@ -324,7 +325,7 @@ test('versioned data is inert and exact across three generations; executable scr
 test('refresh restore and editor undo remain exact after reopening with storage denied',async t=>{
  const page=await open(t,demoUrl,{storageDenied:true});
  await page.locator('[data-move-index="0"]').selectOption('4');const before=await exactSession(page);
- await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
  const after=await exactSession(page),path=await save(page,'refresh-history.html');
  const reopened=await open(t,pathToFileURL(path).href,{storageDenied:true});assert.equal(await exactSession(reopened),after);
  assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/could not be saved/);
@@ -373,6 +374,7 @@ test('zero artist influence persists through artist JSON and invalid preferences
  await page.waitForFunction(()=>document.querySelector('#notify').textContent.includes('Could not load preferences'));
  assert.equal(await exactSession(page),before);
  await page.reload();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+  await page.locator('#studioDirection details.studio-config-section').evaluateAll(nodes=>nodes.forEach(d=>d.open=true));
  assert.equal(await page.evaluate(()=>cfg.influence),0);assert.deepEqual(await page.evaluate(()=>cfg.preferredArtists),pref.preferredArtists);
 });
 
@@ -398,14 +400,14 @@ test('painting is read-only; selection changes happen through the planning contr
  const page=await open(t);const before=await exactSession(page);
  await page.evaluate(()=>{originalPlanner=planGeneratedSet;planningCalls=0;planGeneratedSet=(...args)=>{planningCalls++;return originalPlanner(...args)};render();render();});
  assert.equal(await page.evaluate(()=>planningCalls),0);assert.equal(await exactSession(page),before);
- await page.locator('#profiles input[value="build"]').check();assert.ok(await page.evaluate(()=>planningCalls>0));
+ await page.locator('#studioProfile').selectOption('build');assert.ok(await page.evaluate(()=>planningCalls>0));
 });
 test('sparse XML retains every kept identity on refresh and reports a shorter set',async t=>{
  const page=await open(t,cleanUrl);
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-sparse.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(makeCatalog(3)))});
  await page.waitForFunction(()=>!importBusy&&library.length===3);
  const id=(await ids(page))[2];await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');
- await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
  assert.equal((await ids(page)).length,3);assert.ok((await ids(page)).includes(id));
  assert.match(await page.locator('#flowCheck').innerText(),/Short set/);
  const reopened=await open(t,pathToFileURL(await save(page,'sparse-protected.html')).href);assert.deepEqual(await ids(reopened),await ids(page));
@@ -416,7 +418,7 @@ test('impossible fixed-slot shortening rolls back settings and preserves exact s
  await page.locator('#presets [data-dur="60"]').click();
  assert.equal(await exactSession(page),before);assert.equal(await page.locator('#dur').inputValue(),'90');
  assert.match(await page.locator('#libraryImportMessage').innerText(),/locked slot/i);
- await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);assert.equal((await ids(page))[24],id);
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);assert.equal((await ids(page))[24],id);
 });
 test('explicit editing cannot remove, replace, or shift a protected song until it is unlocked',async t=>{
  const page=await open(t),id=(await ids(page))[3];await page.locator(`[data-lock-track="${id}"]`).selectOption('position');const before=await exactSession(page);
@@ -434,7 +436,7 @@ test('Unicode, remixes and nonnumeric source IDs survive generation, editing, re
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-unicode.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(()=>!importBusy&&library.length===8);
  const order=await ids(page);assert.equal(order.length,7);assert.ok(order.includes('synthetic-id-1'));assert.ok(order.includes('synthetic-id-2'));assert.ok(order.includes('synthetic-id-3'));
  await page.locator('#reroll').click();assert.equal(new Set(await ids(page)).size,7);
- await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
  const reopened=await open(t,pathToFileURL(await save(page,'unicode-versions.html')).href);assert.deepEqual(await ids(reopened),await ids(page));
 });
 
@@ -453,7 +455,7 @@ test('alpha: realistic XML, equivalent edits, new-song refresh, save/reopen and 
  await page.waitForFunction(()=>library.length===3206&&!importBusy);
  assert.equal(await page.evaluate(()=>filterPool().length),2758);
  assert.match(await page.locator('#reroll').innerText(),/Re-roll automatic/);
- assert.match(await page.locator('#refreshAll').innerText(),/Refresh for new songs/);
+ assert.match(await page.locator('#refreshOrder').innerText(),/Refresh for new songs/);
  await page.locator('#discoveryMode').selectOption('deep');
  await page.evaluate(()=>{cfg.manualOrder=['1','6','8','9','10'];updateAndRender();});
  assert.equal(await page.evaluate(()=>addEligibility(library[3])),'Already in set');
@@ -482,16 +484,16 @@ test('alpha: all 11 profile controls x 60/90/120 minute sets select distinct rec
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-matrix.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});
  await page.waitForFunction(()=>library.length===3206&&!importBusy);
  assert.equal(await page.evaluate(()=>filterPool().length),2758);
- const profiles=await page.locator('#profiles input').evaluateAll(inputs=>inputs.map(x=>x.value));
+ const profiles=await page.locator('#studioProfile option').evaluateAll(inputs=>inputs.map(x=>x.value));
  for(const duration of [60,90,120]){
   await page.locator(`#presets [data-dur="${duration}"]`).click();
   for(const profile of profiles){
-   await page.locator(`#profiles input[value="${profile}"]`).check();
+   await page.locator('#studioProfile').selectOption(profile);
    assert.equal((await ids(page)).length,Math.round(duration/3.6));
    assert.ok(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size===playlist.length));
    assert.equal(await page.locator('#chart polyline').count(),2);
    const before=await page.evaluate(()=>playlist.map(recordingKey));
-   await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+   await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
    assert.equal((await ids(page)).length,Math.round(duration/3.6));
    assert.ok(await page.evaluate(before=>playlist.every(t=>!before.includes(recordingKey(t))),before));
   }
@@ -509,7 +511,7 @@ test('alpha: older manual snapshot with equivalent edits preserves exact songs, 
  assert.match(await reopened.locator('#flowCheck').innerText(),/equivalent recordings/);
  await reopened.evaluate(()=>removeTrack(1));assert.equal((await ids(reopened)).length,3);
  await reopened.locator('#undoOrder').click();assert.deepEqual(await ids(reopened),before);
- await reopened.locator('#refreshAll').click();await reopened.waitForFunction(()=>!refreshBusy);
+ await reopened.locator('#refreshOrder').click();await reopened.waitForFunction(()=>!refreshBusy);
  assert.equal(await reopened.evaluate(()=>new Set(playlist.map(recordingKey)).size),6);
 });
 
@@ -548,7 +550,7 @@ test('studio: laptop and mobile editors stay in the viewport and return keyboard
   await page.locator('#studioOpenEditor').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');await page.locator('#studioCloseEditor').click();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
- await page.locator('#studioConfigure').click();await page.locator('#studioProfile').selectOption('build');assert.equal(await page.evaluate(()=>cfg.profile),'build');await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioDirection').isVisible());await page.locator('#studioConfigure').click();await page.locator('#studioDirection a[href="#artistSection"]').click();assert.ok(!await page.locator('#studioDirection').isVisible());
+ await page.locator('#studioConfigure').click();await page.locator('#studioProfile').selectOption('build');assert.equal(await page.evaluate(()=>cfg.profile),'build');await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioDirection').isVisible());await page.locator('#studioConfigure').click();await page.locator('#studioArtistOptions summary').click();await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioDirection').isVisible());
 });
 
 test('studio: genuine swap/pin, refresh/restore and session generations retain exact production data',async t=>{
@@ -580,4 +582,74 @@ test('studio: all eleven quick profiles preserve frozen recommendations; rating 
  await page.locator('#studioRating').focus();await page.locator('#studioRating').selectOption('10');
  assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.evaluate(id=>cfg.energyRatings[id],id),10);
  if(!(await ids(page)).includes(id)){assert.match(await page.locator('#studioProtectionHelp').innerText(),/no longer in the running order/);assert.ok(await page.locator('#studioLock').isDisabled());}
+});
+
+test('stage2: one real configuration surface, progressive controls, zero influence and reset parity',async t=>{
+ const page=await open(t,demoUrl,{configExpanded:false});
+ assert.equal(await page.locator('#legacySettings,#studioDuration,#studioStyle,#refreshAll,#profiles input').count(),0);
+ assert.equal(await page.locator('#studioProfile option').count(),11);
+ assert.ok(!await page.locator('#artistSearch').isVisible());await page.locator('#studioArtistOptions summary').focus();await page.keyboard.press('Enter');
+ await page.locator('#artistSearch').fill('Fictional Producer 01');await page.locator('#artistAdd').click();assert.equal(await page.evaluate(()=>cfg.preferredArtists.length),1);
+ await page.locator('#influence').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});await page.locator('#featureArtists').uncheck();
+ await page.locator('#studioMixOptions summary').click();await page.locator('#interval').evaluate(el=>{el.value='4';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await page.locator('#start').evaluate(el=>{el.value='124';el.dispatchEvent(new Event('input',{bubbles:true}));});await page.locator('#peak').evaluate(el=>{el.value='132';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await page.locator('#studioDiscoverySettings > summary').click();await page.locator('#discoveryMode').selectOption('deep');
+ await page.locator('#styles [data-style="explore"]').click();
+ assert.deepEqual(await page.evaluate(()=>[cfg.influence,cfg.featureArtists,cfg.interval,cfg.start,cfg.peak,cfg.discovery,cfg.style]),[0,false,4,124,132,'deep','explore']);
+ await page.locator('#reset').click();assert.deepEqual(await page.evaluate(()=>[cfg.duration,cfg.profile,cfg.energy,cfg.start,cfg.peak,cfg.interval,cfg.style,cfg.influence,cfg.featureArtists]),[90,'two',9,122,130,3.6,'blend',0,false]);
+ await page.locator('#clearArtists').click();await page.locator('#artistSearch').fill('Fictional Missing');await page.locator('#artistAdd').click();await page.locator('#artistProfile select').focus();await page.locator('#artistProfile select').selectOption('tech');assert.equal(await page.evaluate(()=>document.activeElement.dataset.manualArtist),'fictional missing');await page.locator('#artistChips button').focus();await page.keyboard.press('Enter');assert.equal(await page.evaluate(()=>document.activeElement.id),'artistSearch');
+ const unique=await page.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);return new Set(ids).size===ids.length;});assert.ok(unique);
+ const before=await exactSession(page),path=await save(page,'stage2-config.html'),reopened=await open(t,pathToFileURL(path).href);assert.equal(await exactSession(reopened),before);
+});
+
+test('stage2: all 3206 entries are reachable with bounded pages, real filters, sorts and cards',async t=>{
+ const page=await open(t,cleanUrl);await page.locator('#newXmlFile').setInputFiles({name:'synthetic-discovery.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});await page.waitForFunction(()=>library.length===3206&&!importBusy);
+ const before=await exactSession(page),selected=await page.evaluate(()=>studioSelectedId);
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();assert.equal(await page.locator('#catalogue tr').count(),50);assert.match(await page.locator('#browserStats').innerText(),/3,206/);
+ const count=await page.evaluate(()=>{const ids=new Set();for(let p=1;p<=65;p++){const input=document.getElementById('discoverPage');input.value=p;input.dispatchEvent(new Event('change',{bubbles:true}));document.querySelectorAll('#catalogue [data-discovery-id]').forEach(r=>ids.add(r.dataset.discoveryId));}return ids.size;});assert.equal(count,3206);assert.equal(await page.locator('#catalogue tr').count(),6);assert.ok(await page.locator('#browseMore').isDisabled());
+ await page.locator('#findTrack').fill('3206');assert.equal(await page.locator('#catalogue tr').count(),1);
+ await page.locator('#discoverClear').click();await page.locator('#discoverAvailability').selectOption('eligible');assert.match(await page.locator('#browserStats').innerText(),/2,758/);
+ await page.locator('#discoverAvailability').selectOption('excluded');assert.match(await page.locator('#browserStats').innerText(),/448/);
+ await page.locator('#discoverClear').click();await page.locator('#discoverSort').selectOption('bpm');let bpms=await page.locator('#catalogue tr').evaluateAll(rows=>rows.map(r=>Number(r.children[1].textContent.split(' ')[0])));assert.ok(bpms.every((b,i)=>!i||b>=bpms[i-1]));
+ await page.locator('#discoverReverse').click();bpms=await page.locator('#catalogue tr').evaluateAll(rows=>rows.map(r=>Number(r.children[1].textContent.split(' ')[0])));assert.ok(bpms.every((b,i)=>!i||b<=bpms[i-1]));
+ await page.locator('#discoverGenre').selectOption('Tech House');await page.locator('#discoverMinBpm').fill('124');await page.locator('#discoverMinBpm').dispatchEvent('change');await page.locator('#discoverMaxBpm').fill('128');await page.locator('#discoverMaxBpm').dispatchEvent('change');
+ await page.locator('#discoverCards').click();assert.ok(await page.locator('#discoverCardGrid article').count()<=18);assert.equal(await page.locator('#catalogue tr').count(),0);
+ await page.locator('#discoverList').click();assert.equal(await page.locator('#discoverGenre').inputValue(),'Tech House');
+ await page.locator('#discoverMinBpm').fill('140');await page.locator('#discoverMinBpm').dispatchEvent('change');assert.match(await page.locator('#discoverError').innerText(),/minimum/);
+ await page.locator('#discoverClear').click();await page.locator('#findTrack').fill('not-a-fictional-track-zz');assert.equal(await page.locator('#catalogue tr').count(),0);assert.match(await page.locator('#browserStats').innerText(),/No matching/);
+ assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>studioSelectedId),selected);
+});
+
+test('stage2: discovery uses intelligent add placement and guarded real swap/pin/undo commands',async t=>{
+ const page=await open(t);const fixed=await page.evaluate(()=>playlist[3].id);await page.locator(`[data-studio-select="${fixed}"]`).click();await page.locator('#studioLock').selectOption('position');
+ const before=await ids(page),candidate=await page.evaluate(()=>library.find(t=>!addEligibility(t)).title);
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#findTrack').fill(candidate);
+ assert.ok(await page.locator('#catalogue [data-discover-action="swap"]').first().isDisabled());await page.locator('#catalogue [data-add-track]:not([disabled])').first().click();assert.ok(await page.locator('#addBackdrop').isVisible());
+ const expected=await page.evaluate(()=>getPlacementChoices(addCandidate).slice(0,3).map(p=>String(p.index))),shown=await page.locator('#addPlacements [data-recommended-position]').evaluateAll(nodes=>nodes.map(n=>n.dataset.recommendedPosition));assert.deepEqual(shown,expected);
+ await page.locator('#addPosition').selectOption(String(before.length));const added=await page.evaluate(()=>addCandidate.id);await page.locator('#confirmAdd').click();assert.equal((await ids(page)).length,26);assert.equal(await page.evaluate(()=>studioSelectedId),added);assert.equal((await ids(page))[3],fixed);
+ await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);
+ await page.locator(`[data-studio-select="${fixed}"]`).click();await page.locator('#studioLock').selectOption('none');const swapBefore=await ids(page),replacement=await page.evaluate(()=>library.find(t=>!swapEligibility(t,3)).title),undoCount=await page.evaluate(()=>swapUndo.length);
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#findTrack').fill(replacement);const swapId=await page.locator('#catalogue [data-discover-track]:not([disabled])').first().getAttribute('data-discover-track');
+ await page.locator('#catalogue [data-discover-track]:not([disabled])').first().click();assert.equal((await ids(page))[3],swapId);assert.equal(await page.evaluate(()=>swapUndo.length),undoCount+1);assert.match(await page.locator('#studioProtectionHelp').innerText(),/pinned/);
+ await page.locator('#studioUndoSwap').click();assert.deepEqual(await ids(page),swapBefore);
+});
+
+test('stage2: 10000-track browsing, keyboard paging and responsive list/card views stay offline',async t=>{
+ const page=await open(t,cleanUrl);await page.locator('#newXmlFile').setInputFiles({name:'synthetic-large.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(10000)))});await page.waitForFunction(()=>library.length===10000&&!importBusy);
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();assert.equal(await page.locator('#catalogue tr').count(),50);
+ await page.locator('#discoverPage').fill('200');await page.locator('#discoverPage').press('Tab');assert.equal(await page.locator('#catalogue tr').count(),50);assert.ok(await page.locator('#browseMore').isDisabled());
+ await page.locator('#findTrack').fill('10000');assert.equal(await page.locator('#catalogue tr').count(),1);
+ for(const [width,height] of [[1024,800],[390,844]]){
+  await page.setViewportSize({width,height});await page.locator('#discoverClear').click();await page.locator('#discoverCards').click();assert.equal(await page.locator('#discoverCardGrid article').count(),18);
+  await page.locator('#browseMore').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#discoverPage').inputValue(),'2');
+  await page.locator('#discoverList').click();assert.equal(await page.locator('#catalogue tr').count(),50);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+});
+
+test('stage2: failed XML restore rolls back browse state, query and viewport with the session',async t=>{
+ const page=await open(t);await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#discoverSort').selectOption('title');await page.locator('#discoverReverse').click();await page.locator('#discoverCards').click();await page.locator('#browseMore').click();await page.locator('#discoverViewport').evaluate(el=>el.scrollTop=100);
+ const before=await exactSession(page),view=await page.evaluate(()=>JSON.stringify(captureDiscoveryView()));
+ await page.evaluate(()=>{originalStage2Paint=render;render=()=>{originalStage2Paint();throw Error('synthetic discovery render failure')};});
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-failed.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(10)))});await page.waitForFunction(()=>!importBusy);
+ assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>JSON.stringify(captureDiscoveryView())),view);await page.evaluate(()=>{render=originalStage2Paint;});
 });
