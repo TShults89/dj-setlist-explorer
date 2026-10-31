@@ -1,6 +1,6 @@
 function cloneSessionValue(value){return JSON.parse(JSON.stringify(value));}
 function captureSession(){
- return {library,libraryInfo,cfg:cloneSessionValue(cfg),playlist:[...playlist],lastPool:[...lastPool],
+ return {studioView:typeof captureStudioView==='function'?captureStudioView():null,library,libraryInfo,cfg:cloneSessionValue(cfg),playlist:[...playlist],lastPool:[...lastPool],
  autoSnapshot:Array.isArray(autoSnapshot)?[...autoSnapshot]:null,autoSnapshotFingerprint,lastFullRefresh:cloneSessionValue(lastFullRefresh),manualUndo:cloneSessionValue(manualUndo),lockUndo:cloneSessionValue(lockUndo),swapUndo:cloneSessionValue(swapUndo),moveAssist:cloneSessionValue(moveAssist),lastReflow:cloneSessionValue(lastReflow),
  selectionDiagnostics:[...selectionDiagnostics],browserLimit,currentPinSlots:new Map(currentPinSlots),undoState,libraryChangedThisSession,userImportStarted,
  swapSlot,swapTab,addCandidate,dragOrigin,pointerReorder,
@@ -19,6 +19,7 @@ function restoreSession(s){
  for(const v of s.ui){const e=v.el;if(v.html!==null&&e.innerHTML!==v.html)e.innerHTML=v.html;
  for(const k of ['value','checked','disabled','hidden'])if(v[k]!==undefined)e[k]=v[k];
  for(const k of ['class','style']){const val=k==='class'?v.className:v.style;if(val===null)e.removeAttribute(k);else e.setAttribute(k,val);}}
+ if(typeof restoreStudioView==='function')restoreStudioView(s.studioView);
 }
 function sessionTransaction(action){
  if(!document.getElementById('swapBackdrop').hidden||!document.getElementById('addBackdrop').hidden)throw Error('Close the swap or add picker before importing.');
