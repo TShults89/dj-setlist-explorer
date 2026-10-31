@@ -4,3 +4,4 @@
 .discover-transition{font-size:11px;color:var(--sub);margin-top:8px}.discover-transition summary{cursor:pointer;color:var(--accent)}
 #legacyDiscovery{scroll-margin-top:0}#discoverTable .artist{display:block;margin-top:4px}.discover-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:start}.discover-actions>.button{order:1;margin:0}.discover-actions>.discover-transition{order:2;width:100%;margin-top:0}#discoverTable strong{display:block}
 .discover-source{margin:10px 0;font-size:12px;color:var(--sub)}.discover-source>summary{cursor:pointer;color:var(--teal);padding:5px 0;overflow-wrap:anywhere}.discover-source #browserSourceBanner{margin-top:8px!important}.studio-discover .discovery-heading p{margin:7px 0 0}.studio-discover #discoverViewport{max-height:none}#studioDirection .toggle-label{display:flex;align-items:center;gap:8px;font-weight:400;min-height:40px}
+#studioDirection #styles button{flex:0 0 auto;min-height:40px}

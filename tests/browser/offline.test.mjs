@@ -588,6 +588,7 @@ test('stage2: one real configuration surface, progressive controls, zero influen
  const page=await open(t,demoUrl,{configExpanded:false});
  assert.equal(await page.locator('#legacySettings,#studioDuration,#studioStyle,#refreshAll,#profiles input').count(),0);
  assert.equal(await page.locator('#studioProfile option').count(),11);
+ for(const width of [1440,1024,390]){await page.setViewportSize({width,height:900});if(width===390)await page.locator('#studioConfigure').click();const heights=await page.locator('#styles button').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height));assert.ok(heights.every(h=>h>=40&&h<=60),'Direction controls stay compact at desktop, laptop and mobile widths');if(width===390)await page.keyboard.press('Escape');}await page.setViewportSize({width:1440,height:900});
  assert.ok(!await page.locator('#artistSearch').isVisible());await page.locator('#studioArtistOptions summary').focus();await page.keyboard.press('Enter');
  await page.locator('#artistSearch').fill('Fictional Producer 01');await page.locator('#artistAdd').click();assert.equal(await page.evaluate(()=>cfg.preferredArtists.length),1);
  await page.locator('#influence').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});await page.locator('#featureArtists').uncheck();
