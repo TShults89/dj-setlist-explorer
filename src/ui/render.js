@@ -16,7 +16,7 @@ function render(){const n=playlist.length;const $=s=>document.querySelector(s);
   if(expected>.2&&shift<-.7||expected<-.2&&shift>.7)problems.push('Tracks '+i+'→'+(i+1)+': moves against planned energy');
  }
 }
-problems.push(...selectionDiagnostics);
+problems.unshift(...selectionDiagnostics);
 const flow=document.getElementById('flowCheck');const rated=playlist.filter(energyIsRated).length;
 flow.innerHTML='<strong>Set progression check: '+(problems.length?problems.length+' potential issue'+(problems.length===1?'':'s'):'No major metadata warnings')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Musical energy is estimated until you rate/audition tracks.</div>'+(problems.length?'<div class="profile-warn">'+problems.slice(0,5).map(escapeHTML).join(' · ')+(problems.length>5?' · …':'')+'</div>':'');
 
@@ -29,6 +29,6 @@ let browserLimit=50;
 function renderBrowser(){const q=document.querySelector('#findTrack').value.trim().toLowerCase();let matches=library.filter(t=>!q||[t.title,t.artist,t.genre,t.id,String(t.bpm),t.key].some(s=>String(s).toLowerCase().includes(q)));
  document.querySelector('#browserStats').textContent=`${matches.length.toLocaleString()} matching tracks · showing ${Math.min(matches.length,browserLimit).toLocaleString()}`;
  document.querySelector('#browseMore').hidden=matches.length<=browserLimit;
- document.querySelector('#catalogue').innerHTML=matches.slice(0,browserLimit).map(t=>`<tr><td><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')}</div></td><td>${escapeHTML(t.genre||'Unlabeled')}</td><td>${t.bpm||'—'}</td><td>${escapeHTML(camel(t.key)||t.key||'—')}</td><td><span class="browser-status">${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}</span></td><td><button type="button" class="swap-btn browser-add" data-add-track="${escapeHTML(t.id)}" ${addEligibility(t)?'disabled title="'+escapeHTML(addEligibility(t))+'"':''}>${playlist.some(p=>String(p.id)===String(t.id)||normalize(p)===normalize(t))?'In set':'Add to Set'}</button></td></tr>`).join('');
+ document.querySelector('#catalogue').innerHTML=matches.slice(0,browserLimit).map(t=>`<tr><td><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')}</div></td><td>${escapeHTML(t.genre||'Unlabeled')}</td><td>${t.bpm||'—'}</td><td>${escapeHTML(camel(t.key)||t.key||'—')}</td><td><span class="browser-status">${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}</span></td><td><button type="button" class="swap-btn browser-add" data-add-track="${escapeHTML(t.id)}" ${addEligibility(t)?'disabled title="'+escapeHTML(addEligibility(t))+'"':''}>${playlist.some(p=>String(p.id)===String(t.id)||recordingKey(p)===recordingKey(t))?'In set':'Add to Set'}</button></td></tr>`).join('');
 }
 function setSlider(id,value){return changeSettings(()=>{cfg[id==='dur'?'duration':id]=value;});}

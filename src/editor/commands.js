@@ -2,7 +2,7 @@
 // settings, histories, lock changes, or views behind.
 function runEditorCommand(action){
  const before=captureSession();
- try{action();assertProtectedSet(playlist);saveSongLocks();keepSwaps();saveManualOrder();return true;}
+ try{action();assertProtectedSet(playlist);assertRecordingSet(playlist,before.playlist);saveSongLocks();keepSwaps();saveManualOrder();return true;}
  catch(error){restoreSession(before);syncSessionControls();importNotice('Change cancelled: '+error.message+' Previous session retained.','error');return false;}
 }
 function changeSettings(action){return runEditorCommand(()=>{action();syncSessionControls();updateAndRender();});}

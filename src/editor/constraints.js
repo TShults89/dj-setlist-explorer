@@ -24,7 +24,7 @@ function lockStats(){const locks=lockSnapshot(),legacy=pinSnapshot().filter(p=>!
 function resolvedPinSlots(count,pool){
  const byId=new Map(library.map(t=>[String(t.id),t])),slots=new Map(),reservedIds=new Set(),reservedNames=new Set(),softLocks=[];
  const req=protectedRequests();
- function place(lock,slot){const track=byId.get(lock.id);if(!track)throw new ConstraintError('Missing protected track '+lock.id+'.');slots.set(slot,{track,pin:lock,mode:lock.mode});reservedIds.add(lock.id);reservedNames.add(normalize(track));}
+ function place(lock,slot){const track=byId.get(lock.id);if(!track)throw new ConstraintError('Missing protected track '+lock.id+'.');slots.set(slot,{track,pin:lock,mode:lock.mode});reservedIds.add(lock.id);reservedNames.add(recordingKey(track));}
  for(const lock of req.filter(l=>l.mode==='position')){
   const slot=fixedSlot(lock,count);if(slot>=count||slots.has(slot))throw new ConstraintError('Conflicting or unavailable locked slot '+(slot+1)+'. No locks were moved.');
   place(lock,slot);

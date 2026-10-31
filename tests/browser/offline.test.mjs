@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../../scripts/build-offline.mjs';
-import { makeCatalog, toXml } from '../helpers/synthetic.mjs';
+import { makeCatalog, toXml, alphaCatalog } from '../helpers/synthetic.mjs';
 let browser, cleanUrl, demoUrl, temp;
 before(async () => {
   cleanUrl = (await build()).href; demoUrl = (await build({ demo: true })).href;
@@ -444,4 +444,71 @@ test('clear pinned replacements recomputes after reopening and undo restores the
  const reopened=await open(t,pathToFileURL(await save(page,'clear-pins.html')).href);
  await reopened.locator('#clearSwaps').click();assert.deepEqual(await ids(reopened),original);assert.equal(await reopened.evaluate(()=>cfg.pins.length),0);
  await reopened.locator('#undoSwap').click();assert.deepEqual(await ids(reopened),swapped);assert.equal(await reopened.evaluate(()=>cfg.pins.length),1);
+});
+
+
+test('alpha: realistic XML, equivalent edits, new-song refresh, save/reopen and exact history restore stay offline', async t => {
+ const page=await open(t,cleanUrl);
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-alpha.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});
+ await page.waitForFunction(()=>library.length===3206&&!importBusy);
+ assert.equal(await page.evaluate(()=>filterPool().length),2758);
+ assert.match(await page.locator('#reroll').innerText(),/Re-roll automatic/);
+ assert.match(await page.locator('#refreshAll').innerText(),/Refresh for new songs/);
+ await page.locator('#discoveryMode').selectOption('deep');
+ await page.evaluate(()=>{cfg.manualOrder=['1','6','8','9','10'];updateAndRender();});
+ assert.equal(await page.evaluate(()=>addEligibility(library[3])),'Already in set');
+ assert.equal(await page.evaluate(()=>swapEligibility(library[3],1)),'Already in the running order');
+ await page.evaluate(()=>{clearManualOrder();setSongLock(playlist[3].id,'position');setSongLock(playlist[7].id,'keep');cfg.pins=[{id:playlist[10].id,slot:10,position:.4}];});
+ const protectedIds=await page.evaluate(()=>({fixed:playlist[3].id,kept:playlist[7].id,pin:playlist[10].id}));
+ const seen=new Set(await page.evaluate(()=>playlist.map(recordingKey)));
+ let before;
+ for(let round=0;round<5;round++){
+  before=await page.evaluate(()=>JSON.stringify({frame:selectionFrame(),history:historyFrame()}));
+  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
+  const result=await page.evaluate(()=>playlist.map(t=>({id:t.id,key:recordingKey(t)})));
+  assert.equal(result[3].id,protectedIds.fixed);assert.equal(result[10].id,protectedIds.pin);assert.ok(result.some(t=>t.id===protectedIds.kept));
+  for(const track of result){if(!Object.values(protectedIds).includes(track.id))assert.ok(!seen.has(track.key));seen.add(track.key);}
+  assert.equal(new Set(result.map(t=>t.key)).size,result.length);
+ }
+ assert.match(await page.locator('#refreshResultOrder').innerText(),/recent history/);
+ const current=await page.evaluate(()=>JSON.stringify({frame:selectionFrame(),history:historyFrame()}));
+ const path=await save(page,'alpha-history.html'),reopened=await open(t,pathToFileURL(path).href);
+ assert.equal(await reopened.evaluate(()=>JSON.stringify({frame:selectionFrame(),history:historyFrame()})),current);
+ await reopened.locator('#restoreFullSet').click();assert.equal(await reopened.evaluate(()=>JSON.stringify({frame:selectionFrame(),history:historyFrame()})),before);
+});
+
+test('alpha: all 11 profile controls x 60/90/120 minute sets select distinct recording families',async t=>{
+ const page=await open(t,cleanUrl);
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-matrix.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});
+ await page.waitForFunction(()=>library.length===3206&&!importBusy);
+ assert.equal(await page.evaluate(()=>filterPool().length),2758);
+ const profiles=await page.locator('#profiles input').evaluateAll(inputs=>inputs.map(x=>x.value));
+ for(const duration of [60,90,120]){
+  await page.locator(`#presets [data-dur="${duration}"]`).click();
+  for(const profile of profiles){
+   await page.locator(`#profiles input[value="${profile}"]`).check();
+   assert.equal((await ids(page)).length,Math.round(duration/3.6));
+   assert.ok(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size===playlist.length));
+   assert.equal(await page.locator('#chart polyline').count(),2);
+   const before=await page.evaluate(()=>playlist.map(recordingKey));
+   await page.locator('#refreshAll').click();await page.waitForFunction(()=>!refreshBusy);
+   assert.equal((await ids(page)).length,Math.round(duration/3.6));
+   assert.ok(await page.evaluate(before=>playlist.every(t=>!before.includes(recordingKey(t))),before));
+  }
+ }
+});
+
+test('alpha: older manual snapshot with equivalent edits preserves exact songs, warns and can be corrected',async t=>{
+ const page=await open(t);
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-equivalents.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog().slice(0,12)))});
+ await page.waitForFunction(()=>library.length===12&&!importBusy);
+ // Deliberately emulate a pre-stabilization saved selection without bypassing the serializer.
+ await page.evaluate(()=>{cfg.manualOrder=['1','4','6','8'];updateAndRender();});
+ const before=await ids(page),path=await save(page,'older-equivalent-set.html');
+ const reopened=await open(t,pathToFileURL(path).href);assert.deepEqual(await ids(reopened),before);
+ assert.match(await reopened.locator('#flowCheck').innerText(),/equivalent recordings/);
+ await reopened.evaluate(()=>removeTrack(1));assert.equal((await ids(reopened)).length,3);
+ await reopened.locator('#undoOrder').click();assert.deepEqual(await ids(reopened),before);
+ await reopened.locator('#refreshAll').click();await reopened.waitForFunction(()=>!refreshBusy);
+ assert.equal(await reopened.evaluate(()=>new Set(playlist.map(recordingKey)).size),6);
 });

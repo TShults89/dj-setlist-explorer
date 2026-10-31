@@ -35,7 +35,7 @@ function performReflowAroundMoved(){
  if(otherPins && !confirm('Rebuild around “'+anchor.title+'” at #'+(index+1)+'? '+otherPins+' other pinned track(s) will stay in their current positions. Unpinned songs may be replaced or reordered. You can restore the previous set afterward.'))return;
  lastReflow={frame:selectionFrame(),history:historyFrame(),manualOrder:[...cfg.manualOrder],pins:pinSnapshot(),locks:lockSnapshot(),lockUndo:lockUndo.map(x=>({locks:x.locks.map(v=>({...v})),pins:x.pins.map(v=>({...v}))})),manualUndo:cloneSessionValue(manualUndo),swapUndo:swapUndo.map(x=>({...cloneSessionValue(x),pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}))};
  const output=new Array(n).fill(null),usedIds=new Set(),usedNames=new Set();
- for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(normalize(t));}
+ for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(recordingKey(t));}
  const previousIds=new Set(prior.map(t=>String(t.id)));
  buildProfiles();const pool=filterPool();
  const anchorP=index/Math.max(1,n-1),anchorBpmOffset=anchor.bpm-desiredBpm(anchorP),anchorEnergyOffset=energyGuess(anchor)-desiredEnergy(anchorP);
@@ -46,7 +46,7 @@ function performReflowAroundMoved(){
   const neighbors=[output[i-1],output[i+1]].filter(Boolean);
   let chosen=null,best=-Infinity;
   for(const t of pool){
-   if(usedIds.has(String(t.id))||usedNames.has(normalize(t))||(!cfg.featureArtists&&preferredDirectIds.has(t.id)))continue;
+   if(usedIds.has(String(t.id))||usedNames.has(recordingKey(t))||(!cfg.featureArtists&&preferredDirectIds.has(t.id)))continue;
    let score=quality(t)+preferenceImpact(t)-Math.abs(t.bpm-bpm)*5.6-Math.abs(energyGuess(t)-energy)*10.5;
    if(previousIds.has(String(t.id)))score+=15;
    const ty=tagType(t);if(cfg.style==='blend')score+=(p<.2?(ty==='house'||ty==='groovy'?6:0):(ty==='tech'?7:0));
@@ -61,10 +61,11 @@ function performReflowAroundMoved(){
    score+=hash(t.id,i,cfg.variation)*3;
    if(score>best){best=score;chosen=t;}
   }
-  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(normalize(t)));}
-  if(chosen){output[i]=chosen;usedIds.add(String(chosen.id));usedNames.add(normalize(chosen));}
+  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(recordingKey(t)));}
+  if(chosen){output[i]=chosen;usedIds.add(String(chosen.id));usedNames.add(recordingKey(chosen));}
  }
  const rebuilt=output.filter(Boolean);if(rebuilt.length!==n){lastReflow=null;document.getElementById('moveAssistNotice').textContent='Not enough eligible songs to rebuild all positions. Your set was not changed.';return;}
+ assertRecordingSet(rebuilt);
  pushManualUndo();cfg.manualOrder=rebuilt.map(t=>String(t.id));
  // Save the fixed moved track at its new relative position, and keep all other pinned songs at their existing slots.
  cfg.pins=pinSnapshot().filter(p=>slots.has(prior.findIndex(t=>String(t.id)===p.id))).map(p=>({...p,position:rebuilt.findIndex(t=>String(t.id)===p.id)/(n-1)}));cfg.locks=lockSnapshot().map(l=>({...l,position:rebuilt.findIndex(t=>String(t.id)===l.id)/(n-1),slot:rebuilt.findIndex(t=>String(t.id)===l.id)}));if(!selectedLock(anchor.id))cfg.locks.push({id:String(anchor.id),mode:'position',position:index/(n-1),slot:index});
