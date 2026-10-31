@@ -26,10 +26,11 @@ function refreshEntireSet(){
    cfg.locks=lockSnapshot().map(l=>{const i=playlist.findIndex(t=>String(t.id)===l.id);return i<0||l.mode==='position'?l:{...l,position:i/Math.max(1,playlist.length-1),slot:i};});
    saveSongLocks();keepSwaps();saveManualOrder();
    const count=playlist.filter(t=>!before.includes(String(t.id))).length;
-   showRefreshStatus('Refreshed! '+count+' new songs. Click Restore Previous Set to undo.',count?'success':'warning');
+   const discovery=selectionDiagnostics.find(s=>s.startsWith('Discovery: '))||'';
+   showRefreshStatus('Refreshed: '+count+' changed selections. '+discovery+' Restore Previous Set undoes this refresh.',count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
   }catch(err){restoreSession(rollback);showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
-  finally{refreshBusy=false;for(const id of ['refreshAll','refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh unlocked songs';}}
+  finally{refreshBusy=false;for(const id of ['refreshAll','refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
  },25);
 }
 function restoreLastFullSet(){

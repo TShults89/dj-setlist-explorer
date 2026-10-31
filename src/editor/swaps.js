@@ -21,7 +21,7 @@ function swapEligibility(t,slot){
  if((t.sample||t.seconds<100)&&!cfg.allowSamples)return 'Short or sampler track: turn on “Include short / sampler tracks” first';
  if(!cfg.allGenres&&!['tech','house','groovy','bass','unknown'].includes(tagType(t)))return 'Current genre filter excludes this track';
  if(playlist[slot]&&String(playlist[slot].id)===String(t.id))return 'Already at this position';
- if(playlist.some((p,i)=>i!==slot&&(String(p.id)===String(t.id)||normalize(p)===normalize(t))))return 'Already in the running order';
+ if(playlist.some((p,i)=>i!==slot&&(String(p.id)===String(t.id)||recordingKey(p)===recordingKey(t))))return 'Already in the running order';
  return '';
 }
 function swapMetric(t,slot){

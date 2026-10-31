@@ -26,7 +26,7 @@ test('impossible fixed slots, slot collisions, missing identities, excessive pro
   `[{id:'1',mode:'keep',position:0},{id:'1',mode:'position',slot:0,position:0}]`,
  ]){a.run(`cfg.locks=${locks}`);const before=a.run(session);assert.throws(()=>a.run('planGeneratedSet()'),/missing|locked|Conflicting/);assert.equal(a.run(session),before);}
  const b=setup();b.run(`cfg.duration=30;cfg.interval=5;cfg.locks=library.slice(0,8).map(t=>({id:t.id,mode:'keep',position:0}));`);assert.throws(()=>b.run('planGeneratedSet()'),/7 slots/);
- const c=setup(3);c.run(`library[1]={...library[0],id:'2'};cfg.locks=[{id:'1',mode:'keep',position:0},{id:'2',mode:'keep',position:1}];`);assert.throws(()=>c.run('planGeneratedSet()'),/same exact metadata/);
+ const c=setup(3);c.run(`library[1]={...library[0],id:'2'};cfg.locks=[{id:'1',mode:'keep',position:0},{id:'2',mode:'keep',position:1}];`);assert.throws(()=>c.run('planGeneratedSet()'),/same recording family/);
 });
 test('protected records outside filters stay present; soft relocation swaps without losing kept identities',()=>{
  const a=setup(7);a.run(`cfg.locks=[{id:'1',mode:'position',slot:0,position:0},{id:'2',mode:'keep',slot:1,position:1/6},{id:'3',mode:'keep',slot:2,position:2/6}];library[0].bpm=80;optimizeSoftPositions=true;movableSongSlotScore=(t,i)=>i;result=planGeneratedSet();`);

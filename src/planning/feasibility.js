@@ -21,11 +21,11 @@ function generationCapacity(pool,requested){
  const byId=new Map(library.map(t=>[String(t.id),t])),req=protectedRequests(),protectedNames=new Set();
  for(const lock of req){
   const track=byId.get(lock.id);if(!track)throw new ConstraintError('Protected track '+lock.id+' is missing. Resolve it or unlock before generating.');
-  const key=normalize(track);if(protectedNames.has(key))throw new ConstraintError('Two protected IDs refer to the same exact metadata track. Resolve the duplicate locks.');
+  const key=recordingKey(track);if(protectedNames.has(key))throw new ConstraintError('Two protected IDs refer to the same recording family. Resolve the duplicate locks.');
   protectedNames.add(key);
  }
  const names=new Set(protectedNames);
- for(const t of pool)if(cfg.featureArtists||!preferredDirectIds.has(t.id))names.add(normalize(t));
+ for(const t of pool)if(cfg.featureArtists||!preferredDirectIds.has(t.id))names.add(recordingKey(t));
  const count=Math.min(requested,names.size);
  if(req.length>requested)throw new ConstraintError('Requested set has '+requested+' slots but '+req.length+' songs are protected. Increase duration or unlock songs.');
  for(const lock of req.filter(l=>l.mode==='position')){
@@ -45,4 +45,10 @@ function assertProtectedSet(tracks,requests=protectedRequests(),referenceCount=t
   if(lock.mode==='position'&&index!==fixedSlot(lock,referenceCount))throw new ConstraintError('Track '+lock.id+' must stay at locked slot '+(fixedSlot(lock,referenceCount)+1)+'. Unlock it before moving or shifting it.');
  }
  return tracks;
+}
+
+function recordingCounts(tracks){const counts=new Map();for(const t of tracks){const key=recordingKey(t);counts.set(key,(counts.get(key)||0)+1);}return counts;}
+function assertRecordingSet(tracks,previous=[]){
+ const before=recordingCounts(previous);
+ for(const [key,count] of recordingCounts(tracks))if(count>Math.max(1,before.get(key)||0))throw new ConstraintError('Equivalent recordings cannot share a set. Remove or swap the existing version first.');
 }

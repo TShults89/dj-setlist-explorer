@@ -20,7 +20,7 @@ function addEligibility(t){if(!t)return 'Track not found';if(!Number.isFinite(t.
  if((t.sample||t.seconds<100)&&!cfg.allowSamples)return 'Enable “Include short / sampler tracks” in Library scope';
  if(genreFamily(t)==='outside')return 'Non-electronic tracks are excluded from generated sets';
  if(cfg.style==='blend'&&!['tech','house','deep','afro','melodic','funky','bass','unknown'].includes(genreFamily(t)))return 'Change Musical direction to DJ-led or Explore electronic to add this style';
- if(playlist.some(x=>String(x.id)===String(t.id)||normalize(x)===normalize(t)))return 'Already in set';return '';
+ if(playlist.some(x=>String(x.id)===String(t.id)||recordingKey(x)===recordingKey(t)))return 'Already in set';return '';
 }
 function getPlacementChoices(t){return Array.from({length:playlist.length+1},(_,i)=>placeAnalysis(t,i)).sort((a,b)=>b.score-a.score);}
 function showPositionDetail(){if(!addCandidate)return;const i=Number(document.getElementById('addPosition').value);const metric=placeAnalysis(addCandidate,i);

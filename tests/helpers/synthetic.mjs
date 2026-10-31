@@ -40,3 +40,27 @@ export function fixtureFiles() {
     'count-mismatch.xml': toXml(makeCatalog(2)).replace('Entries="2"', 'Entries="3"'),
   };
 }
+
+// Realistic scale and imperfections, invented independently of any owner's catalog.
+export function alphaCatalog() {
+  const tracks=makeCatalog(3206);
+  for(let i=2758;i<tracks.length;i++)Object.assign(tracks[i],{bpm:174,genre:'Drum & Bass'});
+  // Groups include mismatched duration, punctuation/whitespace, editions, named
+  // remixes, featured-artist movement and missing evidence.
+  const variants=[
+    ['Synthetic Northern Signal','Fictional Aurora',360],
+    ['  Synthetic Northern Signal  ','Fictional Aurora',361],
+    ['Synthetic Northern Signal (Original Mix)','Fictional Aurora',362],
+    ['Synthetic Northern Signal [Extended Mix]','Fictional Aurora',420],
+    ['Synthetic Northern Signal - Radio Edit','Fictional Aurora',180],
+    ['Synthetic Northern Signal (Cobalt Remix)','Fictional Aurora',390],
+    ['Synthetic Northern Signal (Cobalt Extended Remix)','Fictional Aurora',450],
+    ['Synthetic Northern Signal (Violet Remix)','Fictional Aurora',400],
+    ['Synthetic Northern Signal (Violet Edit)','Fictional Aurora',395],
+    ['Synthetic Northern Signal (Instrumental)','Fictional Aurora',360],
+    ['Synthetic Night’s Tide (feat. Fictional Echo)','Fictional Aurora',350],
+    ["Synthetic Night's Tide",'Fictional Aurora feat Fictional Echo',351],
+  ];
+  variants.forEach(([title,artist,seconds],i)=>Object.assign(tracks[i],{title,artist,seconds,bpm:124,key:'8A',genre:'Tech House'}));
+  return tracks;
+}
