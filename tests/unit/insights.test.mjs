@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {makeAlpha} from '../helpers/alpha-vm.mjs';
+import {alphaCatalog} from '../helpers/synthetic.mjs';
+const setup=()=>{const a=makeAlpha(alphaCatalog());a.headlessRender();a.run('updateSelection()');return a;};
+test('insights preserve every original progression threshold and message',()=>{
+ const a=setup();
+ a.run(`cfg.manualOrder=playlist.map(t=>String(t.id));cfg.energyRatings={[playlist[3].id]:1};updateSelection();
+ expected=[...selectionDiagnostics];for(let i=0;i<playlist.length;i++){
+ const t=playlist[i],p=i/Math.max(1,playlist.length-1),target=desiredEnergy(p),actual=energyGuess(t);
+ if(Math.abs(actual-target)>2)expected.push('Track '+(i+1)+': energy '+actual.toFixed(1)+' vs planned '+target.toFixed(1));
+ if(i){const prev=playlist[i-1],jump=Math.abs(t.bpm-prev.bpm),shift=actual-energyGuess(prev),expectedShift=target-desiredEnergy((i-1)/Math.max(1,playlist.length-1));
+ if(jump>2.6)expected.push('Tracks '+i+'→'+(i+1)+': '+jump.toFixed(1)+' BPM jump');
+ if(Math.abs(shift)>1.9)expected.push('Tracks '+i+'→'+(i+1)+': energy '+(shift>0?'+':'')+shift.toFixed(1));
+ if(expectedShift>.2&&shift<-.7||expectedShift<-.2&&shift>.7)expected.push('Tracks '+i+'→'+(i+1)+': moves against planned energy');}}
+ actual=setInsightData();`);
+ assert.equal(a.run('JSON.stringify(actual.warnings.map(w=>w.message))'),a.run('JSON.stringify(expected)'));
+ assert.ok(a.run('actual.warnings.filter(w=>w.id).every(w=>playlist.some(t=>String(t.id)===w.id))'));
+ assert.equal(a.run('actual.rated'),1);
+});
+test('all eleven profiles expose exact existing energy, tempo, keys and artist fit without session writes',()=>{
+ const a=setup();
+ a.run('cfg.preferredArtists=["Fictional Producer 01"];cfg.influence=0;buildProfiles()');
+ for(const profile of ['two','build','late','festival','warmup','steady','waves','peak','journey','after','closing']){
+  a.context.profile=profile;a.run('cfg.profile=profile;updateSelection();before=JSON.stringify(payloadFromSession());data=setInsightData()');
+  assert.ok(a.run('data.rows.every(r=>r.energy===energyGuess(r.track)&&r.target===desiredEnergy(r.position)&&r.targetBpm===desiredBpm(r.position)&&r.transition===keyDescription(r.previous,r.track)&&JSON.stringify(r.fit)===JSON.stringify(artistSimilarity(r.track)))'));
+  assert.equal(a.run('JSON.stringify(payloadFromSession())'),a.run('before'));
+ }
+});
+test('selection diagnostics stay global and empty sets have no fabricated track data',()=>{
+ const a=setup();a.run('playlist=[];selectionDiagnostics=["Short set: synthetic sparse catalog"];data=setInsightData()');
+ assert.equal(a.run('data.rows.length'),0);assert.equal(a.run('data.rated'),0);
+ assert.equal(a.run('JSON.stringify(data.warnings)'),JSON.stringify([{message:'Short set: synthetic sparse catalog',id:null,kind:'selection'}]));
+});
+test('unknown keys and Unicode metadata use existing guidance unchanged',()=>{
+ const a=setup();a.run('playlist=library.slice(0,3);playlist[0].key="";playlist[1].title="Synthetic 夜 <星> & \\"mix\\"";data=setInsightData()');
+ assert.match(a.run('data.rows[1].transition'),/Unknown key/);
+ assert.equal(a.run('data.rows[1].track.title'),a.run('playlist[1].title'));
+});
