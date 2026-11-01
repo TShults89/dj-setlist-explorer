@@ -21,6 +21,7 @@ function swapEligibility(t,slot){
  if((t.sample||t.seconds<100)&&!cfg.allowSamples)return 'Short or sampler track: turn on “Include short / sampler tracks” first';
  if(!cfg.allGenres&&!['tech','house','groovy','bass','unknown'].includes(tagType(t)))return 'Current genre filter excludes this track';
  if(playlist[slot]&&String(playlist[slot].id)===String(t.id))return 'Already at this position';
+ if(playlist[slot]&&recordingKey(playlist[slot])===recordingKey(t))return 'Equivalent recording already at this position';
  if(playlist.some((p,i)=>i!==slot&&(String(p.id)===String(t.id)||recordingKey(p)===recordingKey(t))))return 'Already in the running order';
  return '';
 }
@@ -47,13 +48,23 @@ function swapReason(t,slot,metric){
  if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% fit');
  return parts.join(' · ');
 }
+// Rank with the existing score first, then keep its best eligible representative
+// per recording family. Apply the cap last so copies cannot consume the list.
+function rankedReplacementCandidates(slot,include=()=>true,limit=12){
+ if(!Number.isInteger(slot)||!playlist[slot])return [];
+ const families=new Set(),ids=new Set();
+ return filterPool().filter(t=>!swapEligibility(t,slot)&&include(t))
+  .map(track=>({track,metric:swapMetric(track,slot)}))
+  .sort((a,b)=>b.metric.score-a.metric.score)
+  .filter(({track})=>{const family=recordingKey(track),id=String(track.id);if(families.has(family)||ids.has(id))return false;families.add(family);ids.add(id);return true;})
+  .slice(0,limit);
+}
 function showSwapOptions(){
  if(swapSlot===null||!playlist[swapSlot])return;
  const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim().toLowerCase();
  let candidates;
  if(swapTab==='suggested'){
-  candidates=filterPool().filter(t=>!swapEligibility(t,swapSlot)&&['tech','house','groovy','bass','unknown'].includes(tagType(t)));
-  candidates=candidates.map(t=>({t,metric:swapMetric(t,swapSlot)})).sort((a,b)=>b.metric.score-a.metric.score).slice(0,12);
+  candidates=rankedReplacementCandidates(swapSlot,t=>['tech','house','groovy','bass','unknown'].includes(tagType(t))).map(({track:t,metric})=>({t,metric}));
  }else{
   if(!query){results.innerHTML='<div class="swap-empty">Search by song or artist to browse all '+library.length.toLocaleString()+' Rekordbox entries.</div>';return;}
   candidates=library.filter(t=>[t.title,t.artist,t.genre,t.key,camel(t.key),String(t.bpm),String(t.id)].some(x=>String(x||'').toLowerCase().includes(query))).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));

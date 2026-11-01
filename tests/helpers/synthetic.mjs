@@ -1,4 +1,19 @@
 // Independently invented records. Never derive these values from a real catalog.
+// Duplicate-heavy replacement UI fixture; none of its metadata is a real song.
+export function replacementCatalog(count=80){
+ if(count<36)throw Error('Replacement fixture requires at least 36 records');
+ const tracks=makeCatalog(count).map(t=>({...t,bpm:130,key:'1B',genre:'Tech House'}));
+ for(let i=0;i<3;i++)Object.assign(tracks[i],{title:['Synthetic Left Anchor','Synthetic Current Signal','Synthetic Right Anchor'][i],artist:'Fictional Selected',bpm:126,key:'8A'});
+ for(let i=3;i<6;i++)Object.assign(tracks[i],{title:'Synthetic Current Signal '+['(Extended Mix)','[Radio Edit]','(Original Mix)'][i-3],artist:'Fictional Selected',bpm:126,key:'8A'});
+ for(let i=6;i<22;i++)Object.assign(tracks[i],{title:'Synthetic Candidate Beam '+['(Extended Mix)','[Radio Edit]','(Original Mix)'][i%3],artist:'Fictional Twin',bpm:126,key:'8A',bitrate:i===21?320:128,seconds:i%2?420:180});
+ const versions=['(Cobalt Extended Remix)','(Cobalt Radio Remix)','(Violet Remix)','(Violet Edit)','(Live)','(Dub)','(Mystery Version)'];
+ versions.forEach((version,i)=>Object.assign(tracks[i+22],{title:'Synthetic Candidate Beam '+version,artist:'Fictional Twin'}));
+ Object.assign(tracks[29],{title:'Synthetic Candidate Beam',artist:'Fictional Different Performer'});
+ Object.assign(tracks[30],{title:'Synthetic 夜','artist':'Fictional 音'});Object.assign(tracks[31],{title:'Synthetic 星','artist':'Fictional 音'});
+ for(let i=32;i<34;i++)Object.assign(tracks[i],{title:'Synthetic Left Anchor '+(i===32?'(Extended Mix)':'(Radio Edit)'),artist:'Fictional Selected',bpm:126,key:'8A'});
+ for(let i=34;i<36;i++)Object.assign(tracks[i],{title:'Untitled',artist:''});
+ return tracks;
+}
 export function makeCatalog(count = 180) {
   if (!Number.isInteger(count) || count < 0) throw new Error('Invalid synthetic count');
   return Array.from({ length: count }, (_, i) => ({
