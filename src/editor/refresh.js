@@ -12,7 +12,7 @@ function refreshEntireSet(){
  // Keep the previous restore chain bounded without silently truncating it.
  if(JSON.stringify(old).length>8000000){showRefreshStatus('Refresh history is too large. Save your session before starting a new one.','warning');return;}
  refreshBusy=true;
- for(const id of ['refreshAll','refreshOrder']){const b=document.getElementById(id);b.disabled=true;b.textContent='Refreshing…';}
+ for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=true;b.textContent='Refreshing…';}
  showRefreshStatus('Generating new selections for unlocked positions.','loading');
  window.setTimeout(()=>{
   try{
@@ -30,7 +30,7 @@ function refreshEntireSet(){
    showRefreshStatus('Refreshed: '+count+' changed selections. '+discovery+' Restore Previous Set undoes this refresh.',count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
   }catch(err){restoreSession(rollback);showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
-  finally{refreshBusy=false;for(const id of ['refreshAll','refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
+  finally{refreshBusy=false;for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
  },25);
 }
 function restoreLastFullSet(){

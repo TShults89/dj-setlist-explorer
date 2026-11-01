@@ -47,7 +47,6 @@ document.getElementById('tbody').addEventListener('dragstart',e=>{const row=e.ta
 document.getElementById('tbody').addEventListener('dragover',e=>{const row=e.target.closest('tr[data-row-slot]');if(row&&dragOrigin!==null){e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('#tbody tr.drop-target').forEach(x=>x.classList.remove('drop-target'));row.classList.add('drop-target');}});
 document.getElementById('tbody').addEventListener('drop',e=>{const row=e.target.closest('tr[data-row-slot]');if(row&&dragOrigin!==null){e.preventDefault();const origin=dragOrigin;dragOrigin=null;moveTrack(origin,Number(row.dataset.rowSlot));}document.querySelectorAll('#tbody tr.drop-target').forEach(x=>x.classList.remove('drop-target'));});
 document.getElementById('tbody').addEventListener('dragend',()=>{dragOrigin=null;document.querySelectorAll('#tbody tr.drop-target,#tbody tr.dragging').forEach(x=>x.classList.remove('drop-target','dragging'));});
-document.getElementById('catalogue').addEventListener('click',e=>{const btn=e.target.closest('[data-add-track]');if(btn&&!btn.disabled)openAddPicker(btn.dataset.addTrack);});
 document.getElementById('addPlacements').addEventListener('click',e=>{const btn=e.target.closest('[data-recommended-position]');if(btn){document.getElementById('addPosition').value=btn.dataset.recommendedPosition;showPositionDetail();}});
 document.getElementById('addPosition').addEventListener('change',showPositionDetail);
 document.getElementById('confirmAdd').addEventListener('click',confirmAddPicker);
