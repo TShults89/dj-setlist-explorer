@@ -7,7 +7,8 @@
     "styles/refresh.css",
     "styles/move-assist.css",
     "styles/workspace.css",
-    "styles/discovery.css"
+    "styles/discovery.css",
+    "styles/insights.css"
   ],
   "scripts": [
     "state/session.js",
@@ -48,7 +49,9 @@
     "import/legacy-html.js",
     "persistence/session-cache.js",
     "ui/discovery.js",
+    "ui/insights.js",
     "ui/workspace.js",
+    "ui/arrangement.js",
     "ui/startup.js"
   ]
 }

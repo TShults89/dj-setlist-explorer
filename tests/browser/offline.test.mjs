@@ -15,7 +15,7 @@ before(async () => {
   browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
 });
 after(async () => { await browser?.close(); if (temp) await rm(temp, { recursive: true, force: true }); });
-async function open(t, url = demoUrl, { storageDenied = false, configExpanded = true } = {}) {
+async function open(t, url = demoUrl, { storageDenied = false, configExpanded = true, editorExpanded = true } = {}) {
   const context = await browser.newContext({ acceptDownloads: true, offline: true });
   const requests = [], errors = [];
   await context.route(/^https?:\/\//, route => { requests.push(route.request().url()); return route.abort(); });
@@ -29,6 +29,7 @@ async function open(t, url = demoUrl, { storageDenied = false, configExpanded = 
   await page.goto(url);
   await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
   if(configExpanded)await page.locator('#studioDirection details.studio-config-section').evaluateAll(nodes=>nodes.forEach(d=>d.open=true));
+  if(editorExpanded)await page.locator('#studioSetTools').evaluate(el=>el.open=true);
   t.after(async () => { await context.close(); assert.deepEqual(errors, [], 'No unhandled application errors'); assert.deepEqual(requests, [], 'No app network requests'); });
   return page;
 }
@@ -516,7 +517,7 @@ test('alpha: older manual snapshot with equivalent edits preserves exact songs, 
 });
 
 test('studio: real 3206-entry import, compact workspace, stable scroll/focus, editing and exact undo',async t=>{
- const page=await open(t,cleanUrl);
+ const page=await open(t,cleanUrl,{editorExpanded:false});await page.setViewportSize({width:1440,height:900});
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-studio.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(alphaCatalog()))});
  await page.waitForFunction(()=>library.length===3206&&!importBusy);
  await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
@@ -528,11 +529,11 @@ test('studio: real 3206-entry import, compact workspace, stable scroll/focus, ed
  await page.locator('#studioLock').selectOption('keep');assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
  await page.locator('#studioLock').selectOption('none');const before=await ids(page);
  await page.locator('#studioDown').click();assert.equal((await ids(page))[9],id);assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
- await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),before);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
  await page.evaluate(()=>{studioDrag=new DataTransfer();document.querySelectorAll('#studioTracks tr')[8].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:studioDrag}));});
  assert.equal(await page.evaluate(()=>dragOrigin),8);await page.evaluate(()=>downloadUpdatedHtml());assert.match(await page.locator('#libraryImportMessage').innerText(),/Finish the active operation/);
  await page.evaluate(()=>document.querySelectorAll('#studioTracks tr')[9].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:studioDrag})));
- assert.equal(await page.evaluate(()=>dragOrigin),null);assert.equal((await ids(page))[9],id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);
+ assert.equal(await page.evaluate(()=>dragOrigin),null);assert.equal((await ids(page))[9],id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),before);
  const frame=await exactSession(page);await page.evaluate(()=>{render();render()});assert.equal(await exactSession(page),frame);
  // A detached/rebuilt row elsewhere must not steal this control's identity.
  await page.locator('#studioLock').selectOption('position');assert.match(await page.locator('#studioProtectionHelp').innerText(),/exact track/);
@@ -628,11 +629,11 @@ test('stage2: discovery uses intelligent add placement and guarded real swap/pin
  assert.ok(await page.locator('#catalogue [data-discover-action="swap"]').first().isDisabled());await page.locator('#catalogue [data-add-track]:not([disabled])').first().click();assert.ok(await page.locator('#addBackdrop').isVisible());
  const expected=await page.evaluate(()=>getPlacementChoices(addCandidate).slice(0,3).map(p=>String(p.index))),shown=await page.locator('#addPlacements [data-recommended-position]').evaluateAll(nodes=>nodes.map(n=>n.dataset.recommendedPosition));assert.deepEqual(shown,expected);
  await page.locator('#addPosition').selectOption(String(before.length));const added=await page.evaluate(()=>addCandidate.id);await page.locator('#confirmAdd').click();assert.equal((await ids(page)).length,26);assert.equal(await page.evaluate(()=>studioSelectedId),added);assert.equal((await ids(page))[3],fixed);
- await page.locator('#studioUndoEdit').click();assert.deepEqual(await ids(page),before);
+ await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),before);
  await page.locator(`[data-studio-select="${fixed}"]`).click();await page.locator('#studioLock').selectOption('none');const swapBefore=await ids(page),replacement=await page.evaluate(()=>library.find(t=>!swapEligibility(t,3)).title),undoCount=await page.evaluate(()=>swapUndo.length);
  await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#findTrack').fill(replacement);const swapId=await page.locator('#catalogue [data-discover-track]:not([disabled])').first().getAttribute('data-discover-track');
  await page.locator('#catalogue [data-discover-track]:not([disabled])').first().click();assert.equal((await ids(page))[3],swapId);assert.equal(await page.evaluate(()=>swapUndo.length),undoCount+1);assert.match(await page.locator('#studioProtectionHelp').innerText(),/pinned/);
- await page.locator('#studioUndoSwap').click();assert.deepEqual(await ids(page),swapBefore);
+ await page.locator('#undoSwap').click();assert.deepEqual(await ids(page),swapBefore);
 });
 
 test('stage2: 10000-track browsing, keyboard paging and responsive list/card views stay offline',async t=>{
@@ -653,4 +654,86 @@ test('stage2: failed XML restore rolls back browse state, query and viewport wit
  await page.evaluate(()=>{originalStage2Paint=render;render=()=>{originalStage2Paint();throw Error('synthetic discovery render failure')};});
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-failed.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(10)))});await page.waitForFunction(()=>!importBusy);
  assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>JSON.stringify(captureDiscoveryView())),view);await page.evaluate(()=>{render=originalStage2Paint;});
+});
+
+test('stage3: exact positioning and real distinct histories preserve selected identity and scroll',async t=>{
+ const page=await open(t,demoUrl,{editorExpanded:false});await page.setViewportSize({width:1440,height:900});
+ await page.locator('#studioList').evaluate(el=>el.scrollTop=180);
+ const original=await ids(page),id=original[6];await page.locator(`[data-studio-select="${id}"]`).click();
+ const top=await page.locator('#studioList').evaluate(el=>el.scrollTop);
+ await page.locator('#studioPosition').focus();await page.locator('#studioPosition').selectOption('3');assert.equal(await page.evaluate(()=>document.activeElement.id),'studioPosition');const expected=[...original];expected.splice(3,0,expected.splice(6,1)[0]);
+ assert.deepEqual(await ids(page),expected);assert.equal(await page.evaluate(()=>studioSelectedId),id);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ assert.equal(await page.evaluate(()=>moveAssist.id),id);assert.ok(await page.locator('#moveAssist').isVisible());
+ await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),original);assert.equal(await page.locator('#studioList').evaluate(el=>el.scrollTop),top);
+ await page.locator('#studioLock').selectOption('position');assert.ok(await page.locator('#studioPosition').isDisabled());
+ const locked=await exactSession(page);await page.locator('#studioUp').click();assert.equal(await exactSession(page),locked);assert.match(await page.locator('#libraryImportMessage').innerText(),/cancelled|fixed|locked/i);
+ await page.locator('#studioLock').selectOption('keep');assert.ok(await page.locator('#studioPosition').isEnabled());
+ await page.locator('#studioSetTools summary').focus();await page.keyboard.press('Enter');assert.match(await page.locator('#studioHistoryGuide').innerText(),/Undo edit.*Undo swap.*Restore previous set/);
+ assert.equal(await page.locator('#studioWorkspace #undoOrder,#studioWorkspace #undoSwap,#studioWorkspace #clearOrder,#studioWorkspace #clearSwaps,#studioWorkspace #clearSongLocks').count(),5);
+ assert.equal(await page.locator('#studioUndoEdit,#studioUndoSwap').count(),0);
+});
+
+test('stage3: neighboring suggestions and anchored rebuild restore exact history after saved reopening',async t=>{
+ const page=await open(t);await page.setViewportSize({width:1440,height:900});const initial=await ids(page);
+ await page.locator(`[data-studio-select="${initial[0]}"]`).click();await page.locator('#studioPosition').selectOption('4');
+ await page.locator('#suggestMoveNeighbors').click();assert.equal(await page.locator('.move-neighbor').count(),2);
+ const metrics=await page.evaluate(()=>neighborCandidates(moveAssist.index-1).map(({track,metric})=>({id:track.id,reason:swapReason(track,moveAssist.index-1,metric)})));
+ for(const item of metrics)assert.match(await page.locator(`[data-move-swap-id="${item.id}"]`).first().locator('..').innerText(),new RegExp(item.reason.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+ const candidate=page.locator('[data-move-swap-id]').first(),neighborId=await candidate.getAttribute('data-move-swap-id');await candidate.click();assert.equal(await page.evaluate(()=>document.activeElement.id),'suggestMoveNeighbors');
+ assert.equal((await ids(page))[4],initial[0]);assert.ok(await page.evaluate(id=>pinSnapshot().some(p=>p.id===id),neighborId));
+ const before=await exactSession(page);page.once('dialog',dialog=>dialog.accept());await page.locator('#reflowAroundMoved').click();assert.equal((await ids(page))[4],initial[0]);
+ const rebuilt=await exactSession(page);assert.ok(await page.locator('#restoreReflow').isVisible());
+ const reopened=await open(t,pathToFileURL(await save(page,'studio-stage3-rebuild.html')).href);await reopened.setViewportSize({width:1440,height:900});assert.equal(await exactSession(reopened),rebuilt);
+ await reopened.locator('#restoreReflow').click();assert.equal(await exactSession(reopened),before);
+});
+
+test('stage3: original pin, clear, unlock, automatic-order and distinct undo commands work in Studio',async t=>{
+ const page=await open(t);await page.setViewportSize({width:1440,height:900});const before=await ids(page),id=before[2];
+ await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioSwap').click();await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();const pinned=await ids(page);assert.equal(await page.evaluate(()=>studioSelectedId),pinned[2]);
+ await page.locator('#studioUnpin').click();assert.equal(await page.evaluate(()=>cfg.pins.length),0);await page.locator('#undoSwap').click();assert.deepEqual(await ids(page),pinned);
+ assert.ok(await page.evaluate(()=>cfg.pins.length===1));await page.locator('#clearSwaps').click();assert.equal(await page.evaluate(()=>cfg.pins.length),0);
+ await page.locator('#undoSwap').click();assert.deepEqual(await ids(page),pinned);assert.equal(await page.evaluate(()=>cfg.pins.length),1);
+ await page.locator('#undoSwap').click();assert.deepEqual(await ids(page),before);assert.equal(await page.evaluate(()=>studioSelectedId),id);
+ await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioLock').selectOption('keep');
+ page.once('dialog',dialog=>dialog.accept());await page.locator('#clearSongLocks').click();assert.equal(await page.evaluate(()=>cfg.locks.length+cfg.pins.length),0);
+ await page.locator('#studioPosition').selectOption('4');const manual=await ids(page);assert.ok(await page.evaluate(()=>Array.isArray(cfg.manualOrder)));
+ page.once('dialog',dialog=>dialog.accept());await page.locator('#clearOrder').click();assert.equal(await page.evaluate(()=>cfg.manualOrder),null);
+ await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),manual);
+});
+
+test('stage3: real Insights warning and transition actions select exact tracks without scoring writes',async t=>{
+ const page=await open(t,cleanUrl);const tracks=makeCatalog(3206);tracks[13].bpm=134;tracks[3].title='Synthetic 夜 <星> & \"mix\"';
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-insights.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(()=>library.length===3206&&!importBusy);
+ await page.evaluate(()=>{cfg.manualOrder=['1','14','4','7','10','13'];cfg.energyRatings={'4':1};cfg.preferredArtists=['Fictional Producer 01'];cfg.influence=0;updateAndRender();setSongLock('14','position');});
+ const before=await exactSession(page),data=await page.evaluate(()=>setInsightData().warnings);
+ await page.locator('.studio-nav a[href="#studioInsights"]').click();assert.equal(await page.locator('#studioInsightRows tr').count(),6);assert.ok((await page.locator('#studioInsightRows').innerText()).includes(tracks[3].title));assert.equal(await page.locator('.insight-warning').count(),data.length);
+ assert.match(await page.locator('#studioArtistInsight').innerText(),/0% influence/);assert.equal(await page.locator('#studioBpmChart polyline').count(),2);
+ assert.equal(await exactSession(page),before);assert.ok(await page.locator('[data-insight-swap="14"]').isDisabled());
+ await page.locator('.insight-warning [data-insight-track="4"]').first().click();assert.equal(await page.evaluate(()=>studioSelectedId),'4');assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');assert.equal(await exactSession(page),before);
+ await page.locator('.studio-nav a[href="#studioInsights"]').click();await page.locator('[data-insight-swap="1"]').click();assert.equal(await page.evaluate(()=>swapSlot),0);assert.ok(await page.locator('#swapBackdrop').isVisible());await page.locator('#closeSwap').click();assert.equal(await exactSession(page),before);
+ await page.locator('.studio-nav a[href="#studioInsights"]').click();await page.locator('#studioInsightArtists').click();assert.ok(await page.locator('#artistSearch').isVisible());assert.equal(await page.evaluate(()=>document.activeElement.id),'artistSearch');
+});
+
+test('stage3: Studio CSV and Copy setlist use the actual ordered export and fail clearly',async t=>{
+ const page=await open(t);await page.setViewportSize({width:1440,height:900});const original=await ids(page);await page.locator(`[data-studio-select="${original[0]}"]`).click();await page.locator('#studioPosition').selectOption('4');
+ const expected=await page.evaluate(()=>csv()),download=page.waitForEvent('download');await page.locator('#download').click();const path=join(temp,'stage3-setlist.csv');await (await download).saveAs(path);assert.equal((await readFile(path,'utf8')).replace(/^\uFEFF/,''),expected);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedSetlist=text;}}}));await page.locator('#copy').click();assert.equal(await page.evaluate(()=>window.copiedSetlist),expected);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('synthetic denied');}}}));await page.locator('#copy').click();assert.match(await page.locator('#notify').innerText(),/Clipboard unavailable.*CSV/);
+});
+
+test('stage3: responsive arrangement, warning navigation and failed import retain exact workspace state',async t=>{
+ const page=await open(t);const first=(await ids(page))[0];
+ for(const width of [1024,390]){
+  await page.setViewportSize({width,height:900});await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator(`[data-studio-select="${first}"]`).click();
+  if(!await page.locator('#studioArrangement').evaluate(el=>el.open))await page.locator('#studioArrangement summary').click();await page.locator('#studioAnchorSelected').click();await page.locator('#suggestMoveNeighbors').click();assert.ok(await page.locator('#moveAssist').isVisible());
+  const rect=await page.locator('#studioInspector').boundingBox(),close=await page.locator('#studioCloseEditor').boundingBox();assert.ok(rect.y>=64&&rect.y+rect.height<=900);assert.ok(close.y>=rect.y&&close.y+close.height<=rect.y+rect.height,'Close stays reachable in a scrolled arrangement drawer');if(width===390)assert.ok((await page.locator('#studioAnchorSelected').boundingBox()).height>=44);
+  await page.keyboard.press('Escape');assert.ok(!await page.locator('#studioInspector').isVisible());
+  await page.locator('.studio-nav a[href="#studioInsights"]').click();await page.locator(`[data-insight-track="${first}"]`).last().click();assert.ok(await page.locator('#studioInspector').isVisible());assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');await page.keyboard.press('Escape');
+ }
+ await page.setViewportSize({width:1440,height:900});await page.locator(`[data-studio-select="${first}"]`).click();
+ await page.locator('#studioInspector').evaluate(el=>el.scrollTop=200);const before=await exactSession(page),view=await page.evaluate(()=>captureStudioView());
+ await page.evaluate(()=>{originalStage3Render=render;render=()=>{originalStage3Render();throw Error('synthetic stage3 paint failure');};});
+ await page.locator('#newXmlFile').setInputFiles(fixture('local.xml'));await page.waitForFunction(()=>!importBusy&&document.getElementById('libraryImportMessage').textContent.includes('paint failure'));
+ assert.equal(await exactSession(page),before);assert.deepEqual(await page.evaluate(()=>({id:studioSelectedId,arrangementOpen:document.getElementById('studioArrangement').open,inspectorScroll:document.getElementById('studioInspector').scrollTop})),{id:view.id,arrangementOpen:view.arrangementOpen,inspectorScroll:view.inspectorScroll});
+ await page.evaluate(()=>render=originalStage3Render);
 });
