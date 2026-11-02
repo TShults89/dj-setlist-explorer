@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../../scripts/build-offline.mjs';
-import { makeCatalog, toXml, alphaCatalog } from '../helpers/synthetic.mjs';
+import { makeCatalog, toXml, alphaCatalog, replacementCatalog } from '../helpers/synthetic.mjs';
 let browser, cleanUrl, demoUrl, temp;
 before(async () => {
   cleanUrl = (await build()).href; demoUrl = (await build({ demo: true })).href;
@@ -34,6 +34,12 @@ async function open(t, url = demoUrl, { storageDenied = false, configExpanded = 
   return page;
 }
 const ids = page => page.evaluate(() => playlist.map(t => t.id));
+async function importReplacementFixture(page,count=80){
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-replacements.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(replacementCatalog(count)))});
+ await page.waitForFunction(n=>library.length===n&&!importBusy,count);
+ await page.evaluate(()=>{cfg.manualOrder=['1','2','3'];updateAndRender();});
+ await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('[data-studio-select="2"]').click();
+}
 const fixture = name => fileURLToPath(new URL(`../fixtures/synthetic/${name}`, import.meta.url));
 async function importXml(page, name, count) {
   await page.locator('#newXmlFile').setInputFiles(fixture(name));
@@ -736,4 +742,59 @@ test('stage3: responsive arrangement, warning navigation and failed import retai
  await page.locator('#newXmlFile').setInputFiles(fixture('local.xml'));await page.waitForFunction(()=>!importBusy&&document.getElementById('libraryImportMessage').textContent.includes('paint failure'));
  assert.equal(await exactSession(page),before);assert.deepEqual(await page.evaluate(()=>({id:studioSelectedId,arrangementOpen:document.getElementById('studioArrangement').open,inspectorScroll:document.getElementById('studioInspector').scrollTop})),{id:view.id,arrangementOpen:view.arrangementOpen,inspectorScroll:view.inspectorScroll});
  await page.evaluate(()=>render=originalStage3Render);
+});
+
+test('hotfix: replacement suggestions fill distinct families and manual search retains guarded individual records',async t=>{
+ const page=await open(t,cleanUrl);await importReplacementFixture(page,3206);const before=await exactSession(page);
+ await page.locator('#studioSwap').click();const buttons=page.locator('#swapResults [data-use-track]');assert.equal(await buttons.count(),12);
+ const suggested=await buttons.evaluateAll(nodes=>nodes.map(n=>n.dataset.useTrack));
+ assert.ok(suggested.includes('22'));assert.ok(!suggested.some(id=>Number(id)>=7&&Number(id)<22));
+ assert.equal(await page.evaluate(ids=>new Set(ids.map(id=>recordingKey(library.find(t=>String(t.id)===id)))).size,suggested),12);
+ assert.ok(await page.evaluate(ids=>ids.every(id=>recordingKey(library.find(t=>String(t.id)===id))!==recordingKey(playlist[1])),suggested));
+ await page.locator('[data-swap-tab="manual"]').click();await page.locator('#swapSearch').fill('Synthetic Current Signal');assert.equal(await buttons.count(),4);assert.equal(await page.locator('#swapResults [data-use-track]:not([disabled])').count(),0);
+ for(const id of ['4','5','6'])assert.match(await page.locator(`[data-use-track="${id}"]`).getAttribute('title'),/Equivalent recording already at this position/);
+ await page.locator('#swapSearch').fill('Synthetic Candidate Beam');assert.equal(await buttons.count(),24);
+ await page.locator('[data-use-track="7"]').click();assert.deepEqual(await ids(page),['1','7','3']);assert.ok(await page.evaluate(()=>cfg.pins.some(p=>p.id==='7'&&p.slot===1)));
+ await page.locator('#undoSwap').click();assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>library.length),3206);
+});
+
+test('hotfix: before and after suggestions are unique per slot and update eligibility after a neighbor is used',async t=>{
+ const page=await open(t,cleanUrl);await importReplacementFixture(page);await page.setViewportSize({width:1440,height:900});
+ await page.locator('#studioArrangement summary').click();await page.locator('#studioAnchorSelected').click();await page.locator('#suggestMoveNeighbors').click();
+ for(const side of [0,1]){
+  const suggested=await page.locator('.move-neighbor').nth(side).locator('[data-move-swap-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.moveSwapId));assert.equal(suggested.length,3);
+  assert.equal(await page.evaluate(ids=>new Set(ids.map(id=>recordingKey(library.find(t=>String(t.id)===id)))).size,suggested),3);
+  assert.ok(!suggested.some(id=>['4','5','6','33','34'].includes(id)));
+ }
+ const before=await ids(page);await page.locator('.move-neighbor').first().locator('[data-move-swap-id="22"]').click();assert.deepEqual(await ids(page),['22','2','3']);
+ const remaining=await page.locator('.move-neighbor').nth(1).locator('[data-move-swap-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.moveSwapId));
+ assert.equal(remaining.length,3);assert.ok(await page.evaluate(ids=>ids.every(id=>recordingKey(library.find(t=>String(t.id)===id))!==recordingKey(library.find(t=>t.id==='22'))),remaining));
+ const committed=await exactSession(page);await page.evaluate(()=>changePin(2,'7'));assert.equal(await exactSession(page),committed);
+ await page.locator('#undoSwap').click();assert.deepEqual(await ids(page),before);assert.equal(await page.evaluate(()=>cfg.pins.length),0);
+});
+
+test('hotfix: Discover keeps all copies in list and cards while Add and Replace share current-family protection',async t=>{
+ const page=await open(t,cleanUrl);await importReplacementFixture(page);const before=await exactSession(page);
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#findTrack').fill('Synthetic Current Signal');assert.equal(await page.locator('#catalogue tr').count(),4);
+ assert.equal(await page.locator('#catalogue [data-discover-track]:not([disabled]),#catalogue [data-add-track]:not([disabled])').count(),0);
+ await page.locator('#discoverCards').click();assert.equal(await page.locator('#discoverCardGrid article').count(),4);assert.equal(await page.locator('#discoverCardGrid [data-discover-track]:not([disabled]),#discoverCardGrid [data-add-track]:not([disabled])').count(),0);
+ await page.locator('#findTrack').fill('Synthetic Candidate Beam');await page.locator('#discoverList').click();assert.equal(await page.locator('#catalogue tr').count(),24);assert.ok(await page.locator('[data-discover-track="7"]').isEnabled());assert.ok(await page.locator('[data-discover-track="22"]').isEnabled());
+ await page.locator('[data-discover-track="22"]').click();assert.deepEqual(await ids(page),['1','22','3']);assert.ok(await page.evaluate(()=>cfg.pins.some(p=>p.id==='22')));
+ await page.locator('#studioLock').selectOption('none');
+ await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();assert.equal(await page.locator('#catalogue tr').count(),24);
+ for(const id of ['7','8','22']){assert.ok(await page.locator(`[data-discover-track="${id}"]`).isDisabled());assert.ok(await page.locator(`[data-add-track="${id}"]`).isDisabled());}
+ assert.ok(await page.locator('[data-discover-track="23"]').isEnabled());assert.ok(await page.locator('[data-discover-track="25"]').isEnabled());
+ await page.locator('#discoverCards').click();assert.equal(await page.locator('#discoverCardGrid article').count(),18);assert.ok(await page.locator('#discoverCardGrid [data-discover-track="7"]').isDisabled());
+ await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('#undoSwap').click();assert.equal(await exactSession(page),before);
+ assert.deepEqual(await page.evaluate(()=>library.map(t=>t.id)),replacementCatalog().map(t=>t.id));
+});
+
+test('hotfix: XML with repeated identical or conflicting TrackIDs is rejected atomically, never silently deduplicated',async t=>{
+ const page=await open(t,cleanUrl);await importReplacementFixture(page);const before=await exactSession(page),catalog=await page.evaluate(()=>JSON.stringify({library,libraryInfo}));
+ for(const conflicting of [false,true]){
+  const tracks=makeCatalog(2);tracks.push({...tracks[0],...(conflicting?{title:'Synthetic Conflicting Identity'}:{})});
+  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-duplicate-ids.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+  await page.waitForFunction(()=>!importBusy&&document.getElementById('libraryImportMessage').classList.contains('error'));
+  assert.match(await page.locator('#libraryImportMessage').innerText(),/duplicate.*TrackID|TrackID.*duplicate/i);assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>JSON.stringify({library,libraryInfo})),catalog);
+ }
 });

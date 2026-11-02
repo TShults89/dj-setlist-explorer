@@ -1,8 +1,5 @@
 function neighborCandidates(slot){
- if(slot<0||slot>=playlist.length)return [];
- return filterPool().filter(t=>!swapEligibility(t,slot)&&(!preferredDirectIds.has(t.id)||cfg.featureArtists))
-   .map(t=>({track:t,metric:swapMetric(t,slot)}))
-   .sort((a,b)=>b.metric.score-a.metric.score).slice(0,3);
+ return rankedReplacementCandidates(slot,t=>!preferredDirectIds.has(t.id)||cfg.featureArtists,3);
 }
 function renderMoveAssist(){
  const box=document.getElementById('moveAssist');if(!box)return;
