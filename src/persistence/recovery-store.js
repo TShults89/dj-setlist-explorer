@@ -56,7 +56,9 @@ async function performStoreRecovery(payload,reason){
    store.put({...candidate,verified:true});
    const scan=store.index('group').getAll(group);scan.onsuccess=()=>{
     const rows=scan.result.sort((a,b)=>b.id-a.id),verified=rows.filter(r=>r.verified===true),keep=new Set(verified.slice(0,RECOVERY_LIMIT).map(r=>r.id));
-    for(const row of rows)if(!keep.has(row.id))store.delete(row.id);
+    // Another tab can be verifying its own staged record. Keep fresh stages;
+    // only clean abandoned ones after the bounded operations have expired.
+    for(const row of rows)if(row.verified===true?!keep.has(row.id):row.savedAt<Date.now()-60000)store.delete(row.id);
     done(id);
    };
   };

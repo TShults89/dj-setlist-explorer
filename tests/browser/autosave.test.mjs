@@ -138,10 +138,12 @@ test('autosave: a real IndexedDB transaction abort rolls back the new checkpoint
  await page.evaluate(()=>recoveryTransaction=normalRecoveryTransaction);assert.deepEqual(await page.evaluate(async()=>(await listRecoveryCheckpoints()).valid.map(v=>v.record.id)),prior);assert.equal(await page.evaluate(async()=>{const {pending}=await listRecoveryCheckpoints();return pending;}),0);
 });
 
-test('autosave: leaving during the debounce warns and staying allows an exact saved reload',async t=>{
- const page=await open(t);await importTracks(page,makeCatalog(60));await saved(page);await page.locator('#reroll').click();const wanted=await exact(page);let warned=false;
+test('autosave: leaving with pending work warns and staying allows an exact saved reload',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(60));await saved(page);
+ await page.evaluate(()=>{normalUnloadStore=storeRecoveryPayload;unloadGate=new Promise(resolve=>releaseUnloadSave=resolve);storeRecoveryPayload=async(...args)=>{await unloadGate;return normalUnloadStore(...args);};});
+ await page.locator('#reroll').click();await page.evaluate(()=>{heldUnloadSave=flushAutoSave();});await page.waitForFunction(()=>autoSaving!==null);const wanted=await exact(page);let warned=false;
  page.once('dialog',async dialog=>{warned=dialog.type()==='beforeunload';await dialog.dismiss();});await page.reload({timeout:1500}).catch(()=>{});assert.ok(warned,'Pending work triggers the real browser leave warning');
- await saved(page);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===60);assert.equal(await exact(page),wanted);
+ await page.evaluate(()=>{releaseUnloadSave();return heldUnloadSave;});await saved(page);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===60);assert.equal(await exact(page),wanted);
 });
 
 test('autosave: unresponsive browser storage times out explicitly and cannot hang a successful XML import',async t=>{
@@ -149,4 +151,15 @@ test('autosave: unresponsive browser storage times out explicitly and cannot han
  await importTracks(page,makeCatalog(36));assert.equal(await page.evaluate(()=>importBusy),false);assert.equal(await page.evaluate(()=>library.length),36);assert.match(await page.locator('#libraryImportMessage').innerText(),/could not store/);
  assert.equal(await page.evaluate(()=>flushAutoSave()),false);assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed.*timed out/);
  const path=await portable(page,'unresponsive-storage.html'),reopened=await open(t,{denied:true,target:pathToFileURL(path).href});assert.equal(await reopened.evaluate(()=>library.length),36);
+});
+
+test('autosave: simultaneous tabs never prune each other’s fresh unverified checkpoint',async t=>{
+ const first=await open(t);await importTracks(first,makeCatalog(60));await saved(first);
+ const second=await open(t,{context:first.context()});await second.locator('#resumeLastSession').click();await second.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===60);
+ await first.evaluate(()=>{normalStageRead=readRecoveryRecord;stageHeld=false;stageGate=new Promise(resolve=>releaseStage=resolve);readRecoveryRecord=async id=>{const record=await normalStageRead(id);if(!record.verified&&!stageHeld){stageHeld=true;await stageGate;}return record;};});
+ await first.locator('#reroll').click();const expectedFirst=await exact(first);await first.evaluate(()=>{firstTabSave=flushAutoSave();});await first.waitForFunction(()=>stageHeld);
+ await second.locator('#studioProfile').selectOption('waves');const expectedSecond=await exact(second),secondId=await saved(second);
+ assert.equal(await first.evaluate(()=>{releaseStage();return firstTabSave;}),true);await first.waitForFunction(()=>!autoDirty&&!autoSaving);const firstId=await first.evaluate(()=>autoLastSaved.id);
+ const records=await first.evaluate(async()=>{const {valid}=await listRecoveryCheckpoints();return valid.map(v=>{const p=v.payload;delete p.integrity;return {id:v.record.id,text:JSON.stringify(p)};});});
+ assert.equal(records.find(r=>r.id===firstId).text,expectedFirst);assert.equal(records.find(r=>r.id===secondId).text,expectedSecond);assert.match(await first.locator('#autoSaveStatus').innerText(),/All Changes Saved/);assert.match(await second.locator('#autoSaveStatus').innerText(),/All Changes Saved/);
 });
