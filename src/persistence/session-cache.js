@@ -24,8 +24,5 @@ async function restoreBrowserSession(){
 }
 function wireSessionPersistence(){
  document.getElementById('restoreBrowserSession').addEventListener('click',restoreBrowserSession);
- for(const name of ['input','change','click'])document.addEventListener(name,e=>{
-  if(e.target.closest?.('#restoreBrowserSession,#saveUpdatedHtml'))return;
-  persistenceNotice('Changes are unsaved. Save updated HTML to retain the complete session.');
- });
+ initializeAutoSave();
 }

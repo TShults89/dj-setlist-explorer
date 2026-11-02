@@ -15,4 +15,4 @@ function updateSelection(){selectionDiagnostics=[];const edited=manualTracks();i
  const target=minMax(Math.round(cfg.duration/cfg.interval),7,70);
  if(!Array.isArray(cfg.manualOrder)&&playlist.length<target&&!selectionDiagnostics.length)selectionDiagnostics.push('Short set: '+playlist.length+' of '+target+' requested tracks; all protected songs retained.');
 }
-function updateAndRender(){updateSelection();render();}
+function updateAndRender(){updateSelection();render();if(typeof requestAutoSave==='function')requestAutoSave();}

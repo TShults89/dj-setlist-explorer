@@ -25,6 +25,7 @@ async function open(t, url = demoUrl, { storageDenied = false, configExpanded = 
   });
   context.setDefaultTimeout(10000);
   const page = await context.newPage();
+  page.on('dialog',async dialog=>{if(page.listenerCount('dialog')>1)return;if(dialog.type()==='beforeunload')await dialog.accept();else await dialog.dismiss();});
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url);
   await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');

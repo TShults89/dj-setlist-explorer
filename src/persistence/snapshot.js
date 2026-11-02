@@ -8,6 +8,10 @@ async function downloadUpdatedHtml(){
   const copy=document.documentElement.cloneNode(true),data=copy.querySelector('script#sessionData');
   if(!data)throw Error('Session data element is missing.');
   data.textContent=text;
+  // Browser recovery metadata (possibly other files/collections) is not portable.
+  copy.querySelector('#recoveryChoices')?.replaceChildren();
+  for(const id of ['autoRecoveryPanel','studioRecoveryOffer']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}
+  const recoveryNotice=copy.querySelector('#recoveryNotice');if(recoveryNotice)recoveryNotice.textContent='';
   const html='<!doctype html>\n'+copy.outerHTML;
   if(new TextEncoder().encode(html).length>45000000)throw Error('Complete HTML snapshot exceeds 45 MB.');
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));

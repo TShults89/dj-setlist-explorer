@@ -2,6 +2,7 @@ function neighborCandidates(slot){
  return rankedReplacementCandidates(slot,t=>!preferredDirectIds.has(t.id)||cfg.featureArtists,3);
 }
 function renderMoveAssist(){
+ if(typeof requestAutoSave==='function')requestAutoSave();
  const box=document.getElementById('moveAssist');if(!box)return;
  const index=moveAssist?playlist.findIndex(t=>String(t.id)===moveAssist.id):-1;
  if(index<0){box.hidden=true;return;}

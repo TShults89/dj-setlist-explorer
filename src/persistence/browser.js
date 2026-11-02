@@ -1,9 +1,12 @@
 function openLibraryDatabase(){
  return new Promise((resolve,reject)=>{
   if(!('indexedDB' in window))return reject(Error('IndexedDB unavailable'));
+  let settled=false;
+  const timer=setTimeout(()=>{settled=true;reject(Error('Library cache timed out.'));},5000);
   const req=indexedDB.open(LIBRARY_DB_NAME,1);
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(LIBRARY_STORE))req.result.createObjectStore(LIBRARY_STORE)};
-  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('Browser database unavailable'));
+  req.onsuccess=()=>{clearTimeout(timer);if(settled)req.result.close();else{settled=true;resolve(req.result);}};
+  req.onerror=req.onblocked=()=>{clearTimeout(timer);settled=true;reject(req.error||Error('Browser database unavailable or blocked'));};
  });
 }
 async function storeCurrentLibrary(){
@@ -12,9 +15,10 @@ async function storeCurrentLibrary(){
  try{
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(LIBRARY_STORE,'readwrite');
+   const timer=setTimeout(()=>{try{tx.abort();}catch{}reject(Error('Library cache transaction timed out.'));},5000);
    tx.objectStore(LIBRARY_STORE).put(payload,'current');
-   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Unable to save library'));
-   tx.onabort=()=>reject(tx.error||Error('Library storage cancelled'));
+   tx.oncomplete=()=>{clearTimeout(timer);resolve();};tx.onerror=()=>{clearTimeout(timer);reject(tx.error||Error('Unable to save library'));};
+   tx.onabort=()=>{clearTimeout(timer);reject(tx.error||Error('Library storage cancelled'));};
   });
  }finally{db.close();}
 }

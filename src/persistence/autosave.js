@@ -1,0 +1,108 @@
+const AUTO_SAVE_DELAY=650;
+let autoSaveReady=false,autoObserveTimer=null,autoSaveTimer=null,autoSaving=null,autoRecovering=false;
+let autoUndoReference=null,autoUndoToken=0;
+let autoObservedStamp=null,autoDirty=false,autoRevision=0,autoLastSaved=null,autoStorageFailure=false;
+let autoStatusCurrent={state:'ready',message:'AutoSave starting…'};
+function autosaveStamp(){if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}return JSON.stringify([cfg,playlist.map(t=>String(t.id)),historyFrame(),libraryInfo,library.length,autoUndoToken]);}
+function setAutoSaveStatus(state,message){
+ autoStatusCurrent={state,message};
+ const el=document.getElementById('autoSaveStatus');if(!el)return;
+ el.dataset.state=state;el.textContent=message;
+ document.getElementById('autoSaveDetail').textContent=state==='failed'?'Browser AutoSave failed. Download Save session HTML now; prior verified checkpoints are retained. '+message:'Automatic checkpoints stay in this browser. Keep a downloaded HTML backup, especially before renaming files, changing browsers, or clearing browser data.';
+}
+function repaintAutoSaveStatus(){if(autoSaveReady)setAutoSaveStatus(autoStatusCurrent.state,autoStatusCurrent.message);}
+function autoSaveBusy(){return importBusy||refreshBusy||pointerReorder||dragOrigin!==null;}
+function requestAutoSave(){
+ if(!autoSaveReady||autoRecovering)return;
+ clearTimeout(autoObserveTimer);autoObserveTimer=setTimeout(observeAutoSave,0);
+}
+function observeAutoSave(){
+ autoObserveTimer=null;if(!autoSaveReady||autoRecovering)return;
+ if(autoSaveBusy()){autoObserveTimer=setTimeout(observeAutoSave,100);return;}
+ try{
+  const stamp=autosaveStamp();if(stamp===autoObservedStamp)return;
+  autoObservedStamp=stamp;autoDirty=true;autoRevision++;setAutoSaveStatus('saving','Saving…');
+  clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(()=>flushAutoSave(),AUTO_SAVE_DELAY);
+ }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);}
+}
+async function flushAutoSave(){
+ clearTimeout(autoSaveTimer);autoSaveTimer=null;
+ if(!autoSaveReady||autoRecovering)return false;
+ if(autoSaveBusy()){autoSaveTimer=setTimeout(()=>flushAutoSave(),100);return false;}
+ if(autoSaving)return autoSaving;
+ observeAutoSave();clearTimeout(autoSaveTimer);autoSaveTimer=null;if(!autoDirty)return true;
+ const revision=autoRevision;
+ autoSaving=(async()=>{
+  try{
+   // Capture/validate the complete stable session, not individual UI fields.
+   const payload=payloadFromSession();validateSessionPayload(payload);
+   const saved=await storeRecoveryPayload(payload);
+   autoLastSaved=saved;autoStorageFailure=false;
+   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved','All Changes Saved · '+new Date(saved.savedAt).toLocaleTimeString());}
+   else{requestAutoSave();setAutoSaveStatus('saving','Saving…');}
+   return true;
+  }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);return false;}
+  finally{autoSaving=null;if(autoDirty&&!autoStorageFailure)autoSaveTimer=setTimeout(()=>flushAutoSave(),AUTO_SAVE_DELAY);}
+ })();return autoSaving;
+}
+async function refreshRecoveryChoices(){
+ document.body.dataset.recoveryReady='false';
+ const select=document.getElementById('recoveryChoices'),notice=document.getElementById('recoveryNotice');
+ try{
+  const {valid,invalid,pending}=await listRecoveryCheckpoints();
+  select.replaceChildren();let firstCompatible=null;
+  // Same-file checkpoints come first; other visible files remain explicit choices.
+  valid.sort((a,b)=>(Number(b.record.workspace===recoveryWorkspace())-Number(a.record.workspace===recoveryWorkspace()))||(Number(b.payload.library.length>0)-Number(a.payload.library.length>0))||b.record.id-a.record.id);
+  for(const {record,payload} of valid){
+   const match=recoveryCompatibility(payload),option=document.createElement('option');option.value=record.id;option.disabled=!match.compatible;
+   let file;try{file=decodeURIComponent(record.workspace.split('/').pop()||'HTML');}catch{file='HTML';}
+   option.textContent=new Date(record.savedAt).toLocaleString()+' · '+payload.info.name+' · '+payload.library.length.toLocaleString()+' tracks · '+file+' · '+record.reason+(match.compatible?'':' · '+match.reason);
+   select.append(option);if(firstCompatible===null&&match.compatible)firstCompatible=record.id;
+  }
+  if(firstCompatible!==null)select.value=firstCompatible;
+  document.getElementById('resumeLastSession').disabled=firstCompatible===null;
+  document.getElementById('autoRecoveryPanel').hidden=!valid.length&&!invalid&&!pending;
+  document.getElementById('studioRecoveryOffer').hidden=firstCompatible===null;
+  if(typeof fitStudioList==='function')fitStudioList();
+  notice.textContent=(valid.length?(firstCompatible!==null?'Recovery is available. Resume only when you want to replace the current working set; an opened saved HTML is never replaced automatically.':'Checkpoints exist, but none match the active collection. Its library and current set are unchanged.'):'No verified recovery checkpoints are visible to this file.')+(invalid?' '+invalid+' corrupted/incompatible checkpoint(s) ignored.':'')+(pending?' '+pending+' interrupted, unverified save(s) ignored.':'');
+  return valid;
+ }catch(error){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);notice.textContent='Recovery storage is unavailable. Use Save session for a downloadable HTML backup.';return [];}finally{document.body.dataset.recoveryReady='true';}
+}
+async function resumeRecoveryCheckpoint(){
+ if(autoRecovering||autoSaveBusy())return;
+ const id=Number(document.getElementById('recoveryChoices').value);if(!Number.isInteger(id)||id<1)return;
+ autoRecovering=true;document.getElementById('resumeLastSession').disabled=true;
+ try{
+  if(autoSaving)await autoSaving;
+  const {payload}=await validateRecoveryRecord(await readRecoveryRecord(id)),match=recoveryCompatibility(payload);
+  if(!match.compatible)throw Error(match.reason);
+  // Protect current work before a deliberate restore. Failure keeps both the
+  // current in-memory session and every older verified checkpoint unchanged.
+  if(library.length||autoDirty||autosaveStamp()!==autoObservedStamp){try{await storeRecoveryPayload(payloadFromSession(),'before-recovery');}catch(error){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Could not protect current work before recovery: '+error.message);throw error;}}
+  importBusy=true;
+  sessionTransaction(()=>{
+   const identicalCatalog=canonicalCatalog(payload.library)===canonicalCatalog(library);
+   applyPortableSession(payload,match.replaceCatalog);
+   if(!match.replaceCatalog&&identicalCatalog){undoState=payload.importUndo?{portable:cloneSessionValue(payload.importUndo)}:null;document.getElementById('undoXmlImport').disabled=!undoState;}
+  });
+  autoObservedStamp=autosaveStamp();autoDirty=true;autoRevision++;
+  document.getElementById('recoveryNotice').textContent='Session resumed explicitly with exact order, settings and editing history. '+(match.replaceCatalog?'Checkpoint library restored.':'Active XML retained.');
+ }catch(error){document.getElementById('recoveryNotice').textContent='Recovery failed: '+error.message+' Current session unchanged.';}
+ finally{importBusy=false;autoRecovering=false;document.getElementById('resumeLastSession').disabled=false;}
+ if(autoDirty)await flushAutoSave();
+}
+function initializeAutoSave(){
+ if(autoSaveReady)return;autoSaveReady=true;autoObservedStamp=autosaveStamp();
+ // Remove recovery UI cloned into older downloads. DB data is never embedded.
+ document.getElementById('recoveryChoices').replaceChildren();document.getElementById('autoRecoveryPanel').hidden=true;
+ setAutoSaveStatus('ready','AutoSave ready · no new changes yet');
+ document.getElementById('resumeLastSession').addEventListener('click',resumeRecoveryCheckpoint);
+ document.getElementById('refreshRecoveryChoices').addEventListener('click',refreshRecoveryChoices);
+ document.getElementById('saveRecoveryNow').addEventListener('click',async()=>{autoDirty=true;await flushAutoSave();await refreshRecoveryChoices();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){observeAutoSave();flushAutoSave();}});
+ window.addEventListener('beforeunload',event=>{
+  observeAutoSave();if(autoDirty||autoSaving){flushAutoSave();event.preventDefault();event.returnValue='';}
+ });
+ window.addEventListener('pagehide',()=>{observeAutoSave();flushAutoSave();});
+ refreshRecoveryChoices();
+}
