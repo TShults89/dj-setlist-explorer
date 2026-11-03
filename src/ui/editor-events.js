@@ -62,7 +62,7 @@ document.getElementById('closeSwap').addEventListener('click',closeSwapPicker);
 document.getElementById('swapBackdrop').addEventListener('click',e=>{if(e.target.id==='swapBackdrop')closeSwapPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('swapBackdrop').hidden)closeSwapPicker();});
 document.getElementById('undoSwap').addEventListener('click',()=>{try{undoSwapEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
-document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Unlock all protected songs? They can then be replaced on refresh.'))return;changeSettings(()=>{cfg.locks=[];cfg.pins=[];});document.getElementById('notify').textContent='All songs unlocked.';});
+document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Remove all additional locks and pins? Must-Play requirements and their configured fixed positions remain.'))return;changeSettings(()=>{cfg.locks=[];cfg.pins=[];});document.getElementById('notify').textContent='Additional locks and pins removed. Must-Play requirements remain; change them in Configure → Must-Play Tracks.';});
 document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;runEditorCommand(()=>{pushUndo();cfg.pins=[];clearAutoSnapshot();updateAndRender();});document.getElementById('notify').textContent='All pinned replacements cleared. Automatic track selection restored.';});
 
 // Preferred artists and sound reference controls.

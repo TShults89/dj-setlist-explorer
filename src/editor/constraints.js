@@ -12,12 +12,13 @@ const SONG_LOCK_STORAGE='offline_dj_set_song_locks_v1';
 function lockSnapshot(){return (Array.isArray(cfg.locks)?cfg.locks:[]).filter(v=>v&&v.id!=null).map(v=>({id:String(v.id),mode:v.mode==='position'?'position':'keep',position:minMax(Number(v.position)||0,0,1),slot:v.slot!=null&&Number.isInteger(Number(v.slot))?Math.max(0,Number(v.slot)):null}));}
 function saveSongLocks(){try{writeTrackStorage(SONG_LOCK_STORAGE,JSON.stringify(lockSnapshot()));}catch{}}
 function loadSongLocks(){try{if(EMBEDDED_CONTROLS&&Array.isArray(EMBEDDED_CONTROLS.locks))return;const list=JSON.parse(readTrackStorage(SONG_LOCK_STORAGE)||'null');if(Array.isArray(list))cfg.locks=list.filter(x=>x&&x.id!=null&&['keep','position'].includes(x.mode)&&Number.isFinite(Number(x.position))).slice(0,70).map(x=>({id:String(x.id),mode:x.mode,position:minMax(Number(x.position),0,1),slot:x.slot!=null&&Number.isInteger(Number(x.slot))?Math.max(0,Number(x.slot)):null}));}catch{}}
-function selectedLock(id){const x=lockSnapshot().find(l=>l.id===String(id));if(x)return x;return pinSnapshot().some(p=>p.id===String(id))?{id:String(id),mode:'position',legacy:true}:null;}
+function explicitSelectedLock(id){const x=lockSnapshot().find(l=>l.id===String(id));if(x)return x;return pinSnapshot().some(p=>p.id===String(id))?{id:String(id),mode:'position',legacy:true}:null;}
+function selectedLock(id){const explicit=explicitSelectedLock(id),required=mustPlayRequests().find(v=>v.id===String(id));return required?.mode==='position'?required:explicit||required||null;}
 function syncChosenPositions(ids){const n=ids.length;const lookup=new Map(ids.map((id,i)=>[String(id),i]));cfg.locks=lockSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);cfg.pins=pinSnapshot().map(l=>lookup.has(l.id)?{...l,position:lookup.get(l.id)/Math.max(1,n-1),slot:lookup.get(l.id)}:l);}
 function setSongLock(id,mode){return runEditorCommand(()=>{id=String(id);const ix=playlist.findIndex(t=>String(t.id)===id);if(ix<0)return;const title=playlist[ix].title;if(mode!=='keep'&&mode!=='position'&&mode!=='none')return;
  const before=lockSnapshot();const priorPins=pinSnapshot();cfg.locks=before.filter(l=>l.id!==id);cfg.pins=priorPins.filter(p=>p.id!==id);
  if(mode!=='none')cfg.locks.push({id,mode,position:ix/Math.max(1,playlist.length-1),slot:ix});
- if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(playlist.map(t=>String(t.id)));updateAndRender();document.getElementById('notify').textContent=mode==='keep'?'Kept “'+title+'”. Refresh may move it to fit the mix.':mode==='position'?'Locked “'+title+'” at track #'+(ix+1)+'.':'Unlocked song. It may be replaced on refresh.';
+ if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(playlist.map(t=>String(t.id)));updateAndRender();document.getElementById('notify').textContent=mode==='keep'?'Kept “'+title+'”. Refresh may move it to fit the mix.':mode==='position'?'Locked “'+title+'” at track #'+(ix+1)+'.':(cfg.mustPlay||[]).some(v=>v.id===id)?'Additional lock removed. Must-Play membership and its configured position remain; change them in Configure → Must-Play Tracks.':'Unlocked song. It may be replaced on refresh.';
 });}
 
 function lockStats(){const locks=lockSnapshot(),legacy=pinSnapshot().filter(p=>!locks.some(l=>l.id===p.id));const keep=locks.filter(l=>l.mode==='keep').length,fix=locks.filter(l=>l.mode==='position').length+legacy.length;const el=document.getElementById('locksCount');if(el)el.textContent=keep+' kept · '+fix+' fixed';const clear=document.getElementById('clearSongLocks');if(clear)clear.disabled=(keep+fix===0);}
@@ -33,7 +34,7 @@ function resolvedPinSlots(count,pool){
   const home=Math.min(count-1,Math.round(minMax(Number(lock.position)||0,0,1)*Math.max(0,count-1)));
   let slot=-1;for(let d=0;d<count&&slot<0;d++)for(const at of d?[home-d,home+d]:[home])if(at>=0&&at<count&&!slots.has(at)){slot=at;break;}
   if(slot<0)throw new ConstraintError('Not enough slots for all kept songs.');
-  place(lock,slot);if(optimizeSoftPositions)softLocks.push(lock);
+  place(lock,slot);if(optimizeSoftPositions||lock.mustPlay)softLocks.push(lock);
  }
  return {slots,reservedIds,reservedNames,softLocks};
 }
@@ -61,8 +62,9 @@ function placeMovableSongs(set,pins){
   let best=-Infinity,slot=from;
   for(let i=0;i<set.length;i++){
    if(frozen.has(i))continue;
-   if(i!==from&&pins.softLocks.some(l=>l.id===String(set[i].id)))continue;
-   const score=movableSongSlotScore(set[from],i,set);if(score>best){best=score;slot=i;}
+   const occupant=pins.softLocks.find(l=>l.id===String(set[i].id));
+   if(i!==from&&occupant&&!(lock.mustPlay&&occupant.mustPlay))continue;
+   const score=movableSongSlotScore(set[from],i,set)-mustPlayPlacementPenalty(lock,i,set.length);if(score>best){best=score;slot=i;}
   }
   [set[from],set[slot]]=[set[slot],set[from]];frozen.add(slot);
  }

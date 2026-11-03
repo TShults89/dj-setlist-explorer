@@ -7,9 +7,16 @@ function protectedRequests(){
   seen.add(id);req.push({...raw,id});
  }
  const pinIds=new Set();for(const pin of pinSnapshot()){if(pinIds.has(pin.id))throw new ConstraintError('Duplicate pinned identity '+pin.id+'.');pinIds.add(pin.id);if(!seen.has(pin.id)){seen.add(pin.id);req.push({...pin,mode:'position',legacy:true});}}
- return req;
+ return mergeMustPlayRequests(req);
 }
 function fixedSlot(request,count){
+ const slot=baseFixedSlot(request,count);
+ if(request.mustFixed&&slot!==baseFixedSlot(request.mustFixed,count))throw new ConstraintError('Must-Play position conflicts with an existing lock or pin for '+request.id+'. Change one explicitly.');
+ return slot;
+}
+function baseFixedSlot(request,count){
+ if(request.endpoint==='opening')return 0;
+ if(request.endpoint==='closing')return count-1;
  if(request.slot!=null){if(!Number.isInteger(request.slot)||request.slot<0)throw new ConstraintError('Invalid locked slot for '+request.id+'.');return request.slot;}
  if(!Number.isFinite(request.position)||request.position<0||request.position>1)throw new ConstraintError('Invalid protected position for '+request.id+'.');
  // Legacy pins are relative only on their first use; retain their actual slot
@@ -21,15 +28,15 @@ function generationCapacity(pool,requested){
  const byId=new Map(library.map(t=>[String(t.id),t])),req=protectedRequests(),protectedNames=new Set();
  for(const lock of req){
   const track=byId.get(lock.id);if(!track)throw new ConstraintError('Protected track '+lock.id+' is missing. Resolve it or unlock before generating.');
-  const key=recordingKey(track);if(protectedNames.has(key))throw new ConstraintError('Two protected IDs refer to the same recording family. Resolve the duplicate locks.');
+  const key=recordingKey(track);if(protectedNames.has(key))throw new ConstraintError('Two protected IDs refer to the same recording family. Resolve the duplicate requirements, locks or pins.');
   protectedNames.add(key);
  }
  const names=new Set(protectedNames);
  for(const t of pool)if(cfg.featureArtists||!preferredDirectIds.has(t.id))names.add(recordingKey(t));
  const count=Math.min(requested,names.size);
- if(req.length>requested)throw new ConstraintError('Requested set has '+requested+' slots but '+req.length+' songs are protected. Increase duration or unlock songs.');
+ if(req.length>requested)throw new ConstraintError('Requested set has '+requested+' slots but '+req.length+' songs are protected. Increase duration, remove a Must-Play requirement or unlock songs.');
  for(const lock of req.filter(l=>l.mode==='position')){
-  const slot=fixedSlot(lock,requested);
+  const slot=fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?count:requested);
   if(slot>=requested)throw new ConstraintError('Locked slot '+(slot+1)+' exceeds the requested '+requested+' tracks. Increase duration or unlock it.');
   if(slot>=count)throw new ConstraintError('Cannot preserve locked slot '+(slot+1)+': only '+count+' distinct eligible/protected tracks are available. Expand the pool or unlock it.');
  }
@@ -41,8 +48,8 @@ function assertProtectedSet(tracks,requests=protectedRequests(),referenceCount=t
  if(new Set(ids).size!==ids.length)throw new ConstraintError('The set contains a duplicate TrackID.');
  if(new Set(tracks.map(normalize)).size!==tracks.length)throw new ConstraintError('The set contains duplicate exact track metadata.');
  for(const lock of requests){
-  const index=ids.indexOf(lock.id);if(index<0)throw new ConstraintError('Protected song '+lock.id+' would disappear. Unlock it before replacing or removing it.');
-  if(lock.mode==='position'&&index!==fixedSlot(lock,referenceCount))throw new ConstraintError('Track '+lock.id+' must stay at locked slot '+(fixedSlot(lock,referenceCount)+1)+'. Unlock it before moving or shifting it.');
+  const index=ids.indexOf(lock.id);if(index<0)throw new ConstraintError('Protected song '+lock.id+' would disappear. '+(lock.mustPlay?'Remove its Must-Play requirement before replacing or removing it.':'Unlock it before replacing or removing it.'));
+  if(lock.mode==='position'&&index!==fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?tracks.length:referenceCount))throw new ConstraintError('Track '+lock.id+' must stay at locked slot '+(fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?tracks.length:referenceCount)+1)+'. Unlock it before moving or shifting it.');
  }
  return tracks;
 }
