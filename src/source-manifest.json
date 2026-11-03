@@ -8,7 +8,8 @@
     "styles/move-assist.css",
     "styles/workspace.css",
     "styles/discovery.css",
-    "styles/insights.css"
+    "styles/insights.css",
+    "styles/autosave.css"
   ],
   "scripts": [
     "state/session.js",
@@ -48,6 +49,8 @@
     "persistence/session-codec.js",
     "import/legacy-html.js",
     "persistence/session-cache.js",
+    "persistence/recovery-store.js",
+    "persistence/autosave.js",
     "ui/discovery.js",
     "ui/insights.js",
     "ui/workspace.js",

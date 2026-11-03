@@ -20,6 +20,7 @@ function restoreSession(s){
  for(const k of ['value','checked','disabled','hidden'])if(v[k]!==undefined)e[k]=v[k];
  for(const k of ['class','style']){const val=k==='class'?v.className:v.style;if(val===null)e.removeAttribute(k);else e.setAttribute(k,val);}}
  if(typeof restoreStudioView==='function')restoreStudioView(s.studioView);
+ if(typeof requestAutoSave==='function'){requestAutoSave();repaintAutoSaveStatus();}
 }
 function sessionTransaction(action){
  if(!document.getElementById('swapBackdrop').hidden||!document.getElementById('addBackdrop').hidden)throw Error('Close the swap or add picker before importing.');
