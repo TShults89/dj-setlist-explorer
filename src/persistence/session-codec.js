@@ -22,9 +22,10 @@ function validateFrame(frame,items){
  validateSavedControls({...c,savedPlaylist:frame.playlist});
  validateSavedPrefs({artists:c.preferredArtists,influence:c.influence,feature:c.featureArtists,manualStyles:c.manualStyles});
  // Versioned frames must be complete, unlike legacy partial controls.
- for(const k of Object.keys(cfg))if(!Object.hasOwn(c,k))throw Error('Incomplete saved setting: '+k);
+ for(const k of Object.keys(cfg))if(k!=='mustPlay'&&!Object.hasOwn(c,k))throw Error('Incomplete saved setting: '+k);
  if(c.manualOrder!==null&&JSON.stringify(c.manualOrder)!==JSON.stringify(frame.playlist))throw Error('Saved manual order and selected tracks disagree.');
  reconcileReferences(items,items,{...c,savedPlaylist:frame.playlist});
+ validateMustPlayFrame(c,frame.playlist,items);
 }
 function historyReferences(history,items){
  if(!history||typeof history!=='object'||Array.isArray(history))throw Error('Invalid editing history.');
@@ -90,7 +91,7 @@ function syncSessionControls(){
  const radio=document.querySelector('#profiles input[value="'+cfg.profile+'"]');if(radio)radio.checked=true;
 }
 function applySelectionFrame(frame){
- cfg=cloneSessionValue(frame.cfg);clearAutoSnapshot();
+ cfg={...cloneSessionValue(frame.cfg),mustPlay:cloneSessionValue(frame.cfg.mustPlay||[])};clearAutoSnapshot();
  if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(frame.playlist);
  syncSessionControls();updateAndRender();
  const actual=playlist.map(t=>String(t.id));

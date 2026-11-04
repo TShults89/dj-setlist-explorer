@@ -19,7 +19,7 @@ function renderStudioArrangement(){
  const unpinButton=document.getElementById('studioUnpin');
  unpinButton.hidden=index<0||Array.isArray(cfg.manualOrder)||!pinSnapshot().some(pin=>pin.id===studioSelectedId);
  unpinButton.title='Remove this replacement pin and resume automatic selection for its slot. Undo swap restores it.';
- document.getElementById('studioPositionHelp').textContent=index<0?'Select a track in the running order to arrange it.':selectedLock(studioSelectedId)?.mode==='position'?'This slot is protected. Choose Keep Song or Replaceable before moving it.':'Move preserves selected songs and switches to manual order. Other fixed slots cannot be shifted.';
+ document.getElementById('studioPositionHelp').textContent=index<0?'Select a track in the running order to arrange it.':selectedLock(studioSelectedId)?.mode==='position'?(cfg.mustPlay||[]).some(v=>v.id===studioSelectedId&&v.locked)?'Must-Play fixes this slot. Change Lock Position in Configure → Must-Play Tracks before moving it.':'This slot is protected. Choose Keep Song or Replaceable before moving it.':'Move preserves selected songs and switches to manual order. Other fixed slots cannot be shifted.';
  document.getElementById('studioHistoryCounts').textContent=manualUndo.length+' edit step(s) · '+swapUndo.length+' swap step(s) · '+(lastFullRefresh?'refresh restore available':'no refresh restore')+' · '+(lastReflow?'pre-rebuild restore available':'no rebuild restore');
  const anchor=document.getElementById('studioArrangement');
  if(moveAssist&&studioAnchorView!==moveAssist.id)anchor.open=true;

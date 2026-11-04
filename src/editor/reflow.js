@@ -27,7 +27,7 @@ function performReflowAroundMoved(){
  const index=playlist.findIndex(t=>String(t.id)===moveAssist.id),anchor=playlist[index];if(index<0||!anchor)return;
  const prior=playlist.slice(),n=prior.length;
  if(n<3)return;
- const slots=new Map([[index,anchor]]),pinIds=new Set([...pinSnapshot(),...lockSnapshot()].map(x=>x.id));
+ const slots=new Map([[index,anchor]]),pinIds=new Set(protectedRequests().map(x=>x.id));
  for(let i=0;i<n;i++)if(i!==index&&pinIds.has(String(prior[i].id)))slots.set(i,prior[i]);
  const otherPins=slots.size-1;
  if(otherPins && !confirm('Rebuild around “'+anchor.title+'” at #'+(index+1)+'? '+otherPins+' other pinned track(s) will stay in their current positions. Unpinned songs may be replaced or reordered. You can restore the previous set afterward.'))return;

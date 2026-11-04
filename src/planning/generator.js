@@ -29,7 +29,7 @@ function planGeneratedSet(){buildProfiles();const pool=filterPool();const reques
   if(recency.has(recordingKey(winner)))repeated++;
   out.push(winner);used.add(winner.id);names.add(recordingKey(winner));recent=out.slice(-7);
  }
- if(optimizeSoftPositions)placeMovableSongs(out,pins);
+ if(optimizeSoftPositions||pins.softLocks.length)placeMovableSongs(out,pins);
  smoothUnprotectedOrder(out,pins);
  assertProtectedSet(out,capacity.requests,requested);assertRecordingSet(out);
  return {tracks:out,pool,pins:pins.slots,diagnostics:[...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused after fresher families ran out; '+pins.slots.size+' protected.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[])]};

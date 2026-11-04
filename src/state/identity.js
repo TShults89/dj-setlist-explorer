@@ -39,7 +39,7 @@ function validateCatalog(items){
 }
 function reconcileReferences(oldItems,nextItems,controls){
  const next=new Map(nextItems.map(t=>[String(t.id),t])),old=new Map(oldItems.map(t=>[String(t.id),t]));
- const referenced=new Set([...(controls.manualOrder||[]),...(controls.savedPlaylist||[]),...(controls.locks||[]).map(x=>x.id),...(controls.pins||[]).map(x=>x.id),...Object.keys(controls.energyRatings||{}),...(controls.refreshAvoid||[]),...(controls.refreshHistory||[]).flat()].map(String));
+ const referenced=new Set([...(controls.manualOrder||[]),...(controls.savedPlaylist||[]),...(controls.mustPlay||[]).map(x=>x.id),...(controls.locks||[]).map(x=>x.id),...(controls.pins||[]).map(x=>x.id),...Object.keys(controls.energyRatings||{}),...(controls.refreshAvoid||[]),...(controls.refreshHistory||[]).flat()].map(String));
  const conflicts=[];
  for(const id of referenced){
   if(!old.has(id)||!next.has(id))conflicts.push(id+' (missing or changed ID)');
