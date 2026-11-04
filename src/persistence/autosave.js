@@ -13,6 +13,7 @@ function setAutoSaveStatus(state,message){
 function repaintAutoSaveStatus(){if(autoSaveReady)setAutoSaveStatus(autoStatusCurrent.state,autoStatusCurrent.message);}
 function autoSaveBusy(){return importBusy||refreshBusy||pointerReorder||dragOrigin!==null;}
 function requestAutoSave(){
+ if(typeof updatePortableStatus==='function')updatePortableStatus();
  if(!autoSaveReady||autoRecovering)return;
  clearTimeout(autoObserveTimer);autoObserveTimer=setTimeout(observeAutoSave,0);
 }

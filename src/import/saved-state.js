@@ -22,6 +22,7 @@ function validateSavedControls(c){
    if(k==='locks'&&(!['keep','position'].includes(v.mode)||(v.slot!=null&&(!Number.isInteger(v.slot)||v.slot<0||v.slot>119))))throw Error('Invalid saved lock.');
   }
  }
+ if(out.mustPlayDraft!=null)validateMustPlay(out.mustPlayDraft);
  if(out.mustPlay!=null)validateMustPlay(out.mustPlay);
  if(Object.hasOwn(out,'mustPlay')&&out.mustPlay===null)throw Error('Invalid Must-Play selections.');
  if(out.energyRatings!=null){if(typeof out.energyRatings!=='object'||Array.isArray(out.energyRatings))throw Error('Invalid ratings.');for(const [id,n] of Object.entries(out.energyRatings))if(['__proto__','constructor','prototype'].includes(id)||!Number.isInteger(n)||n<1||n>10)throw Error('Invalid energy rating.');}

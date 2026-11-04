@@ -9,6 +9,7 @@ async function startApplication(){
   else{loadPrefs();normalizeGenreStyle();updateAndRender();updateLibraryImportStatus();}
   syncSessionControls();if(payload?.session)persistenceNotice('Opened saved session. New edits are unsaved until Save updated HTML.');wireSessionPersistence();
  }catch(err){library=[];cfg=cloneSessionValue(DEFAULT_SETTINGS);playlist=[];lastPool=[];manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;lastReflow=null;moveAssist=null;undoState=null;clearAutoSnapshot();rebuildArtistIndexes();updateAndRender();syncSessionControls();wireSessionPersistence();importNotice('Saved session could not be opened: '+err.message,'error');}
+ if(typeof initializePortableStatus==='function')initializePortableStatus(!!payload?.session);
  document.body.dataset.sessionReady='true';
 }
 startApplication();

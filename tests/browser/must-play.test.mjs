@@ -17,8 +17,8 @@ async function open(t,{width=1440,context,target=url}={}){
 }
 async function importTracks(page,tracks=alphaCatalog()){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-must-play.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
 async function configure(page){await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);}
-async function add(page,id){await page.locator('#mustPlaySearch').fill('');await page.locator('#mustPlaySearch').fill('Track '+String(id).padStart(5,'0'));await page.locator(`[data-must-play-add="${id}"]`).click();await page.waitForFunction(id=>cfg.mustPlay.some(v=>v.id===String(id)),id);}
-async function place(page,id,placement,locked=false){await page.locator(`select[data-must-play-id="${id}"]`).selectOption(placement);if(locked)await page.locator(`input[type="checkbox"][data-must-play-id="${id}"]`).check();}
+async function add(page,id){await page.locator('#mustPlaySearch').fill('');await page.locator('#mustPlaySearch').fill('Track '+String(id).padStart(5,'0'));await page.locator(`[data-must-play-add="${id}"]`).click();await page.locator('#mustPlayApply').click();await page.waitForFunction(id=>cfg.mustPlay.some(v=>v.id===String(id)),id);}
+async function place(page,id,placement,locked=false){await page.locator(`select[data-must-play-id="${id}"]`).selectOption(placement);if(locked)await page.locator(`input[type="checkbox"][data-must-play-id="${id}"]`).check();await page.locator('#mustPlayApply').click();}
 async function saveAuto(page){await page.evaluate(()=>flushAutoSave());await page.waitForFunction(()=>!autoDirty&&!autoSaving&&!!autoLastSaved);}
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
 
@@ -36,15 +36,15 @@ test('must-play: consecutive refreshes, re-roll, Undo and previous-set restore p
  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);await page.locator('#restoreFullSet').click();assert.equal(await exact(page),before);
  for(let i=0;i<3;i++){await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);assert.equal(await page.evaluate(()=>playlist[0].id),'80');assert.equal(await page.evaluate(()=>playlist.at(-1).id),'90');assert.ok(await page.evaluate(()=>playlist.some(t=>t.id==='100')));}
  await configure(page);await page.locator('#reroll').click();assert.equal(await page.evaluate(()=>playlist.at(-1).id),'90');assert.ok(await page.evaluate(()=>playlist.some(t=>t.id==='100')));
- const previous=await exact(page);await page.locator('[data-must-play-remove="100"]').click();await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('#undoOrder').click();assert.equal(await exact(page),previous);
+ const previous=await exact(page);await page.locator('[data-must-play-remove="100"]').click();await page.locator('#mustPlayApply').click();await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('#undoOrder').click();assert.equal(await exact(page),previous);
 });
 test('must-play: duplicate family options stay searchable, distinct remixes selectable, failed fixed slots roll back exactly',async t=>{
  const page=await open(t);await importTracks(page,replacementCatalog());await configure(page);
  await page.locator('#mustPlaySearch').fill('ID'); // no invented replacement data; search the real imported records
- await page.locator('#mustPlaySearch').fill('Candidate Beam');await page.locator('[data-must-play-add="7"]').click();
+ await page.locator('#mustPlaySearch').fill('Candidate Beam');await page.locator('[data-must-play-add="7"]').click();await page.locator('#mustPlayApply').click();
  await page.locator('#mustPlaySearch').fill('Candidate Beam');assert.ok(await page.locator('[data-must-play-add="8"]').isDisabled());
- await page.locator('#mustPlaySearch').fill('Violet Remix');await page.locator('[data-must-play-add="25"]').click();assert.equal(await page.evaluate(()=>cfg.mustPlay.length),2);
- await place(page,7,'closing',true);await place(page,25,'closing');const before=await exact(page);await page.locator('input[type="checkbox"][data-must-play-id="25"]').click();assert.equal(await exact(page),before);assert.ok(!(await page.locator('input[type="checkbox"][data-must-play-id="25"]').isChecked()));assert.match(await page.locator('#libraryImportMessage').innerText(),/Conflicting|cancelled/);
+ await page.locator('#mustPlaySearch').fill('Violet Remix');await page.locator('[data-must-play-add="25"]').click();await page.locator('#mustPlayApply').click();assert.equal(await page.evaluate(()=>cfg.mustPlay.length),2);
+ await place(page,7,'closing',true);await place(page,25,'closing');await page.locator('input[type="checkbox"][data-must-play-id="25"]').click();const before=await exact(page);await page.locator('#mustPlayApply').click();assert.equal(await exact(page),before);assert.ok(await page.locator('input[type="checkbox"][data-must-play-id="25"]').isChecked());assert.match(await page.locator('#libraryImportMessage').innerText(),/Conflicting|cancelled/);
 });
 test('must-play: portable HTML, reload AutoSave recovery and exact old saved-session restoration retain requirements',async t=>{
  const page=await open(t);await importTracks(page);await configure(page);await add(page,80);await place(page,80,'opening',true);await add(page,90);await place(page,90,'closing',true);
@@ -58,13 +58,13 @@ test('must-play: portable HTML, reload AutoSave recovery and exact old saved-ses
 });
 test('must-play: 10000-track bounded search and numeric fixed placement work on a laptop, impossible updates remain atomic',async t=>{
  const page=await open(t,{width:1050});await importTracks(page,makeCatalog(10000));await configure(page);await page.locator('#mustPlaySearch').fill('Synthetic');assert.equal(await page.locator('.must-play-result').count(),20);assert.match(await page.locator('#mustPlayMessage').innerText(),/10000 matches/);
- await add(page,9999);await place(page,9999,'middle',true);const input=page.locator('input[type="number"][data-must-play-id="9999"]');await input.fill('6');await input.press('Tab');assert.equal(await page.evaluate(()=>playlist[5].id),'9999');
- const before=await exact(page);await input.fill('99');await input.press('Tab');assert.equal(await exact(page),before);assert.equal(await input.inputValue(),'6');
+ await add(page,9999);await place(page,9999,'middle',true);const input=page.locator('input[type="number"][data-must-play-id="9999"]');await input.fill('6');await input.press('Tab');await page.locator('#mustPlayApply').click();assert.equal(await page.evaluate(()=>playlist[5].id),'9999');
+ await input.fill('99');await input.press('Tab');const before=await exact(page);await page.locator('#mustPlayApply').click();assert.equal(await exact(page),before);assert.equal(await input.inputValue(),'99');await page.locator('#mustPlayDiscard').click();
  await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('[data-studio-select="9999"]').click();const rect=await page.locator('#studioInspector').boundingBox();assert.ok(rect.y>=0&&rect.y+rect.height<=901);assert.ok(await page.locator('#studioPosition').isDisabled());
 });
 test('must-play: sparse real XML supports endpoint locks and mobile configuration without dropping identities',async t=>{
  const page=await open(t,{width:390});await importTracks(page,makeCatalog(3));await configure(page);await add(page,3);await place(page,3,'closing',true);await add(page,2);await place(page,2,'opening',true);
- assert.equal(await page.evaluate(()=>playlist[0].id),'2');assert.equal(await page.evaluate(()=>playlist.at(-1).id),'3');assert.equal(await page.evaluate(()=>playlist.length),3);assert.match(await page.locator('#studioActionStatus').innerText(),/Built around/);
+ assert.equal(await page.evaluate(()=>playlist[0].id),'2');assert.equal(await page.evaluate(()=>playlist.at(-1).id),'3');assert.equal(await page.evaluate(()=>playlist.length),3);assert.match(await page.locator('#notify').innerText(),/Built around/);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false);
 });
 
