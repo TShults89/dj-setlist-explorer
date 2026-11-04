@@ -1,17 +1,22 @@
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium,firefox,webkit} from 'playwright';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from '../../scripts/build-offline.mjs';
 import {makeCatalog,alphaCatalog,toXml} from '../helpers/synthetic.mjs';
+let webkitOffline=null;
 const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
 after(async()=>{for(const b of browsers.values())await b.close();});
 async function open(t,engine,width=1440){
  if(!browsers.has(engine))browsers.set(engine,await types[engine].launch({headless:true,...(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})}));
- const context=await browsers.get(engine).newContext({offline:true,acceptDownloads:true,viewport:{width,height:900}}),errors=[],requests=[];
+ if(engine==='webkit'&&webkitOffline===null){
+  const dir=await mkdtemp(join(tmpdir(),'dj-webkit-file-probe-'));const file=join(dir,'smoke.html');await writeFile(file,'<!doctype html><title>Local file probe</title>');
+  try{for(const offline of [true,false]){const probe=await browsers.get(engine).newContext({offline});await probe.route(/^https?:\/\//,r=>r.abort());try{const page=await probe.newPage();await page.goto(pathToFileURL(file).href);assert.equal(await page.title(),'Local file probe');webkitOffline=offline;t.diagnostic('WebKit minimal file:// probe passed; native offline emulation='+offline+'. All app HTTP(S) remains blocked and asserted absent.');break;}catch(error){t.diagnostic('WebKit minimal file:// probe with offline='+offline+' failed before app code: '+error.message.split('\n')[0]);if(!offline)throw error;}finally{await probe.close();}}}finally{await rm(dir,{recursive:true,force:true});}
+ }
+ const context=await browsers.get(engine).newContext({offline:engine==='webkit'?webkitOffline:true,acceptDownloads:true,viewport:{width,height:900}}),errors=[],requests=[];
  context.setDefaultTimeout(25000);await context.route(/^https?:\/\//,r=>{requests.push(r.request().url());return r.abort();});context.on('page',p=>{p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.type()==='beforeunload'?d.accept():d.dismiss());});
  t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
  const page=await context.newPage();await page.goto((await build()).href);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;

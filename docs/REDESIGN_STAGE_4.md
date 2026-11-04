@@ -154,13 +154,18 @@ updated. All 11 profiles and 60/90/120-minute sets remain covered, with syntheti
 3,206- and 10,000-track catalogs. HTTP(S) app requests and uncaught browser errors
 fail the tests.
 
-GitHub CI adds Firefox and WebKit offline tests in a separate job, alongside the
+GitHub CI adds Firefox and WebKit offline tests on a pinned Ubuntu 24.04 runner
+in a separate job, alongside the
 complete Chromium suite. Each engine exercises real imports, batched anchors,
 refresh/restore, exact portable reopening, native file-origin recovery policy,
 10,000-track discovery, mobile keyboard editing, older sealed data and all frozen
 profile orders / 33 profile-duration combinations. A browser that denies native
 file-origin storage must display Save Failed and still support portable saving;
 the diagnostic distinguishes this from successful native IndexedDB recovery.
+A minimal independent file-scheme probe distinguishes WebKit offline-emulation
+failures before app code. If that probe only works without native offline
+emulation, application HTTP(S) remains blocked and asserted absent; the diagnostic
+reports the harness mode explicitly. A failure of both probe modes fails the job.
 
 ## Remaining limits / release decision
 
