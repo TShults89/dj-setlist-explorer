@@ -20,7 +20,9 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const revision=await catalogRevision(next);
   const priorById=new Map(library.map(t=>[t.id,t]));
   const matches=next.filter(t=>priorById.has(t.id)&&sameRecording(priorById.get(t.id),t)).length;
-  const update=matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.');
+  const mode=document.getElementById('xmlImportMode')?.value||'review';
+  if(mode==='update'&&!matches)throw Error('No corroborated TrackIDs match the active collection. Choose New collection for an unrelated library.');
+  const update=mode==='update'||(mode==='review'&&matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.'));
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update);
   libraryChangedThisSession=true;
   const summary=catalogStats(library);
@@ -31,9 +33,9 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
   else note+=' No Apple Music references remain in the active catalog.';
   try{await storeCurrentLibrary();note+=' Saved in this browser.';}catch{note+=' This browser could not store it automatically.';}
-  importNotice(note+' Click “Save updated HTML” for a permanent, portable copy.','success');
+  importNotice(note+' Click “Save session” for a permanent, portable copy.','success');
  }catch(err){importNotice('Import cancelled: '+(err.message||String(err))+'. Your previous library is unchanged.','error');}
- finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose updated XML';}
+ finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose Rekordbox XML';}
 });
 document.getElementById('undoXmlImport').addEventListener('click',async()=>{
  if(!undoState||importBusy)return;

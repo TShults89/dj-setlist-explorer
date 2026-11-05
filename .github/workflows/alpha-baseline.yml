@@ -20,3 +20,20 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       # No private imports, snapshots, screenshots or browser traces are uploaded.
+
+  platform:
+    name: Offline Firefox and WebKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps firefox webkit
+      - run: node --test --test-concurrency=1 tests/browser/platform.test.mjs
+        env:
+          DJ_TEST_ENGINES: firefox,webkit
+      # Synthetic data only; no snapshots, traces or user files uploaded.

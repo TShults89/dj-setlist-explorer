@@ -1,0 +1,48 @@
+import test,{after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium,firefox,webkit} from 'playwright';
+import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from '../../scripts/build-offline.mjs';
+import {makeCatalog,alphaCatalog,toXml} from '../helpers/synthetic.mjs';
+let webkitOffline=null;
+const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
+after(async()=>{for(const b of browsers.values())await b.close();});
+async function open(t,engine,width=1440){
+ if(!browsers.has(engine))browsers.set(engine,await types[engine].launch({headless:true,...(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})}));
+ if(engine==='webkit'&&webkitOffline===null){
+  const dir=await mkdtemp(join(tmpdir(),'dj-webkit-file-probe-'));const file=join(dir,'smoke.html');await writeFile(file,'<!doctype html><title>Local file probe</title>');
+  try{for(const offline of [true,false]){const probe=await browsers.get(engine).newContext({offline});await probe.route(/^https?:\/\//,r=>r.abort());try{const page=await probe.newPage();await page.goto(pathToFileURL(file).href);assert.equal(await page.title(),'Local file probe');webkitOffline=offline;t.diagnostic('WebKit minimal file:// probe passed; native offline emulation='+offline+'. All app HTTP(S) remains blocked and asserted absent.');break;}catch(error){t.diagnostic('WebKit minimal file:// probe with offline='+offline+' failed before app code: '+error.message.split('\n')[0]);if(!offline)throw error;}finally{await probe.close();}}}finally{await rm(dir,{recursive:true,force:true});}
+ }
+ const context=await browsers.get(engine).newContext({offline:engine==='webkit'?webkitOffline:true,acceptDownloads:true,viewport:{width,height:900}}),errors=[],requests=[];
+ context.setDefaultTimeout(25000);await context.route(/^https?:\/\//,r=>{requests.push(r.request().url());return r.abort();});context.on('page',p=>{p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.type()==='beforeunload'?d.accept():d.dismiss());});
+ t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
+ const page=await context.newPage();await page.goto((await build()).href);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
+}
+async function importTracks(page,tracks){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-platform.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
+async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));const event=page.waitForEvent('download');await page.locator('#saveUpdatedHtml').click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
+for(const engine of engines){
+ if(!types[engine])throw Error('Unknown requested browser '+engine);
+ test('platform '+engine+': real 3206-track batch, refresh/restore, dialog save, portable reopen and native recovery policy',async t=>{
+  const page=await open(t,engine);await importTracks(page,alphaCatalog());await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);
+  for(const [id,placement] of [[80,'opening'],[90,'closing']]){await page.locator('#mustPlaySearch').fill('Track '+String(id).padStart(5,'0'));await page.locator(`[data-must-play-add="${id}"]`).click();await page.locator(`select[data-must-play-id="${id}"]`).selectOption(placement);await page.locator(`input[type=checkbox][data-must-play-id="${id}"]`).check();}
+  assert.equal(await page.evaluate(()=>cfg.mustPlay.length),0);await page.locator('#mustPlayApply').click();assert.equal(await page.evaluate(()=>playlist[0].id),'80');assert.equal(await page.evaluate(()=>playlist.at(-1).id),'90');await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
+  const before=await page.evaluate(()=>JSON.stringify(payloadFromSession()));await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);await page.locator('#restoreFullSet').click();assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),before);
+  await page.evaluate(()=>openSwapPicker(3));const event=page.waitForEvent('download');await page.locator('#swapBackdrop [data-save-session]').click();const dir=await mkdtemp(join(tmpdir(),'dj-platform-dialog-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=join(dir,'synthetic-dialog.html');await(await event).saveAs(file);const saved=await page.context().newPage();await saved.goto(pathToFileURL(file).href);await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');assert.equal(await saved.evaluate(()=>JSON.stringify(payloadFromSession())),before);assert.ok(await saved.locator('#swapBackdrop').isHidden());await page.locator('#closeSwap').click();
+  const written=await page.evaluate(()=>flushAutoSave());if(written){await page.waitForFunction(()=>!autoDirty&&!autoSaving&&!!autoLastSaved);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>library.length===3206&&!autoRecovering&&!autoDirty&&!autoSaving);assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),before);t.diagnostic(engine+': native file:// IndexedDB exact recovery passed.');}
+  else{assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed/);assert.match(await page.locator('#autoSaveDetail').innerText(),/Download|backup/);t.diagnostic(engine+': native file:// storage unavailable; explicit warning and portable backup passed.');}
+ });
+ test('platform '+engine+': all 11 frozen orders and 33 profile/duration combinations remain unchanged',async t=>{
+  const page=await open(t,engine);await importTracks(page,makeCatalog());const golden=JSON.parse(await readFile(new URL('../fixtures/synthetic/generation-golden.json',import.meta.url)));
+  for(const [profile,ids] of Object.entries(golden)){await page.locator('#studioProfile').selectOption(profile);assert.deepEqual(await page.evaluate(()=>playlist.map(t=>t.id)),ids);}
+  for(const profile of Object.keys(golden))for(const duration of [60,90,120]){await page.locator('#studioProfile').selectOption(profile);await page.locator(`#presets [data-dur="${duration}"]`).click();assert.ok(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size===playlist.length&&playlist.length===Math.round(cfg.duration/cfg.interval)));}
+ });
+ test('platform '+engine+': 10000-track discovery, mobile keyboard editing and older sealed sessions remain offline',async t=>{
+  const page=await open(t,engine,390);await importTracks(page,makeCatalog(10000));await page.locator('#findTrack').fill('Track 09999');assert.equal(await page.locator('#catalogue tr').count(),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator('.studio-nav a[href="#studioWorkspace"]').click();const id=await page.evaluate(()=>playlist[3].id);await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioPosition').selectOption('5');await page.locator('#studioLock').selectOption('keep');await page.keyboard.press('Escape');assert.ok(await page.locator(`[data-studio-select="${id}"]`).evaluate(e=>e===document.activeElement));
+  const target=await save(t,page),saved=await page.context().newPage();await saved.goto(target);await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');assert.deepEqual(await saved.evaluate(()=>playlist.map(t=>t.id)),await page.evaluate(()=>playlist.map(t=>t.id)));
+  const old=await page.evaluate(async()=>{const p=payloadFromSession();function strip(v){if(v&&typeof v==='object'){delete v.mustPlay;delete v.mustPlayDraft;Object.values(v).forEach(strip);}}strip(p);return sealSessionPayload(p);});await page.evaluate(async p=>{await verifySessionIntegrity(p);sessionTransaction(()=>applyPortableSession(p,true));},old);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
+ });
+}

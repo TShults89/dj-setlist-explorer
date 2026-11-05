@@ -54,6 +54,8 @@ async function save(page, name) {
   const path = join(temp, name);await file.saveAs(path);return path;
 }
 
+async function editTrack(page,id){await page.locator(`[data-studio-select="${id}"]`).click();}
+async function editSlot(page,index){await editTrack(page,await page.evaluate(i=>String(playlist[i].id),index));}
 test('clean file:// build starts empty, has all eleven controls and works without storage', async t => {
   const page = await open(t, cleanUrl, { storageDenied: true });
   assert.equal(await page.evaluate(() => library.length), 0);
@@ -111,7 +113,7 @@ test('artist guidance and JSON preference export/import retain fictional referen
 });
 test('swap suggestion, pin, undo, library search, add/remove and edit undo', async t => {
   const page = await open(t);const original = await ids(page);
-  await page.locator('[data-swap-slot="3"]').click();
+  await editSlot(page,3);await page.locator('#studioSwap').click();
   await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();
   assert.equal(await page.evaluate(() => cfg.pins.length), 1);
   assert.notEqual((await ids(page))[3], original[3]);
@@ -119,12 +121,12 @@ test('swap suggestion, pin, undo, library search, add/remove and edit undo', asy
   await page.locator('#findTrack').fill('Synthetic Track');
   await page.locator('#catalogue [data-add-track]:not([disabled])').first().click();
   await page.locator('#confirmAdd').click();assert.equal((await ids(page)).length, 26);
-  await page.locator('[data-remove-slot="3"]').click();assert.equal((await ids(page)).length, 25);
+  await editSlot(page,3);await page.locator('#studioRemove').click();assert.equal((await ids(page)).length, 25);
   await page.locator('#undoOrder').click();assert.equal((await ids(page)).length, 26);
 });
 test('manual selector and arrows preserve order across variation; moved-anchor rebuild restores exactly', async t => {
   const page = await open(t);const original = await ids(page);
-  await page.locator('[data-move-index="0"]').selectOption('4');
+  await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
   assert.equal((await ids(page))[4], original[0]);
   const manual = await ids(page);
   await page.locator('#reroll').click();assert.deepEqual(await ids(page), manual);
@@ -132,15 +134,15 @@ test('manual selector and arrows preserve order across variation; moved-anchor r
   assert.equal(await page.locator('.move-neighbor').count(), 2);
   await page.locator('#reflowAroundMoved').click();assert.equal((await ids(page))[4], original[0]);
   await page.locator('#restoreReflow').click();assert.deepEqual(await ids(page), manual);
-  await page.locator('[data-shift="-1"][data-index="4"]').click();assert.equal((await ids(page))[3], original[0]);
+  await editSlot(page,4);await page.locator('#studioUp').click();assert.equal((await ids(page))[3], original[0]);
   await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), manual);
 });
 test('Keep Song and fixed slot survive refresh; restore returns exact set and all-protected is no-op', async t => {
   const page = await open(t);
   let before = await ids(page);const fixed = before[3];
-  await page.locator(`[data-lock-track="${fixed}"]`).selectOption('position');
+  await page.locator(`[data-studio-lock="${fixed}"]`).selectOption('position');
   before = await ids(page);const kept = before[7];
-  await page.locator(`[data-lock-track="${kept}"]`).selectOption('keep');
+  await page.locator(`[data-studio-lock="${kept}"]`).selectOption('keep');
   before = await ids(page);
   await page.locator('#refreshOrder').click();
   await page.waitForFunction(() => !refreshBusy);
@@ -154,9 +156,9 @@ test('Keep Song and fixed slot survive refresh; restore returns exact set and al
 });
 test('manual energy rating and exact automatic HTML snapshot round-trip offline', async t => {
   const page = await open(t);
-  const id = (await ids(page))[0];await page.locator(`[data-energy-track="${id}"]`).selectOption('8');
+  const id = (await ids(page))[0];await editTrack(page,id);await page.locator('#studioRating').selectOption('8');
   const keptId = (await ids(page))[0];
-  await page.locator(`[data-lock-track="${keptId}"]`).selectOption('keep');
+  await page.locator(`[data-studio-lock="${keptId}"]`).selectOption('keep');
   const before = await ids(page);
   const path = await save(page, 'automatic.html');
   const reopened = await open(t, pathToFileURL(path).href);
@@ -166,7 +168,7 @@ test('manual energy rating and exact automatic HTML snapshot round-trip offline'
 });
 test('manual HTML snapshot and previous-HTML migration preserve order without replacing active XML', async t => {
   const page = await open(t);
-  await page.locator('[data-move-index="0"]').selectOption('4');
+  await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
   const before = await ids(page);
   const path = await save(page, 'manual.html');
   const reopened = await open(t, pathToFileURL(path).href);assert.deepEqual(await ids(reopened), before);
@@ -187,10 +189,11 @@ test('CSV download matches current set and includes fictional metadata only', as
 
 test('real mouse pointer reorder and cancellation preserve membership and undo', async t => {
   const page = await open(t);const original = await ids(page);
-  const handle = page.locator('#tbody tr').nth(0).locator('.drag-handle');
+  await page.setViewportSize({width:1440,height:900});await page.locator('#studioSetTools').evaluate(e=>e.open=false);await page.waitForFunction(()=>document.getElementById('studioList').clientHeight>200);
+  const handle = page.locator('#studioTracks tr').nth(0).locator('.studio-drag');
   await handle.scrollIntoViewIfNeeded();
   const from = await handle.boundingBox();
-  const target = await page.locator('#tbody tr').nth(2).boundingBox();
+  const target = await page.locator('#studioTracks tr').nth(2).boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(target.x + 20, target.y + target.height / 2, { steps: 10 });
@@ -199,8 +202,8 @@ test('real mouse pointer reorder and cancellation preserve membership and undo',
   assert.equal(moved[2], original[0]);
   assert.deepEqual([...moved].sort(), [...original].sort());
   await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), original);
-  await page.locator('#tbody tr').nth(0).locator('.drag-handle').scrollIntoViewIfNeeded();
-  const cancelled = await page.locator('#tbody tr').nth(0).locator('.drag-handle').boundingBox();
+  await page.locator('#studioTracks tr').nth(0).locator('.studio-drag').scrollIntoViewIfNeeded();
+  const cancelled = await page.locator('#studioTracks tr').nth(0).locator('.studio-drag').boundingBox();
   await page.mouse.move(cancelled.x + cancelled.width / 2, cancelled.y + cancelled.height / 2);
   await page.mouse.down();
   await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
@@ -212,15 +215,15 @@ test('real mouse pointer reorder and cancellation preserve membership and undo',
 test('native drag/drop event wiring reorders once and clears transient state', async t => {
   const page = await open(t);const original = await ids(page);
   await page.evaluate(() => {
-    const rows = document.querySelectorAll('#tbody tr'), dataTransfer = new DataTransfer();
+    const rows = document.querySelectorAll('#studioTracks tr'), dataTransfer = new DataTransfer();
     rows[0].dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
     rows[3].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
     rows[3].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
-    document.querySelector('#tbody tr').dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+    document.querySelector('#studioTracks tr').dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
   });
   assert.equal((await ids(page))[3], original[0]);
   assert.equal(await page.evaluate(() => dragOrigin), null);
-  assert.equal(await page.locator('#tbody .drop-target,#tbody .dragging').count(), 0);
+  assert.equal(await page.locator('#studioTracks .drop-target,#studioTracks .dragging').count(), 0);
   await page.locator('#undoOrder').click();assert.deepEqual(await ids(page), original);
 });
 
@@ -249,7 +252,7 @@ test('all profiles at 60/90/120 minutes retain deterministic selection across sa
 });
 
 test('unsafe and ambiguous XML inputs leave the complete active session unchanged', async t => {
- const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
+ const page=await open(t);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
  const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
  const xml=toXml(makeCatalog(36));
  const invalid=[xml.replace('TrackID="2"','TrackID="1"'),xml.replace('TrackID="1"','TrackID=""'),xml.replace('AverageBpm="120"','AverageBpm="Infinity"'),xml.replace('TotalTime="360"','TotalTime="-1"'),'<!DOCTYPE DJ_PLAYLISTS [<!ENTITY x "bad">]>'+xml,xml.replace('file://localhost/synthetic/','javascript:')];
@@ -260,9 +263,9 @@ test('unsafe and ambiguous XML inputs leave the complete active session unchange
  }
 });
 test('new collection with overlapping IDs clears annotations; undo restores exact order, histories and prior editor undo', async t=>{
- const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
- const first=(await ids(page))[0];await page.locator(`[data-lock-track="${first}"]`).selectOption('keep');
- await page.locator(`[data-energy-track="${first}"]`).selectOption('8');
+ const page=await open(t);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
+ const first=(await ids(page))[0];await page.locator(`[data-studio-lock="${first}"]`).selectOption('keep');
+ await editTrack(page,first);await page.locator('#studioRating').selectOption('8');
  const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
  const tracks=makeCatalog(60).map(t=>({...t,title:'Synthetic Other '+t.id,artist:'Fictional Other'}));
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-overlap.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});
@@ -276,7 +279,7 @@ test('new collection with overlapping IDs clears annotations; undo restores exac
  await page.locator('#undoOrder').click();assert.notDeepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
 });
 test('confirmed collection updates preserve exact set; missing selected IDs and reassigned IDs report conflicts',async t=>{
- const page=await open(t);await importXml(page,'local.xml',36);await page.locator('[data-move-index="0"]').selectOption('4');
+ const page=await open(t);await importXml(page,'local.xml',36);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
  const before=await ids(page),scope=await page.evaluate(()=>collectionScope());
  page.on('dialog',d=>d.accept());
  const upload=async tracks=>{await page.locator('#newXmlFile').setInputFiles({name:'synthetic-update.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(()=>!importBusy);};
@@ -314,9 +317,9 @@ test('versioned data is inert and exact across three generations; executable scr
  let page=await open(t);await importXml(page,'local.xml',36);
  await page.locator('#artistSearch').fill('Fictional Producer 01');await page.locator('#artistAdd').click();
  await page.locator('#influence').fill('0');await page.locator('#influence').dispatchEvent('input');
- const id=(await ids(page))[0];await page.locator(`[data-energy-track="${id}"]`).selectOption('8');
- await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');
- const beforeMove=await ids(page);await page.locator('[data-move-index="0"]').selectOption('4');
+ const id=(await ids(page))[0];await editTrack(page,id);await page.locator('#studioRating').selectOption('8');
+ await page.locator(`[data-studio-lock="${id}"]`).selectOption('keep');
+ const beforeMove=await ids(page);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
  const before=await exactSession(page),code=await page.locator('#appLogic').textContent(),scope=await page.evaluate(()=>collectionScope());
  for(let i=0;i<3;i++){
   const path=await save(page,`session-generation-${i}.html`);page=await open(t,pathToFileURL(path).href);
@@ -332,11 +335,11 @@ test('versioned data is inert and exact across three generations; executable scr
 });
 test('refresh restore and editor undo remain exact after reopening with storage denied',async t=>{
  const page=await open(t,demoUrl,{storageDenied:true});
- await page.locator('[data-move-index="0"]').selectOption('4');const before=await exactSession(page);
+ await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');const before=await exactSession(page);
  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
  const after=await exactSession(page),path=await save(page,'refresh-history.html');
  const reopened=await open(t,pathToFileURL(path).href,{storageDenied:true});assert.equal(await exactSession(reopened),after);
- assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/could not be saved/);
+ await page.locator('#restoreBrowserSession').evaluate(e=>e.closest('details').open=true);assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/could not be saved/);
  await reopened.locator('#restoreFullSet').click();assert.equal(await exactSession(reopened),before);
  await reopened.locator('#undoOrder').click();assert.equal(await reopened.evaluate(()=>cfg.manualOrder),null);
 });
@@ -345,10 +348,10 @@ test('browser cache restores only on explicit request and retains active catalog
  const before=await exactSession(page),catalog=await page.evaluate(()=>canonicalCatalog(library));
  await save(page,'browser-cache.html');
  await page.locator('#reroll').click();assert.notEqual(await exactSession(page),before);
- await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy&&document.querySelector('#sessionPersistenceStatus').textContent.includes('restored explicitly'));
+ await page.locator('#restoreBrowserSession').evaluate(e=>e.closest('details').open=true);await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy&&document.querySelector('#sessionPersistenceStatus').textContent.includes('restored explicitly'));
  assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>canonicalCatalog(library)),catalog);
  await page.evaluate(()=>localStorage.setItem(SESSION_CACHE_KEY+collectionScope(),'{broken'));
- await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy);
+ await page.locator('#restoreBrowserSession').evaluate(e=>e.closest('details').open=true);await page.locator('#restoreBrowserSession').click();await page.waitForFunction(()=>!importBusy);
  assert.equal(await exactSession(page),before);assert.match(await page.locator('#sessionPersistenceStatus').innerText(),/restore failed/);
 });
 test('legacy adapter accepts JSON markers and old info literals without executing uploaded code',async t=>{
@@ -387,7 +390,7 @@ test('zero artist influence persists through artist JSON and invalid preferences
 });
 
 test('rebuild restore retains exact settings and prior editor history after portable reopening',async t=>{
- const page=await open(t);await page.locator('[data-move-index="0"]').selectOption('4');
+ const page=await open(t);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
  await page.locator('#suggestMoveNeighbors').click();const before=await exactSession(page);
  await page.locator('#reflowAroundMoved').click();const rebuilt=await exactSession(page);
  const reopened=await open(t,pathToFileURL(await save(page,'rebuild-history.html')).href);assert.equal(await exactSession(reopened),rebuilt);
@@ -414,7 +417,7 @@ test('sparse XML retains every kept identity on refresh and reports a shorter se
  const page=await open(t,cleanUrl);
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-sparse.xml',mimeType:'application/xml',buffer:Buffer.from(toXml(makeCatalog(3)))});
  await page.waitForFunction(()=>!importBusy&&library.length===3);
- const id=(await ids(page))[2];await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');
+ const id=(await ids(page))[2];await page.locator(`[data-studio-lock="${id}"]`).selectOption('keep');
  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
  assert.equal((await ids(page)).length,3);assert.ok((await ids(page)).includes(id));
  assert.match(await page.locator('#flowCheck').innerText(),/Short set/);
@@ -422,20 +425,20 @@ test('sparse XML retains every kept identity on refresh and reports a shorter se
 });
 test('impossible fixed-slot shortening rolls back settings and preserves exact set and locks',async t=>{
  const page=await open(t),beforeIds=await ids(page);const id=beforeIds[24];
- await page.locator(`[data-lock-track="${id}"]`).selectOption('position');const before=await exactSession(page);
+ await page.locator(`[data-studio-lock="${id}"]`).selectOption('position');const before=await exactSession(page);
  await page.locator('#presets [data-dur="60"]').click();
  assert.equal(await exactSession(page),before);assert.equal(await page.locator('#dur').inputValue(),'90');
  assert.match(await page.locator('#libraryImportMessage').innerText(),/locked slot/i);
  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);assert.equal((await ids(page))[24],id);
 });
 test('explicit editing cannot remove, replace, or shift a protected song until it is unlocked',async t=>{
- const page=await open(t),id=(await ids(page))[3];await page.locator(`[data-lock-track="${id}"]`).selectOption('position');const before=await exactSession(page);
- await page.locator('[data-move-index="3"]').selectOption('5');assert.equal(await exactSession(page),before);
- await page.locator('[data-remove-slot="3"]').click();assert.equal(await exactSession(page),before);
- await page.locator('[data-swap-slot="3"]').click();assert.equal(await page.locator('#swapResults [data-use-track]:not([disabled])').count(),0);
+ const page=await open(t),id=(await ids(page))[3];await page.locator(`[data-studio-lock="${id}"]`).selectOption('position');const before=await exactSession(page);
+ await editSlot(page,3);assert.ok(await page.locator('#studioPosition').isDisabled());await page.evaluate(()=>moveTrack(3,5));assert.equal(await exactSession(page),before);
+ assert.ok(await page.locator('#studioRemove').isDisabled());await page.evaluate(()=>removeTrack(3));assert.equal(await exactSession(page),before);
+ assert.ok(await page.locator('#studioSwap').isDisabled());await page.evaluate(()=>openSwapPicker(3));assert.equal(await page.locator('#swapResults [data-use-track]:not([disabled])').count(),0);
  await page.locator('#closeSwap').click();
- await page.locator(`[data-lock-track="${id}"]`).selectOption('keep');await page.locator('[data-move-index="3"]').selectOption('5');assert.equal((await ids(page))[5],id);
- await page.locator(`[data-lock-track="${id}"]`).selectOption('none');await page.locator('[data-remove-slot="5"]').click();assert.equal((await ids(page)).includes(id),false);
+ await page.locator(`[data-studio-lock="${id}"]`).selectOption('keep');await editSlot(page,3);await page.locator('#studioPosition').selectOption('5');assert.equal((await ids(page))[5],id);
+ await page.locator(`[data-studio-lock="${id}"]`).selectOption('none');await editSlot(page,5);await page.locator('#studioRemove').click();assert.equal((await ids(page)).includes(id),false);
  await page.locator('#undoOrder').click();assert.equal((await ids(page))[5],id);
 });
 test('Unicode, remixes and nonnumeric source IDs survive generation, editing, refresh and save',async t=>{
@@ -450,7 +453,7 @@ test('Unicode, remixes and nonnumeric source IDs survive generation, editing, re
 
 test('clear pinned replacements recomputes after reopening and undo restores the saved swapped set',async t=>{
  const page=await open(t),original=await ids(page);
- await page.locator('[data-swap-slot="3"]').click();await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();const swapped=await ids(page);
+ await editSlot(page,3);await page.locator('#studioSwap').click();await page.locator('#swapResults [data-use-track]:not([disabled])').first().click();const swapped=await ids(page);
  const reopened=await open(t,pathToFileURL(await save(page,'clear-pins.html')).href);
  await reopened.locator('#clearSwaps').click();assert.deepEqual(await ids(reopened),original);assert.equal(await reopened.evaluate(()=>cfg.pins.length),0);
  await reopened.locator('#undoSwap').click();assert.deepEqual(await ids(reopened),swapped);assert.equal(await reopened.evaluate(()=>cfg.pins.length),1);

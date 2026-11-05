@@ -9,7 +9,7 @@ const EMBEDDED_LIBRARY_INFO={"name":"No library imported","importedAt":null,"fil
 const EMBEDDED_PREFS=null;
 const EMBEDDED_CONTROLS=null;
 /*__SNAPSHOT_STATE_END__*/
-let cfg={duration:90,profile:'two',energy:9,start:122,peak:130,interval:3.6,style:'auto',variation:0,allGenres:true,allowStreams:false,allowSamples:false,preferredArtists:[],influence:75,featureArtists:true,manualStyles:{},energyRatings:{},pins:[],locks:[],manualOrder:null,refreshAvoid:[],discovery:'fresh',refreshHistory:[],mustPlay:[]};
+let cfg={duration:90,profile:'two',energy:9,start:122,peak:130,interval:3.6,style:'auto',variation:0,allGenres:true,allowStreams:false,allowSamples:false,preferredArtists:[],influence:75,featureArtists:true,manualStyles:{},energyRatings:{},pins:[],locks:[],manualOrder:null,refreshAvoid:[],discovery:'fresh',refreshHistory:[],mustPlay:[],mustPlayDraft:null};
 const DEFAULT_SETTINGS=JSON.parse(JSON.stringify(cfg));
 let lastFullRefresh=null;
 let playlist=[],lastPool=[];

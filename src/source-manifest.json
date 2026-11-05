@@ -10,7 +10,8 @@
     "styles/discovery.css",
     "styles/insights.css",
     "styles/autosave.css",
-    "styles/must-play.css"
+    "styles/must-play.css",
+    "styles/final-integration.css"
   ],
   "scripts": [
     "state/session.js",
@@ -31,6 +32,7 @@
     "editor/reflow.js",
     "editor/placement.js",
     "planning/must-play.js",
+    "state/must-play-draft.js",
     "planning/feasibility.js",
     "planning/generator.js",
     "planning/selection.js",
@@ -58,6 +60,8 @@
     "ui/workspace.js",
     "ui/must-play.js",
     "ui/arrangement.js",
+    "ui/studio-pointer.js",
+    "ui/final-integration.js",
     "ui/startup.js"
   ]
 }
