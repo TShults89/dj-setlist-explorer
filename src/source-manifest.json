@@ -11,7 +11,8 @@
     "styles/insights.css",
     "styles/autosave.css",
     "styles/must-play.css",
-    "styles/final-integration.css"
+    "styles/final-integration.css",
+    "styles/application-shell.css"
   ],
   "scripts": [
     "state/session.js",
@@ -62,6 +63,7 @@
     "ui/arrangement.js",
     "ui/studio-pointer.js",
     "ui/final-integration.js",
+    "ui/application-shell.js",
     "ui/startup.js"
   ]
 }

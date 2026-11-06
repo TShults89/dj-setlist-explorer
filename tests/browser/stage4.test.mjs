@@ -13,7 +13,7 @@ before(async()=>{url=(await build()).href;temp=await mkdtemp(join(tmpdir(),'dj-s
 after(async()=>{await browser?.close();await rm(temp,{recursive:true,force:true});});
 async function open(t,{width=1440,context,target=url}={}){
  if(!context){context=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width,height:900}});const errors=[],requests=[];context.setDefaultTimeout(15000);await context.route(/^https?:\/\//,r=>{requests.push(r.request().url());return r.abort();});context.on('page',p=>{p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{if(p.listenerCount('dialog')>1)return;return d.type()==='beforeunload'?d.accept():d.dismiss();});});t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});}
- const page=await context.newPage();await page.goto(target);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
+ const page=await context.newPage();await page.goto(target);await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
 }
 async function importTracks(page,tracks=alphaCatalog()){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-stage4.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
 async function configure(page){await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);}
@@ -33,7 +33,7 @@ test('stage4: one 3206-track batch, flexible/fixed preferences, one real rebuild
 test('stage4: pending batch is recovered by AutoSave and portable HTML without applying, discard leaves set unchanged',async t=>{
  const page=await open(t);await importTracks(page);await configure(page);await queue(page,80);await queue(page,90);await page.locator('select[data-must-play-id="90"]').selectOption('closing');await page.locator('input[type=checkbox][data-must-play-id="90"]').check();await autoSaved(page);const prior=await exact(page);
  const file=await save(page,'synthetic-pending.html');const saved=await open(t,{context:page.context(),target:pathToFileURL(file).href});assert.equal(await exact(saved),prior);assert.equal(await saved.evaluate(()=>cfg.mustPlay.length),0);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>library.length===3206&&!autoRecovering&&!autoDirty&&!autoSaving);assert.equal(await exact(page),prior);await configure(page);const ids=await page.evaluate(()=>playlist.map(t=>t.id));await page.locator('#mustPlayDiscard').click();assert.deepEqual(await page.evaluate(()=>playlist.map(t=>t.id)),ids);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>library.length===3206&&!autoRecovering&&!autoDirty&&!autoSaving);assert.equal(await exact(page),prior);await configure(page);const ids=await page.evaluate(()=>playlist.map(t=>t.id));await page.locator('#mustPlayDiscard').click();assert.deepEqual(await page.evaluate(()=>playlist.map(t=>t.id)),ids);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
 });
 test('stage4: a conflicting batch stays editable and cannot overwrite active locks, preferences or histories',async t=>{
  const page=await open(t);await importTracks(page);await configure(page);await queue(page,80);await queue(page,90);
@@ -74,3 +74,4 @@ test('stage4: Insights filters are read-only and transition actions reveal actua
 test('stage4: portable feedback distinguishes browser AutoSave from a stale downloaded backup',async t=>{
  const page=await open(t);await importTracks(page);await save(page,'synthetic-portable-status.html');assert.match(await page.locator('#portableBackupStatus').innerText(),/matches/);await page.locator('#studioProfile').selectOption('build');await autoSaved(page);assert.match(await page.locator('#autoSaveStatus').innerText(),/All Changes Saved/);assert.match(await page.locator('#portableBackupStatus').innerText(),/Newer changes/);
 });
+

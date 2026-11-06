@@ -22,7 +22,7 @@ async function open(t,{context,target=url,denied=false,localDenied=false,unrespo
  if(!context){context=await wireContext(t,await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:1440,height:900}}));
   if(denied||localDenied||unresponsive)await context.addInitScript(({denied,localDenied,unresponsive})=>{if(unresponsive)Object.defineProperty(window,'indexedDB',{value:{open(){return {};}}});if(denied)Object.defineProperty(window,'indexedDB',{get(){throw Error('synthetic IndexedDB disabled');}});if(denied||localDenied)Object.defineProperty(window,'localStorage',{get(){throw Error('synthetic localStorage disabled');}});},{denied,localDenied,unresponsive});
  }
- const page=await context.newPage();await page.goto(target);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
+ const page=await context.newPage();await page.goto(target);await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
 }
 async function importTracks(page,tracks=alphaCatalog()){
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-autosave.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);
@@ -37,7 +37,7 @@ test('autosave: real debounced changes, reload, close/reopen and exact 3206-trac
  await page.locator('#studioProfile').selectOption('build');await page.locator('#studioProfile').selectOption('two');
  const id=await page.evaluate(()=>String(playlist[3].id));await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioPosition').selectOption('5');await page.locator('#studioLock').selectOption('keep');await page.locator('#studioRating').selectOption('8');
  await page.waitForFunction(()=>autoLastSaved&&!autoDirty&&!autoSaving);assert.match(await page.locator('#autoSaveStatus').innerText(),/All Changes Saved/);
- const wanted=await exact(page);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>library.length),0);assert.ok(await page.locator('#studioRecoveryOffer').isVisible());
+ const wanted=await exact(page);await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>library.length),0);assert.ok(await page.locator('#studioRecoveryOffer').isVisible());
  await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(page),wanted);
  const context=page.context();await page.close();const reopened=await open(t,{context});assert.equal(await reopened.evaluate(()=>library.length),0);await reopened.locator('#resumeLastSession').click();await reopened.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(reopened),wanted);
  await reopened.locator('#undoOrder').click();assert.equal(await reopened.evaluate(()=>cfg.manualOrder),null);
@@ -50,7 +50,7 @@ test('autosave: refresh, swap pins, anchor rebuild, preferences and zero influen
  const anchor=await page.evaluate(()=>String(playlist[4].id));await page.locator(`[data-studio-select="${anchor}"]`).click();await page.locator('#studioPosition').selectOption('6');
  await page.locator('#suggestMoveNeighbors').click();page.once('dialog',d=>d.accept());await page.locator('#reflowAroundMoved').click();
  await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);const wanted=await exact(page);await saved(page);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===180);assert.equal(await exact(page),wanted);assert.equal(await page.evaluate(()=>cfg.influence),0);
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===180);assert.equal(await exact(page),wanted);assert.equal(await page.evaluate(()=>cfg.influence),0);
  await page.locator('#restoreFullSet').click();assert.ok(await page.evaluate(()=>!!lastReflow));await page.locator('#restoreReflow').click();assert.equal(await page.evaluate(()=>lastReflow),null);
 });
 
@@ -77,14 +77,14 @@ test('autosave: unrelated collections stay isolated and same-collection catalog 
  page.once('dialog',d=>d.dismiss());await importTracks(page,tracks);await saved(page);const unrelated=await exact(page);
  await page.locator('#refreshRecoveryChoices').click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.ok(await page.locator(`#recoveryChoices option[value="${a}"]`).isDisabled());
  await page.locator('#recoveryChoices').evaluate((el,id)=>el.value=String(id),a);await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering);assert.match(await page.locator('#recoveryNotice').innerText(),/Different collection/);assert.equal(await exact(page),unrelated);
- await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>!importBusy&&library.length===61);const reverted=await exact(page);await saved(page);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===61);assert.equal(await exact(page),reverted);
+ await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>!importBusy&&library.length===61);const reverted=await exact(page);await saved(page);await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===61);assert.equal(await exact(page),reverted);
 });
 
 test('autosave: 10000-track checkpoints work with localStorage denied and reopen exactly',async t=>{
  const page=await open(t,{localDenied:true});const tracks=makeCatalog(10000).map(t=>({...t,title:t.title+' '+('x'.repeat(180))}));await importTracks(page,tracks);await page.locator('#reroll').click();const wanted=await exact(page);await saved(page);assert.match(await page.locator('#autoSaveStatus').innerText(),/All Changes Saved/);
  assert.ok(await page.evaluate(async()=>{const {valid}=await listRecoveryCheckpoints();return valid[0].record.text.length>5000000;}));
  for(let i=0;i<2;i++){await page.locator('#reroll').click();await saved(page);}const latest=await exact(page);assert.equal(await page.evaluate(async()=>(await listRecoveryCheckpoints()).valid.length),3);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===10000);assert.equal(await exact(page),latest);
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===10000);assert.equal(await exact(page),latest);
 });
 
 test('autosave: unavailable storage warns while portable HTML still saves and reopens',async t=>{
@@ -128,7 +128,7 @@ test('autosave: renamed/newer HTML and a restarted persistent Chromium profile c
 
 test('autosave: configuration before the first XML can be recovered without a fabricated library',async t=>{
  const page=await open(t);await page.locator('#studioProfile').selectOption('festival');await page.locator('#presets [data-dur="120"]').click();const wanted=await exact(page);await saved(page);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>cfg.duration),90);await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving);assert.equal(await exact(page),wanted);assert.equal(await page.evaluate(()=>library.length),0);
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>cfg.duration),90);await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving);assert.equal(await exact(page),wanted);assert.equal(await page.evaluate(()=>library.length),0);
 });
 
 test('autosave: a real IndexedDB transaction abort rolls back the new checkpoint and retains prior copies',async t=>{
@@ -143,7 +143,7 @@ test('autosave: leaving with pending work warns and staying allows an exact save
  await page.evaluate(()=>{normalUnloadStore=storeRecoveryPayload;unloadGate=new Promise(resolve=>releaseUnloadSave=resolve);storeRecoveryPayload=async(...args)=>{await unloadGate;return normalUnloadStore(...args);};});
  await page.locator('#reroll').click();await page.evaluate(()=>{heldUnloadSave=flushAutoSave();});await page.waitForFunction(()=>autoSaving!==null);const wanted=await exact(page);let warned=false;
  page.once('dialog',async dialog=>{warned=dialog.type()==='beforeunload';await dialog.dismiss();});await page.reload({timeout:1500}).catch(()=>{});assert.ok(warned,'Pending work triggers the real browser leave warning');
- await page.evaluate(()=>{releaseUnloadSave();return heldUnloadSave;});await saved(page);await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===60);assert.equal(await exact(page),wanted);
+ await page.evaluate(()=>{releaseUnloadSave();return heldUnloadSave;});await saved(page);await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===60);assert.equal(await exact(page),wanted);
 });
 
 test('autosave: unresponsive browser storage times out explicitly and cannot hang a successful XML import',async t=>{

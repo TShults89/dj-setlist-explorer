@@ -13,7 +13,7 @@ before(async()=>{url=(await build()).href;temp=await mkdtemp(join(tmpdir(),'dj-m
 after(async()=>{await browser?.close();await rm(temp,{recursive:true,force:true});});
 async function open(t,{width=1440,context,target=url}={}){
  if(!context){context=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width,height:900}});const errors=[],requests=[];context.setDefaultTimeout(12000);await context.route(/^https?:\/\//,r=>{requests.push(r.request().url());return r.abort();});context.on('page',p=>{p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{if(p.listenerCount('dialog')>1)return;return d.type()==='beforeunload'?d.accept():d.dismiss();});});t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});}
- const page=await context.newPage();await page.goto(target);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
+ const page=await context.newPage();await page.goto(target);await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
 }
 async function importTracks(page,tracks=alphaCatalog()){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-must-play.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
 async function configure(page){await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);}
@@ -51,7 +51,7 @@ test('must-play: portable HTML, reload AutoSave recovery and exact old saved-ses
  await page.locator('.studio-nav a[href="#studioWorkspace"]').click();await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);await saveAuto(page);const before=await exact(page);
  const event=page.waitForEvent('download');await page.locator('#saveUpdatedHtml').click();const file=join(temp,'synthetic-must-play-session.html');await(await event).saveAs(file);
  const saved=await open(t,{context:page.context(),target:pathToFileURL(file).href});assert.equal(await exact(saved),before);assert.equal(await saved.evaluate(()=>cfg.mustPlay.length),2);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>library.length),0);await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(page),before);
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>library.length),0);await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(page),before);
  // Version 1 before Must-Play remains accepted, without touching its integrity-protected bytes.
  const old=await page.evaluate(async()=>{const p=payloadFromSession();function strip(v){if(v&&typeof v==='object'){delete v.mustPlay;Object.values(v).forEach(strip);}}strip(p);return sealSessionPayload(p);});
  await page.evaluate(async old=>{await verifySessionIntegrity(old);sessionTransaction(()=>applyPortableSession(old,true));},old);assert.equal(await page.evaluate(()=>cfg.mustPlay.length),0);
@@ -82,3 +82,4 @@ test('must-play: flexible manual move, anchored rebuild and exact restore preser
  await page.locator('#studioList').evaluate(e=>e.scrollTop=160);const scroll=await page.locator('#studioList').evaluate(e=>e.scrollTop);await page.locator('#studioRating').selectOption('7');assert.equal(await page.locator('#studioList').evaluate(e=>e.scrollTop),scroll);assert.equal(await page.evaluate(()=>studioSelectedId),'90');
  const before=await exact(page);page.once('dialog',d=>d.accept());await page.locator('#reflowAroundMoved').click();assert.equal(await page.evaluate(()=>playlist.at(-1).id),'80');assert.ok(await page.evaluate(()=>playlist.some(t=>t.id==='90')));await page.locator('#restoreReflow').click();assert.equal(await exact(page),before);assert.equal(await page.evaluate(()=>studioSelectedId),'90');
 });
+
