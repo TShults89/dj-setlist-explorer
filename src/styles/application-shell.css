@@ -8,3 +8,4 @@
 .application-compat #applicationCompatNotice{position:relative;top:auto;left:auto;right:auto;margin-left:72px;z-index:auto}.application-compat #studioMain{padding-top:0}
 @media(max-width:800px){.application-compat #studioMain{margin-left:60px}.application-compat #applicationCompatNotice{margin-left:60px}}
 .application-compat #applicationCompatNotice{padding:3px 12px;font-size:12px;line-height:1.4}.application-compat #applicationCompatNotice button{min-height:24px;padding:2px 8px;font-size:12px}
+.application-compat #studioList{min-height:350px}
