@@ -14,10 +14,10 @@ for(const [width,height,count] of [[1440,900,3206],[1050,800,10000],[390,844,320
  try{
  await page.goto(url);await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
  await page.locator('#newXmlFile').setInputFiles({name:'synthetic-foundation.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(count)))});await page.waitForFunction(n=>library.length===n&&!importBusy,count);
- await page.locator('[data-application-screen="editor"]').first().click();await page.locator('[data-studio-select]').first().click();
+ await page.locator('.application-nav [data-application-screen="editor"]').first().click();await page.locator('[data-studio-select]').first().click();
  await page.evaluate(()=>document.getElementById('studioList').scrollTop=130);
  const prior=await page.evaluate(()=>({data:JSON.stringify(payloadFromSession()),selected:studioSelectedId,scroll:document.getElementById('studioList').scrollTop}));
- for(const screen of ['build','insights','home','editor']){await page.locator(`[data-application-screen="${screen}"]`).first().click();assert.equal(await page.locator('.application-screen:visible').count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),prior.data);}
+ for(const screen of ['build','insights','home','editor']){await page.locator(`.application-nav [data-application-screen="${screen}"]`).first().click();assert.equal(await page.locator('.application-screen:visible').count(),1);assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),prior.data);}
  assert.equal(await page.evaluate(()=>studioSelectedId),prior.selected);assert.equal(await page.locator('#studioList').evaluate(e=>e.scrollTop),prior.scroll);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.locator('#appCompatibility').click();assert.ok(await page.locator('.studio-nav').isVisible());assert.ok(await page.locator('#studioTracks tr').count()>0);
