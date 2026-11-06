@@ -36,7 +36,7 @@ function initializeApplicationShell(){
   const routes={'#studioWorkspace':'editor','#studioList':'editor','#studioInsights':'insights','#libraryImportSection':'home','#legacyDiscovery':'compat','#studioDirection':'compat','#studioArtistOptions':'compat'};
   if(routes[href]){e.preventDefault();e.stopImmediatePropagation();navigate(routes[href]);if(routes[href]==='compat'){document.body.classList.add('studio-direction-open');document.querySelector(href)?.scrollIntoView({block:'nearest'});}}
   if(e.target.closest('#studioConfigure,#studioRequiredEdit'))navigate('compat',false);
-  if(e.target.closest('[data-insight-track],[data-insight-swap],[data-studio-review]'))queueMicrotask(()=>{applicationView.editorView={...applicationView.editorView,id:studioSelectedId,index:studioSelectedIndex,editor:true};navigate('editor',false);document.getElementById('studioRating').focus({preventScroll:true});});
+  if(e.target.closest('[data-insight-track],[data-insight-swap],[data-studio-review]'))queueMicrotask(()=>{applicationView.editorView={...applicationView.editorView,id:studioSelectedId,index:studioSelectedIndex,editor:true};navigate('editor',false);if(el('swapBackdrop').hidden&&el('addBackdrop').hidden)el('studioRating').focus({preventScroll:true});});
  },true);
  // Opening an explicit saved HTML never changes or resumes session data here.
  navigate(location.hash==='#compat'?'compat':'home',false);
