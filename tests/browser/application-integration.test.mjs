@@ -200,6 +200,8 @@ test('Home resumes a verified browser checkpoint explicitly and exposes backup w
  assert.equal(await page.evaluate(()=>library.length),0);
  assert.equal(await page.locator('#homeOpenRecovery').innerText(),'Resume Last Session');
  await page.locator('#openBrowserRecovery').click();
+ assert.equal(await page.locator('#homeRecoveryDialog #restoreBrowserSession').count(),1);
+ assert.equal(await page.locator('#homeBackupsDialog #restoreBrowserSession').count(),0);
  await page.locator('#resumeLastSession').click();
  await page.waitForFunction(()=>!autoRecovering&&applicationView.screen==='editor');
  assert.equal(await exact(page),before);
