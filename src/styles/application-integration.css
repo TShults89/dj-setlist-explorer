@@ -1,0 +1,88 @@
+/* Four-screen integration keeps the collection and recovery tasks off the editor. */
+#openBrowserRecovery{
+ background:transparent;border:0;border-radius:6px;padding:5px;min-height:40px;cursor:pointer;text-align:right
+}
+#openBrowserRecovery:focus-visible,.home-dialog :is(button,label,summary,select):focus-visible{
+ outline:2px solid #c5b4ff;outline-offset:3px
+}
+#application-home>h1{margin-bottom:8px}
+.home-lead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
+.home-lead p,.home-card p,.home-dialog p{line-height:1.55;color:#c5c3d0}
+.home-lead .button{flex:none}
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.home-card{
+ display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:10px;
+ padding:18px;border:1px solid #30323e;border-radius:12px;background:#181a22
+}
+.home-card h2{font-size:19px;margin:0}
+.home-card :is(p,strong){margin:0;overflow-wrap:anywhere}
+.home-card p{font-size:14px}
+.home-card .actions{gap:7px;flex-wrap:wrap}
+.home-card :is(.actions,button){margin-top:auto}
+.home-card button,.home-lead button{min-height:42px}
+.home-card .home-storage-warning{color:#ffb1af}
+#appCompatibility{
+ color:#b8b3c8;background:transparent;border:0;text-decoration:underline;font:inherit;font-size:13px;
+ margin:12px 0 0;padding:6px 0;min-height:36px;cursor:pointer
+}
+.application-active .legacy-library-heading,.application-active #studioRecoveryOffer{display:none}
+.application-active #libraryImportSection{
+ border:0;padding:0;margin:10px 0 0;background:transparent
+}
+.application-active #libraryImportMessage{margin:0;overflow-wrap:anywhere}
+.home-dialog .studio-library-group{margin-top:12px;padding-top:12px}
+.home-dialog :is(#sessionRecoverySection,#portableBackupTools){border:0;padding-top:0}
+.home-dialog #sessionRecoverySection{margin:0}
+.home-dialog :is(h3,summary){margin:12px 0 8px}
+.home-dialog :is(label[role=button],button){min-height:42px}
+.home-dialog label[role=button]{align-content:center;cursor:pointer}
+.home-dialog #xmlImportMode{display:block;width:100%;margin-top:6px}
+.home-dialog .actions{flex-wrap:wrap}
+.home-task-notice:empty{display:none}
+
+.application-active #application-insights>h1{margin-bottom:12px}
+.application-active #studioInsights{padding:16px}
+.application-active .insight-heading{align-items:flex-start;gap:12px;margin-bottom:10px}
+.application-active .insight-heading h2{margin:0 0 5px;font-size:20px}
+.application-active .insight-heading .button{flex:none}
+.application-active #studioInsights :is(#studioFullChart,#flowCheck,#studioInsightSummary){display:none}
+.application-active #studioInsights .insight-set-heading{margin:0}
+.application-active #setHeading{font-size:17px;margin:0}
+.application-active #energyExplainer{margin:8px 0 0}
+.application-active #insightEnergySlot #studioEnergyHost{margin:12px 0 0}
+.application-active #studioEnergy{min-width:0;margin:0;padding:12px}
+.application-active #studioEnergy .chart{height:clamp(105px,16dvh,180px)}
+.application-active .studio-energy-label{font-size:17px;margin:0 0 4px}
+.insight-chart-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#c5c3d0}
+.insight-chart-legend span::before{
+ content:'';display:inline-block;width:12px;height:3px;margin:0 6px 3px 0;border-radius:3px;background:#c9b5ff
+}
+.insight-chart-legend span+span::before{background:#69c8c5}
+.application-active .insight-review-grid{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;gap:12px;margin-top:12px
+}
+.application-active .insight-panels{grid-template-columns:1fr;margin:0}
+.application-active .insight-warnings{margin:0;min-width:0}
+.application-active #studioBpmChart{height:clamp(105px,16dvh,180px)}
+.application-active #studioWarnings{max-height:360px}
+.application-active :is(#insightLedgerDetails,#legacyEditor){
+ border:1px solid #363542;border-radius:8px;margin-top:12px;padding:8px 12px
+}
+#insightLedgerDetails>summary{cursor:pointer;padding:8px 0}
+.insight-artist-details{margin:8px 0 12px;font-size:13px;line-height:1.55}
+.insight-artist-details h3{font-size:15px;margin:0 0 4px}
+@media(max-width:800px){
+ .home-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .home-card{padding:12px;gap:7px}
+ .home-lead{align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+ .home-lead p{margin:0}
+ #openBrowserRecovery{padding:3px;min-width:44px}
+ .application-active #studioInsights{padding:10px}
+ .application-active .insight-review-grid{grid-template-columns:minmax(0,1fr)}
+ .application-active .insight-heading .button{min-height:40px;padding:6px 8px}
+ .application-active .insight-heading h2{font-size:17px}
+ .application-active #studioInsights .statrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+.editor-history-heading{font-size:15px;margin:16px 0 8px}
+#editorTrackDialog[data-track-tool=rating] :is(.studio-protection-controls,.studio-position-controls,.studio-editor-actions,#studioUnpin,#studioArrangement){display:none}

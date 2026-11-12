@@ -7,10 +7,9 @@ function initializeApplicationShell(){
  for(const id of ['applicationShell','applicationCompatNotice','editorToolbar','editorSetSummary','editorTrackBar'])el(id)?.remove();
  const nodes=['libraryImportSection','studioWorkspace','studioInsights','studioEnergyHost'];
  for(const id of nodes){const node=el(id);if(!document.querySelector(`[data-application-slot="${id}"]`)){const slot=document.createElement('span');slot.hidden=true;slot.dataset.applicationSlot=id;node.before(slot);}}
- const root=document.createElement('div');root.id='applicationShell';root.innerHTML=`<nav class="application-nav" aria-label="Application screens"><strong>Studio</strong>${[['home','Home & My Music'],['build','Build a Set'],['editor','Setlist Editor'],['insights','Insights']].map(([key,name])=>`<button type="button" data-application-screen="${key}">${name}</button>`).join('')}<button id="appCompatibility" type="button" data-application-screen="compat">Compatibility view</button></nav><main class="application-main">${[['home','Home & My Music'],['build','Build a Set'],['editor','Setlist Editor'],['insights','Insights']].map(([key,name])=>`<section id="application-${key}" class="application-screen" hidden aria-labelledby="${key==='editor'?'studioSetTitle':'application-title-'+key}">${key==='editor'?'':`<h1 id="application-title-${key}" tabindex="-1">${name}</h1>`}</section>`).join('')}<div id="applicationCompatNotice" hidden><strong>Temporary compatibility view</strong> · Existing production controls and behavior. <button type="button" data-application-screen="editor">Return to editor</button></div></main>`;
+ const root=document.createElement('div');root.id='applicationShell';root.innerHTML=`<nav class="application-nav" aria-label="Application screens"><strong>Studio</strong>${[['home','Home & My Music'],['build','Build a Set'],['editor','Setlist Editor'],['insights','Insights']].map(([key,name])=>`<button type="button" data-application-screen="${key}">${name}</button>`).join('')}</nav><main class="application-main">${[['home','Home & My Music'],['build','Build a Set'],['editor','Setlist Editor'],['insights','Insights']].map(([key,name])=>`<section id="application-${key}" class="application-screen" hidden aria-labelledby="${key==='editor'?'studioSetTitle':'application-title-'+key}">${key==='editor'?'':`<h1 id="application-title-${key}" tabindex="-1">${name}</h1>`}</section>`).join('')}<div id="applicationCompatNotice" hidden><strong>Temporary compatibility view</strong> · Existing production controls and behavior. <button type="button" data-application-screen="editor">Return to editor</button></div></main>`;
  document.body.insertBefore(root,document.currentScript);
  el('studioMain').before(el('applicationCompatNotice'));el('applicationCompatNotice').addEventListener('click',e=>{if(e.target.closest('[data-application-screen]'))navigate('editor');});
- el('application-home').insertAdjacentHTML('beforeend','<p>Your Rekordbox collection and recovery checkpoints stay on this device.</p><div class="actions"><button class="button primary" type="button" id="appStartNewSet">Start a new set</button><button class="button" type="button" id="appBrowseMusic">Browse music</button></div>');
  el('studioConfigure').textContent='Edit Set Direction';
  const build=initializeBuildScreen(el('application-build'),()=>{
   navigate('editor');
@@ -24,13 +23,28 @@ function initializeApplicationShell(){
   document.body.classList.add('studio-editor-open');
   renderStudio();
  });
+ homeExperience=initializeHomeScreen(root,()=>navigate('editor'),editorExperience.openLibrary);
+ el('openBrowserRecovery').addEventListener('click',event=>{
+  if(applicationView.screen==='compat')navigate('home');
+  homeExperience.open('homeRecoveryDialog',event.currentTarget);
+ });
  el('appStartNewSet').addEventListener('click',()=>{build.begin('new');navigate('build');});
- el('appBrowseMusic').addEventListener('click',event=>editorExperience.openLibrary(event.currentTarget));
- const hosts={libraryImportSection:'home',studioWorkspace:'editor',studioInsights:'insights',studioEnergyHost:'insights'};
- function place(compat){for(const id of nodes){const node=el(id);if(compat)document.querySelector(`[data-application-slot="${id}"]`).after(node);else el('application-'+hosts[id]).append(node);}}
+ const hosts={libraryImportSection:'application-home',studioWorkspace:'application-editor',studioInsights:'application-insights',studioEnergyHost:'insightEnergySlot'};
+ function place(compat){
+  for(const id of nodes){
+   const node=el(id),host=el(hosts[id]);
+   if(compat)document.querySelector(`[data-application-slot="${id}"]`).after(node);
+   else if(node.parentElement!==host)host.append(node);
+  }
+  homeExperience.place(compat);
+ }
+ const ledger=el('insightLedgerDetails');
+ ledger.open=false;
+ let insightsDetailsOpen=false;
  function navigate(screen,focus=true){
   const previous=applicationView.screen;const previousEl=el('application-'+previous);if(previousEl)applicationView.scrolls[previous]=previousEl.scrollTop;
   if(previous==='editor'||previous==='compat')applicationView.editorView=captureStudioView();
+  if(previous==='insights')insightsDetailsOpen=ledger.open;
   const view=applicationView.editorView;
   applicationView.screen=screen;applicationView.selection=studioSelectedId;
   place(screen==='compat');editorExperience.place(screen==='compat');document.body.classList.toggle('application-active',screen!=='compat');document.body.classList.toggle('application-compat',screen==='compat');
@@ -38,10 +52,11 @@ function initializeApplicationShell(){
   root.querySelectorAll('[data-application-screen]').forEach(n=>{if(n.dataset.applicationScreen===screen)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');});
   el('applicationCompatNotice').hidden=screen!=='compat';el('applicationCompatNotice').tabIndex=-1;
   document.body.classList.remove('studio-direction-open','studio-editor-open');
+  ledger.open=screen==='compat'||insightsDetailsOpen;
   if(view&&screen==='editor')restoreStudioView(view,false);
   if(screen==='editor'||screen==='compat')renderStudio();
   if(screen==='build')build.render();
-  editorExperience.render();
+  editorExperience.render();homeExperience.render();
   const target=el('application-'+screen);if(target)target.scrollTop=applicationView.scrolls[screen]||0;
   if(focus)(el(screen==='editor'?'studioSetTitle':'application-title-'+screen)||el('applicationCompatNotice')).focus({preventScroll:true});
  }
@@ -50,7 +65,15 @@ function initializeApplicationShell(){
   if(applicationView.screen==='compat')return;
   const link=e.target.closest('a[href^="#"]');const href=link?.getAttribute('href');
   const routes={'#studioWorkspace':'editor','#studioList':'editor','#studioInsights':'insights','#libraryImportSection':'home','#sessionRecoverySection':'home','#legacyDiscovery':'library','#studioDirection':'build','#studioArtistOptions':'build'};
-  if(routes[href]){e.preventDefault();e.stopImmediatePropagation();if(routes[href]==='library'){editorExperience.openLibrary(link);return;}if(routes[href]==='build')build.begin('edit');navigate(routes[href]);if(href==='#sessionRecoverySection')el('resumeLastSession').focus();}
+  if(routes[href]){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(routes[href]==='library'){editorExperience.openLibrary(link);return;}
+   if(routes[href]==='build')build.begin('edit');
+   navigate(routes[href]);
+   if(href==='#sessionRecoverySection')homeExperience.open('homeRecoveryDialog',el('homeOpenRecovery'));
+   if(href==='#studioList')el('studioList').focus({preventScroll:true});
+   if(href==='#studioArtistOptions')document.querySelector('[data-build-open="buildArtists"]').click();
+  }
   if(e.target.closest('#studioConfigure,#studioRequiredEdit')){
    e.preventDefault();e.stopImmediatePropagation();
    editorExperience.closeTrackTool();editDirection();

@@ -14,7 +14,8 @@
     "styles/final-integration.css",
     "styles/application-shell.css",
     "styles/build-screen.css",
-    "styles/contextual-editor.css"
+    "styles/contextual-editor.css",
+    "styles/application-integration.css"
   ],
   "scripts": [
     "state/session.js",
@@ -68,6 +69,7 @@
     "state/build-draft.js",
     "ui/build-screen.js",
     "ui/contextual-editor.js",
+    "ui/home-screen.js",
     "ui/application-shell.js",
     "ui/startup.js"
   ]

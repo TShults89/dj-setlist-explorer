@@ -1,5 +1,6 @@
 document.getElementById('newXmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+ const mode=document.getElementById('xmlImportMode')?.value||'review';
  if(importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
  importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
@@ -20,7 +21,6 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const revision=await catalogRevision(next);
   const priorById=new Map(library.map(t=>[t.id,t]));
   const matches=next.filter(t=>priorById.has(t.id)&&sameRecording(priorById.get(t.id),t)).length;
-  const mode=document.getElementById('xmlImportMode')?.value||'review';
   if(mode==='update'&&!matches)throw Error('No corroborated TrackIDs match the active collection. Choose New collection for an unrelated library.');
   const update=mode==='update'||(mode==='review'&&matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.'));
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update);

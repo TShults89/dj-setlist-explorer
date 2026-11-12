@@ -10,7 +10,7 @@ import {makeCatalog,alphaCatalog,toXml} from '../helpers/synthetic.mjs';
 let webkitOffline=null;
 const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
 after(async()=>{for(const b of browsers.values())await b.close();});
-async function open(t,engine,width=1440){
+async function open(t,engine,width=1440,compat=true){
  if(!browsers.has(engine))browsers.set(engine,await types[engine].launch({headless:true,...(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})}));
  if(engine==='webkit'&&webkitOffline===null){
   const dir=await mkdtemp(join(tmpdir(),'dj-webkit-file-probe-'));const file=join(dir,'smoke.html');await writeFile(file,'<!doctype html><title>Local file probe</title>');
@@ -19,7 +19,7 @@ async function open(t,engine,width=1440){
  const context=await browsers.get(engine).newContext({offline:engine==='webkit'?webkitOffline:true,acceptDownloads:true,viewport:{width,height:900}}),errors=[],requests=[];
  context.setDefaultTimeout(25000);await context.route(/^https?:\/\//,r=>{requests.push(r.request().url());return r.abort();});context.on('page',p=>{p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.type()==='beforeunload'?d.accept():d.dismiss());});
  t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
- const page=await context.newPage();await page.goto((await build()).href);await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
+ const page=await context.newPage();await page.goto((await build()).href);if(compat)await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
 }
 async function importTracks(page,tracks){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-platform.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
 async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));const event=page.waitForEvent('download');await page.locator('#saveUpdatedHtml').click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
@@ -40,8 +40,11 @@ for(const engine of engines){
   for(const profile of Object.keys(golden))for(const duration of [60,90,120]){await page.locator('#studioProfile').selectOption(profile);await page.locator(`#presets [data-dur="${duration}"]`).click();assert.ok(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size===playlist.length&&playlist.length===Math.round(cfg.duration/cfg.interval)));}
  });
  test('platform '+engine+': 10000-track discovery, mobile keyboard editing and older sealed sessions remain offline',async t=>{
-  const page=await open(t,engine,390);await importTracks(page,makeCatalog(10000));
-  await page.locator('#applicationCompatNotice button').click();
+  const page=await open(t,engine,390,false);
+  await page.locator('[data-home-task="homeImportDialog"]').click();
+  await importTracks(page,makeCatalog(10000));
+  await page.locator('#homeImportDialog [data-editor-close]').click();
+  await page.locator('#homeContinue').click();
   await page.locator('#editorAdd').click();
   await page.locator('#findTrack').fill('Track 09999');
   assert.equal(await page.locator('#editorLibraryDialog #catalogue tr').count(),1);
@@ -62,6 +65,13 @@ for(const engine of engines){
   await page.waitForFunction(()=>!document.getElementById('editorTrackDialog').open);
   await page.keyboard.press('Escape');
   await page.waitForFunction(id=>document.activeElement.dataset.studioSelect===id,id);
+  await page.locator('.application-nav [data-application-screen="insights"]').click();
+  assert.ok(await page.locator('#insightEnergySlot #chart').isVisible());
+  await page.locator('#insightWarningFilter').selectOption('key');
+  const review=page.locator('[data-warning-kind="key"] [data-insight-track]').first();
+  const reviewId=await review.getAttribute('data-insight-track');
+  await review.click();
+  await page.waitForFunction(id=>applicationView.screen==='editor'&&studioSelectedId===id,reviewId);
   const target=await save(t,page),saved=await page.context().newPage();await saved.goto(target);await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');assert.deepEqual(await saved.evaluate(()=>playlist.map(t=>t.id)),await page.evaluate(()=>playlist.map(t=>t.id)));
   const old=await page.evaluate(async()=>{const p=payloadFromSession();function strip(v){if(v&&typeof v==='object'){delete v.mustPlay;delete v.mustPlayDraft;Object.values(v).forEach(strip);}}strip(p);return sealSessionPayload(p);});await page.evaluate(async p=>{await verifySessionIntegrity(p);sessionTransaction(()=>applyPortableSession(p,true));},old);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
  });
