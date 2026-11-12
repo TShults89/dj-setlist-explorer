@@ -1,7 +1,7 @@
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -184,7 +184,10 @@ test('Mobile Build dialogs, draft AutoSave, portable reopen and older v1 restora
  await page.getByText('Preferences loaded into the draft.').waitFor();
  const exported=page.waitForEvent('download');
  await page.locator('#buildExportPrefs').click();
- assert.equal((await exported).suggestedFilename(),'DJ_Artist_Preferences.json');
+ const preferenceDownload=await exported;
+ assert.equal(preferenceDownload.suggestedFilename(),'DJ_Artist_Preferences.json');
+ assert.deepEqual(JSON.parse(await readFile(await preferenceDownload.path(),'utf8')),
+  {preferredArtists:['Fictional Producer 03'],influence:0,featurePreferredArtists:false,manualStyles:{}});
  await done(page,'buildArtists');
  await openDialog(page,'buildTracks');
  await addTrack(page,'10000');

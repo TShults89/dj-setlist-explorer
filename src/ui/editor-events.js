@@ -42,6 +42,6 @@ document.querySelector('#artistSearch').addEventListener('keydown',e=>{if(e.key=
 document.querySelectorAll('#artistIdeas button').forEach(b=>b.addEventListener('click',()=>addArtist(b.dataset.artist)));
 document.querySelector('#influence').addEventListener('input',e=>{if(changeSettings(()=>{cfg.influence=Number(e.target.value);}))savePrefs()});
 document.querySelector('#featureArtists').addEventListener('change',e=>{if(changeSettings(()=>{cfg.featureArtists=e.target.checked;}))savePrefs()});
-document.querySelector('#exportArtistPrefs').addEventListener('click',downloadPrefs);
+document.querySelector('#exportArtistPrefs').addEventListener('click',()=>downloadPrefs());
 document.querySelector('#importArtistPrefs').addEventListener('change',e=>{loadPreferenceFile(e.target.files[0]);e.target.value='';});
 document.querySelector('#clearArtists').addEventListener('click',()=>{if(changeSettings(()=>{cfg.preferredArtists=[];cfg.manualStyles={};}))savePrefs()});
