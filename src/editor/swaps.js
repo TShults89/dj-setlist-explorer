@@ -75,7 +75,7 @@ function showSwapOptions(){
   return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div></div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
  }).join(''):'<div class="swap-empty">No matching alternatives. Try another artist or title.</div>';
 }
-function openSwapPicker(slot){if(!playlist[slot])return;swapPreviousFocus=document.activeElement;swapSlot=slot;swapTab='suggested';
+function openSwapPicker(slot){if(!playlist[slot])return;if(typeof editorExperience!=='undefined')editorExperience?.closeTrackTool();swapPreviousFocus=document.activeElement;swapSlot=slot;swapTab='suggested';
  const t=playlist[slot],prev=playlist[slot-1],next=playlist[slot+1],backdrop=document.getElementById('swapBackdrop');
  document.getElementById('swapTitle').textContent='Replace track '+(slot+1);
  document.getElementById('swapCurrent').textContent=t.title+' · '+(t.artist||'Artist unknown')+' · '+t.bpm+' BPM';
@@ -83,6 +83,26 @@ function openSwapPicker(slot){if(!playlist[slot])return;swapPreviousFocus=docume
  document.getElementById('swapContext').textContent=info.join('   →   ');
  document.getElementById('swapSearch').value='';backdrop.hidden=false;document.body.style.overflow='hidden';setSwapTab('suggested');document.getElementById('closeSwap').focus();
 }
-function setSwapTab(tab){swapTab=tab;document.querySelectorAll('[data-swap-tab]').forEach(b=>b.classList.toggle('active',b.dataset.swapTab===tab));document.getElementById('swapSearch').hidden=tab!=='manual';document.getElementById('swapSuggestionHelp').hidden=tab==='manual';showSwapOptions();if(tab==='manual')document.getElementById('swapSearch').focus();}
-function closeSwapPicker(){const backdrop=document.getElementById('swapBackdrop');backdrop.hidden=true;document.body.style.overflow='';swapSlot=null;if(swapPreviousFocus&&swapPreviousFocus.isConnected)swapPreviousFocus.focus();}
+function setSwapTab(tab){
+ swapTab=tab;
+ document.querySelectorAll('[data-swap-tab]').forEach(button=>button.classList.toggle('active',button.dataset.swapTab===tab));
+ const focused=typeof editorExperience!=='undefined'&&editorExperience?.setReplacementLibrary(tab==='manual');
+ const search=document.getElementById('swapSearch'),results=document.getElementById('swapResults');
+ search.hidden=tab!=='manual'||focused;
+ results.hidden=!!focused;
+ document.getElementById('swapSuggestionHelp').hidden=tab==='manual';
+ if(!focused){
+  showSwapOptions();
+  if(tab==='manual')search.focus();
+ }
+}
+function closeSwapPicker(){
+ const backdrop=document.getElementById('swapBackdrop');
+ backdrop.hidden=true;
+ document.body.style.overflow='';
+ swapSlot=null;
+ if(typeof editorExperience!=='undefined'&&editorExperience?.discoveryMode==='swap')editorExperience.setReplacementLibrary(false);
+ if(swapPreviousFocus?.getClientRects().length)swapPreviousFocus.focus({preventScroll:true});
+ else if(document.body.classList.contains('application-active'))document.getElementById('editorSwap')?.focus({preventScroll:true});
+}
 function renderSwapState(){const activePins=pinSnapshot().filter(p=>playlist.some(t=>String(t.id)===p.id)).length;document.getElementById('swapsCount').textContent=activePins+' pinned replacement'+(activePins===1?'':'s')+(cfg.pins.length>activePins?' · '+(cfg.pins.length-activePins)+' unavailable in current scope':'');document.getElementById('undoSwap').disabled=!swapUndo.length;document.getElementById('clearSwaps').disabled=!cfg.pins.length;}

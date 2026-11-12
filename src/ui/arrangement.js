@@ -4,6 +4,7 @@ function reviewStudioTrack(id,focusId='studioPosition'){
  const index=playlist.findIndex(t=>String(t.id)===String(id));if(index<0)return;
  studioSelectedId=String(id);studioSelectedIndex=index;document.body.classList.add('studio-editor-open');
  renderStudio();renderBrowser();
+ if(document.body.classList.contains('application-active'))return;
  document.querySelectorAll('.studio-nav a').forEach(a=>{a.removeAttribute('aria-current');if(a.getAttribute('href')==='#studioWorkspace')a.setAttribute('aria-current','page');});
  document.getElementById('studioWorkspace').scrollIntoView({block:'start'});
  // Explicit Review navigation reveals the requested row. Routine edits never do.

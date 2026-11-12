@@ -106,8 +106,9 @@ test('Edit Set Direction retains prior locks and editable drafts on conflicts an
  await importTracks(page,makeCatalog(10000));
  await nav(page,'editor');
  await page.locator('[data-studio-select]').first().click();
+ await page.locator('#editorProtection').click();
  await page.locator('#studioLock').selectOption('position');
- await page.locator('#studioCloseEditor').click();
+ await page.locator('#editorTrackDialog [data-editor-close]').click();
  const prior=await committed(page);
  await page.locator('#studioConfigure').click();
  assert.equal(await page.locator('#buildGenerate').innerText(),'Apply & rebuild');

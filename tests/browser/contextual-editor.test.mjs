@@ -1,0 +1,267 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from '../../scripts/build-offline.mjs';
+import {makeCatalog,replacementCatalog,toXml} from '../helpers/synthetic.mjs';
+
+let browser,url;
+before(async()=>{
+ url=(await build()).href;
+ browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+});
+after(async()=>await browser?.close());
+
+async function open(t,width,height,tracks){
+ const context=await browser.newContext({offline:true,acceptDownloads:true,hasTouch:width===390,viewport:{width,height}});
+ context.setDefaultTimeout(12000);
+ const errors=[],requests=[];
+ await context.route(/^https?:\/\//,route=>{requests.push(route.request().url());return route.abort();});
+ context.on('page',page=>{
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',dialog=>dialog.type()==='beforeunload'||dialog.message().startsWith('Rebuild around')?dialog.accept():dialog.dismiss());
+ });
+ t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
+ const page=await context.newPage();
+ await page.goto(url);
+ await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-editor.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+ await page.waitForFunction(count=>library.length===count&&!importBusy,tracks.length);
+ return page;
+}
+const nav=(page,screen)=>page.locator('.application-nav [data-application-screen="'+screen+'"]').click();
+const ids=page=>page.evaluate(()=>playlist.map(track=>track.id));
+const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+const selected=page=>page.evaluate(()=>studioSelectedId);
+const select=(page,id)=>page.locator('[data-studio-select="'+id+'"]').click();
+const closeTrack=page=>page.locator('#editorTrackDialog [data-editor-close]').click();
+async function reopenPortable(t,page,button){
+ const directory=await mkdtemp(join(tmpdir(),'dj-contextual-editor-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const download=page.waitForEvent('download');
+ await button.click();
+ const path=join(directory,'synthetic-editor-session.html');
+ await(await download).saveAs(path);
+ const saved=await page.context().newPage();
+ await saved.goto(pathToFileURL(path).href);
+ await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+ return saved;
+}
+async function more(page,command){
+ await page.locator('#editorMore').click();
+ await page.locator('#editorSetDialog [data-editor-command="'+command+'"]').click();
+}
+async function noOverflow(page){
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.ok(await page.locator('#studioList').evaluate(list=>list.clientHeight>=300));
+}
+
+test('desktop editor: protected opener, focused 3206-track discovery, insertion and deduplicated replacement',async t=>{
+ const page=await open(t,1440,900,replacementCatalog(3206));
+ await page.locator('#appStartNewSet').click();
+ await page.locator('[data-build-duration="60"]').click();
+ await page.locator('[data-build-open="buildTracks"]').click();
+ await page.locator('#buildTrackSearch').fill('Synthetic Left Anchor');
+ await page.locator('[data-build-add-track="1"]').click();
+ await page.locator('#buildTracks [data-build-close]').click();
+ await page.locator('[data-build-track="1"][data-placement-field="placement"]').selectOption('opening');
+ await page.locator('[data-build-track="1"][data-placement-field="locked"]').check();
+ await page.locator('#buildGenerate').click();
+ await noOverflow(page);
+ await select(page,'1');
+ assert.match(await page.locator('[data-studio-id="1"] .editor-row-protection').innerText(),/Must-Play · fixed/);
+ assert.ok(await page.locator('#editorSwap').isDisabled());
+ assert.ok(await page.locator('#editorRemove').isDisabled());
+ await page.locator('#editorMove').click();
+ assert.ok(await page.locator('#studioPosition').isDisabled());
+ assert.ok(await page.locator('#studioDown').isDisabled());
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>document.activeElement.id==='editorMove');
+ const before=await exact(page);
+ await page.locator('#editorAdd').click();
+ assert.equal(await page.locator('#editorLibraryDialog #catalogue tr').count(),50);
+ assert.match(await page.locator('#browserStats').innerText(),/3,206/);
+ await page.locator('#browseMore').click();
+ assert.equal(await page.locator('#discoverPage').inputValue(),'2');
+ await page.locator('#discoverCards').click();
+ assert.equal(await page.locator('#discoverCardGrid article').count(),18);
+ await page.locator('#discoveryFilters summary').click();
+ await page.locator('#discoverGenre').selectOption('Tech House');
+ await page.locator('#discoverMaxBpm').fill('126');
+ await page.locator('#discoverMaxBpm').press('Tab');
+ await page.locator('#discoverSort').selectOption('title');
+ await page.locator('#discoverReverse').click();
+ assert.match(await page.locator('#discoverReverse').innerText(),/Descending/);
+ assert.equal(await exact(page),before);
+ await page.locator('#discoverClear').click();
+ await page.locator('#discoverList').click();
+ const signal=page.locator('#findTrack');
+ await signal.fill('Synthetic Current Signal');
+ assert.equal(await page.locator('#catalogue tr').count(),4);
+ // Use an unused recording if generation already selected a copy.
+ let added='2';
+ if(await page.locator('[data-add-track="2"]').isDisabled()){
+  added=await page.evaluate(()=>library.find(track=>Number(track.id)>40&&!addEligibility(track)).id);
+  await signal.fill('Synthetic Track '+added.padStart(5,'0'));
+ }
+ await page.locator('[data-add-track="'+added+'"]').click();
+ assert.ok(await page.locator('#addPosition option[value="0"]').isDisabled());
+ assert.ok(await page.locator('[data-recommended-position]').count()>0);
+ await page.keyboard.press('Escape');
+ assert.ok(await page.locator('#editorLibraryDialog').isVisible());
+ await page.locator('[data-add-track="'+added+'"]').click();
+ await page.locator('#addPosition').selectOption('1');
+ await page.locator('#confirmAdd').click();
+ assert.deepEqual((await ids(page)).slice(0,2),['1',added]);
+ assert.equal(await selected(page),added);
+ await page.locator('#editorSwap').click();
+ const suggested=await page.locator('#swapResults [data-use-track]').evaluateAll(buttons=>buttons.map(button=>button.dataset.useTrack));
+ assert.equal(suggested.length,12);
+ assert.ok(await page.evaluate(suggested=>{
+  const family=recordingKey(playlist[swapSlot]);
+  const keys=suggested.map(id=>recordingKey(library.find(track=>track.id===id)));
+  return new Set(keys).size===keys.length&&!keys.includes(family);
+ },suggested));
+ await page.locator('[data-swap-tab="manual"]').click();
+ assert.equal(await page.locator('#editorSwapLibraryHost #findTrack').count(),1);
+ const beforeSwap=await exact(page);
+ const saved=await reopenPortable(t,page,page.locator('#swapBackdrop [data-save-session]'));
+ assert.equal(await exact(saved),beforeSwap);
+ await nav(saved,'editor');
+ assert.ok(!await saved.locator('#swapBackdrop').isVisible());
+ await saved.locator('#editorAdd').click();
+ assert.equal(await saved.locator('#editorLibraryDialog #findTrack').count(),1);
+ await saved.close();
+ await signal.fill(added==='2'?'Synthetic Current Signal':'Synthetic Track '+added.padStart(5,'0'));
+ assert.match(await page.locator('[data-discover-track="'+added+'"]').getAttribute('title'),/Already at this position/);
+ if(added==='2')assert.match(await page.locator('[data-discover-track="4"]').getAttribute('title'),/Equivalent recording/);
+ await signal.fill('Synthetic Candidate Beam (Violet Remix)');
+ let replace=page.locator('[data-discover-track="25"]');
+ if(await replace.isDisabled()){
+  const title=await page.evaluate(id=>library.find(track=>track.id===id).title,suggested[0]);
+  await signal.fill(title);
+  replace=page.locator('[data-discover-track="'+suggested[0]+'"]');
+ }
+ const replacement=await replace.getAttribute('data-discover-track');
+ await replace.click();
+ assert.equal((await ids(page))[1],replacement);
+ assert.equal(await selected(page),replacement);
+ assert.match(await page.locator('[data-studio-id="'+replacement+'"] .editor-row-protection').innerText(),/Pinned/);
+ await more(page,'undoSwap');
+ assert.equal((await ids(page))[1],added);
+ const preRefresh=await exact(page);
+ await page.locator('#refreshOrder').click();
+ await page.waitForFunction(()=>!refreshBusy);
+ assert.equal((await ids(page))[0],'1');
+ await more(page,'restoreFullSet');
+ assert.equal(await exact(page),preRefresh);
+});
+
+test('laptop editor: 10000-track search, one-step and exact moves, stable navigation and anchored restore',async t=>{
+ const page=await open(t,1050,800,makeCatalog(10000));
+ await nav(page,'editor');
+ await noOverflow(page);
+ const original=await ids(page);
+ await page.locator('#editorAdd').click();
+ await page.locator('#findTrack').fill('Synthetic Track 10000');
+ assert.equal(await page.locator('#catalogue tr').count(),1);
+ const last=page.locator('[data-add-track="10000"]');
+ if(await last.isEnabled()){
+  await last.click();
+  await page.locator('[data-recommended-position]').first().click();
+  await page.locator('#confirmAdd').click();
+  assert.ok((await ids(page)).includes('10000'));
+  await page.locator('#undoOrder').click();
+ }else await page.locator('#editorLibraryDialog [data-editor-close]').click();
+ assert.deepEqual(await ids(page),original);
+ const id=original[7];
+ await select(page,id);
+ await page.locator('#editorProtection').click();
+ await page.locator('#studioLock').selectOption('keep');
+ await closeTrack(page);
+ assert.match(await page.locator('[data-studio-id="'+id+'"] .editor-row-protection').innerText(),/Keep Song/);
+ await page.locator('#editorMove').click();
+ await page.locator('#studioUp').click();
+ assert.equal((await ids(page))[6],id);
+ await page.locator('#studioPosition').selectOption('12');
+ assert.equal((await ids(page))[12],id);
+ await closeTrack(page);
+ const view=await page.evaluate(()=>captureStudioView());
+ assert.ok(view.scroll>0);
+ const unchanged=await exact(page);
+ await nav(page,'insights');
+ await nav(page,'build');
+ await nav(page,'editor');
+ assert.equal(await selected(page),id);
+ assert.equal(await page.locator('#studioList').evaluate(list=>list.scrollTop),view.scroll);
+ assert.equal(await exact(page),unchanged);
+ await page.locator('#editorTrackMore').click();
+ await page.locator('#studioRating').selectOption('8');
+ await page.locator('#suggestMoveNeighbors').click();
+ const families=await page.locator('#moveNeighborSuggestions [data-move-swap-id]').evaluateAll(buttons=>buttons.map(button=>[button.dataset.moveSwapSlot,recordingKey(library.find(track=>track.id===button.dataset.moveSwapId))].join(':')));
+ assert.ok(families.length>0);
+ assert.equal(new Set(families).size,families.length);
+ const before=await exact(page);
+ await page.locator('#reflowAroundMoved').click();
+ assert.equal((await ids(page))[12],id);
+ if(await page.locator('#editorTrackDialog').isVisible())await closeTrack(page);
+ await more(page,'restoreReflow');
+ assert.equal(await exact(page),before);
+ await page.locator('#appCompatibility').click();
+ assert.ok(await page.locator('#applicationCompatNotice').isVisible());
+ await page.locator('#applicationCompatNotice button').click();
+ assert.equal(await selected(page),id);
+ assert.equal(await exact(page),before);
+});
+
+test('mobile editor: touch reorder, contextual Remove, exact portable save and browser recovery',async t=>{
+ const page=await open(t,390,844,makeCatalog(3206));
+ await nav(page,'editor');
+ await noOverflow(page);
+ const original=await ids(page),id=original[2];
+ await select(page,id);
+ const source=await page.locator('[data-studio-id="'+id+'"] .studio-drag').boundingBox();
+ const destination=await page.locator('[data-studio-id="'+original[4]+'"] .studio-drag').boundingBox();
+ const input=await page.context().newCDPSession(page);
+ const point=rect=>({x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2)});
+ await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(source)]});
+ await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(destination)]});
+ await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ assert.equal((await ids(page))[4],id);
+ await page.locator('#editorTrackMore').click();
+ assert.ok(await page.locator('#studioRemove').isVisible());
+ await page.locator('#studioRemove').click();
+ assert.ok(!(await ids(page)).includes(id));
+ await closeTrack(page);
+ await page.locator('#undoOrder').click();
+ assert.equal((await ids(page))[4],id);
+ await select(page,id);
+ await page.locator('#editorProtection').click();
+ await page.locator('#studioLock').selectOption('position');
+ await closeTrack(page);
+ assert.match(await page.locator('[data-studio-id="'+id+'"] .editor-mobile-protection').innerText(),/Locked position/);
+ await page.locator('#editorMove').click();
+ assert.ok(await page.locator('#studioPosition').isDisabled());
+ await closeTrack(page);
+ await page.locator('#editorAdd').click();
+ assert.ok(await page.locator('#editorLibraryDialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
+ await page.locator('#editorLibraryDialog [data-editor-close]').click();
+ const wanted=await exact(page);
+ const saved=await reopenPortable(t,page,page.locator('#saveUpdatedHtml'));
+ assert.equal(await exact(saved),wanted);
+ await nav(saved,'editor');
+ assert.equal(await saved.locator('#editorToolbar').count(),1);
+ assert.equal(await saved.locator('#legacyDiscovery').count(),1);
+ assert.equal(await saved.locator('dialog[open]').count(),0);
+ await page.evaluate(()=>flushAutoSave());
+ await page.waitForFunction(()=>autoLastSaved&&!autoDirty&&!autoSaving);
+ await page.reload();
+ await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#resumeLastSession').click();
+ await page.waitForFunction(()=>!autoRecovering&&library.length===3206);
+ await nav(page,'editor');
+ assert.equal(await exact(page),wanted);
+});

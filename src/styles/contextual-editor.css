@@ -1,0 +1,137 @@
+/* The four-screen editor gives the track list its own stable scroll area. */
+#editorToolbar,#editorSetSummary,#editorTrackBar,.editor-row-protection,.editor-mobile-protection{display:none}
+.application-active #application-editor:not([hidden]){
+ display:flex;
+ flex-direction:column;
+ overflow:hidden;
+ padding-top:18px;
+ padding-bottom:14px;
+}
+.application-active #studioWorkspace,
+.application-active #studioWorkspace .studio-center,
+.application-active #studioWorkspace .studio-order{
+ display:flex;
+ flex:1;
+ flex-direction:column;
+ min-height:0;
+ min-width:0;
+}
+.application-active #studioWorkspace .studio-order{padding:10px 12px}
+.application-active #studioWorkspace .studio-heading{margin:0 0 10px;align-items:center}
+.application-active #studioWorkspace .studio-heading .eyebrow,
+.application-active #studioMode,
+.application-active .studio-order-tools,
+.application-active .studio-history,
+.application-active .studio-help,
+.application-active .studio-footer{display:none}
+.application-active #editorSetSummary{display:block;margin:4px 0;color:#b9b7c6;font-size:13px}
+.application-active #studioList{
+ flex:1 1 0;
+ min-height:0;
+ height:auto!important;
+ overscroll-behavior:contain;
+}
+.application-active #studioList thead{position:sticky;top:0;z-index:1}
+.application-active #studioTracks [data-studio-lock],
+.application-active .studio-select>.must-play-badge{display:none}
+.application-active #editorToolbar{
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ gap:7px;
+ margin:0 0 9px;
+}
+.application-active #editorTrackBar:not([hidden]){
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:9px 0 0;
+}
+.editor-selection{min-width:0}
+.editor-selection strong,.editor-selection span{display:block;overflow-wrap:anywhere}
+.editor-selection span{color:#b9b7c6;font-size:12px;margin-top:3px}
+.editor-track-actions,.editor-secondary-actions{display:flex;flex-wrap:wrap;gap:6px}
+.editor-track-actions .button{white-space:nowrap}
+.application-active .editor-row-protection{display:flex;flex-wrap:wrap;gap:4px}
+.editor-protection-badge{display:inline-block;padding:2px 6px;border:1px solid #514866;border-radius:5px;color:#d8cbff;font-size:11px}
+.application-active #studioWorkspace .studio-table th:nth-child(5){width:145px}
+.application-active #studioActionStatus,.application-active #notify,.application-active #refreshResultOrder{
+ flex:none;
+ max-height:3.4em;
+ overflow:auto;
+ margin:4px 0 0;
+ font-size:12px;
+}
+.editor-dialog{
+ box-sizing:border-box;
+ width:min(620px,calc(100vw - 24px));
+ max-height:calc(100dvh - 28px);
+ overflow:auto;
+ padding:16px;
+ border:1px solid #514866;
+ border-radius:12px;
+ background:#181a22;
+ color:#f3f2f6;
+}
+.editor-dialog::backdrop{background:rgba(0,0,0,.7)}
+.editor-dialog>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.editor-dialog>header h2{font-size:19px;margin:0}
+.editor-dialog .button{min-height:40px}
+.application-active #editorTrackDialog #studioInspector{
+ position:static;
+ display:block;
+ width:auto;
+ max-height:none;
+ padding:0;
+ border:0;
+ box-shadow:none;
+ background:transparent;
+ overflow:visible;
+}
+#editorTrackDialog #studioCloseEditor,
+#editorTrackDialog #studioSwap,
+#editorTrackDialog #studioRemove,
+#editorTrackDialog #studioTrackIndex{display:none}
+#editorTrackDialog #studioTrackTitle{font-size:17px}
+#editorTrackDialog #studioTrackContent>p{margin:5px 0}
+#editorTrackDialog #studioTrackFacts{font-size:12px;color:#b9b7c6}
+#editorTrackDialog .studio-editor-actions{margin:10px 0}
+#editorTrackDialog[data-track-tool=move] :is(.studio-rating-controls,.studio-protection-controls,#studioUnpin,#studioArrangement),
+#editorTrackDialog[data-track-tool=protection] :is(.studio-rating-controls,.studio-position-controls,.studio-editor-actions,#studioArrangement),
+#editorTrackDialog[data-track-tool=more] :is(.studio-protection-controls,.studio-position-controls,#studioUp,#studioDown,#studioUnpin){display:none}
+#editorTrackDialog[data-track-tool=more] .studio-editor-actions{margin:0}
+#editorTrackNotice{color:#d3c4fa;font-size:13px}
+#editorSetDialog #studioSetTools>summary{display:none}
+#editorLibraryDialog{width:min(1000px,calc(100vw - 24px))}
+.application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #legacyDiscovery{
+ margin:0;
+ padding:0;
+ border:0;
+ background:transparent;
+}
+.application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) :is(.discovery-heading,.discover-source){display:none}
+.application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #discoverViewport{
+ height:min(45dvh,420px)!important;
+ min-height:140px;
+}
+#editorSwapLibraryHost:not([hidden]){margin:10px 0}
+#discoveryFilters>summary{margin:6px 0;cursor:pointer}
+.application-compat #discoveryFilters>summary{display:none}
+@media(max-width:800px){
+ .application-active #application-editor:not([hidden]){padding:10px 8px}
+ .application-active #studioWorkspace .studio-order{padding:8px}
+ .application-active #studioWorkspace .studio-heading h1{font-size:20px;overflow-wrap:anywhere}
+ .application-active #studioWorkspace .studio-heading .button{padding:6px 8px;font-size:12px}
+ .application-active #studioWorkspace .studio-table :is(th,td):nth-child(5){display:none}
+ .application-active .studio-select .editor-mobile-protection{display:flex;flex-wrap:wrap;gap:4px}
+ .application-active .studio-select .editor-mobile-protection:empty{display:none}
+ .application-active #editorTrackBar:not([hidden]){align-items:stretch;flex-direction:column;gap:6px}
+ .editor-track-actions .button,#editorToolbar .button{min-height:38px;padding:6px 8px;font-size:12px}
+ #editorTrackBar #editorRemove{display:none}
+ #editorTrackDialog[data-track-tool=more] #studioRemove{display:inline-flex}
+ .editor-selection span{font-size:11px}
+ #editorLibraryDialog .discovery-resultbar{align-items:flex-start}
+ .application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #discoverTable{min-width:0;width:100%}
+ .application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #discoverTable :is(th,td):nth-child(3){display:none}
+}
