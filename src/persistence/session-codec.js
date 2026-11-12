@@ -22,10 +22,11 @@ function validateFrame(frame,items){
  validateSavedControls({...c,savedPlaylist:frame.playlist});
  validateSavedPrefs({artists:c.preferredArtists,influence:c.influence,feature:c.featureArtists,manualStyles:c.manualStyles});
  // Versioned frames must be complete, unlike legacy partial controls.
- for(const k of Object.keys(cfg))if(!['mustPlay','mustPlayDraft'].includes(k)&&!Object.hasOwn(c,k))throw Error('Incomplete saved setting: '+k);
+ for(const k of Object.keys(cfg))if(!['mustPlay','mustPlayDraft','setName','buildDraft'].includes(k)&&!Object.hasOwn(c,k))throw Error('Incomplete saved setting: '+k);
  if(c.manualOrder!==null&&JSON.stringify(c.manualOrder)!==JSON.stringify(frame.playlist))throw Error('Saved manual order and selected tracks disagree.');
  reconcileReferences(items,items,{...c,savedPlaylist:frame.playlist});
  validateMustPlayFrame(c,frame.playlist,items);
+ if(c.buildDraft&&c.buildDraft.collection!==collectionScope(items))throw Error('Saved Build draft collection mismatch.');
 }
 function historyReferences(history,items){
  if(!history||typeof history!=='object'||Array.isArray(history))throw Error('Invalid editing history.');
@@ -101,6 +102,8 @@ function applyPortableSession(payload,replaceCatalog=false){
  validateSessionPayload(payload);
  if(!replaceCatalog){
   if(payload.session){
+   const draft=payload.session.frame.cfg.buildDraft;
+   if(draft&&draft.collection!==collectionScope())throw Error('Pending Build draft belongs to another collection. Open the saved HTML directly to resume it.');
    const h=historyReferences(payload.session.history,payload.library);
    reconcileReferences(payload.library,library,{...payload.session.frame.cfg,savedPlaylist:[...new Set([...payload.session.frame.playlist,...h])]});
   }

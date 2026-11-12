@@ -6,6 +6,8 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
   const scope=confirmedUpdate?collectionScope():(globalThis.crypto?.randomUUID?.()||'collection-'+Date.now()+'-'+Math.random().toString(36).slice(2));
   const candidate=newLibrary.map(t=>({...t,sourceId:t.id,collectionId:scope}));
   if(!confirmedUpdate){
+   delete cfg.buildDraft;
+   delete cfg.setName;
    cfg.mustPlayDraft=null;cfg.mustPlay=[];cfg.pins=[];cfg.locks=[];cfg.manualOrder=null;cfg.energyRatings={};cfg.refreshAvoid=[];cfg.refreshHistory=[];
   }
   library=candidate;libraryInfo={...info,collectionId:scope,identityVersion:1};

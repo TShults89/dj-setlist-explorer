@@ -7,15 +7,19 @@ function loadPrefs(){
   validateSavedPrefs(prefs);Object.assign(cfg,{preferredArtists:prefs.artists,influence:prefs.influence,featureArtists:prefs.feature,manualStyles:prefs.manualStyles});
  }catch(err){persistenceNotice('Browser artist preferences unavailable or invalid; defaults retained. Save HTML to retain settings.');}
 }
-function downloadPrefs(){let s=JSON.stringify({preferredArtists:cfg.preferredArtists,influence:cfg.influence,featurePreferredArtists:cfg.featureArtists,manualStyles:cfg.manualStyles},null,2),url=URL.createObjectURL(new Blob([s],{type:'application/json'})),a=document.createElement('a');a.download='DJ_Artist_Preferences.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
+function downloadPrefs(settings=cfg){let s=JSON.stringify({preferredArtists:settings.preferredArtists,influence:settings.influence,featurePreferredArtists:settings.featureArtists,manualStyles:settings.manualStyles},null,2),url=URL.createObjectURL(new Blob([s],{type:'application/json'})),a=document.createElement('a');a.download='DJ_Artist_Preferences.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),500);}
+function parsePreferenceFile(text){
+ const raw=JSON.parse(text);
+ const prefs={artists:raw.preferredArtists,influence:raw.influence??75,feature:raw.featurePreferredArtists??true,manualStyles:raw.manualStyles??{}};
+ validateSavedPrefs(prefs);
+ return {preferredArtists:prefs.artists,influence:prefs.influence,featureArtists:prefs.feature,manualStyles:prefs.manualStyles};
+}
 function loadPreferenceFile(file){
  if(!file)return;
  const reader=new FileReader();reader.onload=()=>{
   try{
-   const raw=JSON.parse(reader.result);
-   const prefs={artists:raw.preferredArtists,influence:raw.influence??75,feature:raw.featurePreferredArtists??true,manualStyles:raw.manualStyles??{}};
-   validateSavedPrefs(prefs);
-   sessionTransaction(()=>{cfg.preferredArtists=prefs.artists;cfg.influence=prefs.influence;cfg.featureArtists=prefs.feature;cfg.manualStyles=prefs.manualStyles;syncSessionControls();updateAndRender();});
+   const prefs=parsePreferenceFile(reader.result);
+   sessionTransaction(()=>{Object.assign(cfg,prefs);syncSessionControls();updateAndRender();});
    savePrefs();document.querySelector('#notify').textContent='Preferences loaded.';
   }catch(err){document.querySelector('#notify').textContent='Could not load preferences: '+err.message+'. Current preferences unchanged.';}
  };reader.onerror=()=>{document.querySelector('#notify').textContent='Could not read preferences file.';};reader.readAsText(file);

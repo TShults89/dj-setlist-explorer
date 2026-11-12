@@ -22,6 +22,8 @@ function validateSavedControls(c){
    if(k==='locks'&&(!['keep','position'].includes(v.mode)||(v.slot!=null&&(!Number.isInteger(v.slot)||v.slot<0||v.slot>119))))throw Error('Invalid saved lock.');
   }
  }
+ if(Object.hasOwn(out,'setName'))validateSetName(out.setName);
+ if(Object.hasOwn(out,'buildDraft'))validateBuildDraft(out.buildDraft);
  if(out.mustPlayDraft!=null)validateMustPlay(out.mustPlayDraft);
  if(out.mustPlay!=null)validateMustPlay(out.mustPlay);
  if(Object.hasOwn(out,'mustPlay')&&out.mustPlay===null)throw Error('Invalid Must-Play selections.');

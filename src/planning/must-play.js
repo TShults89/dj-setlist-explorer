@@ -50,11 +50,11 @@ function mergeMustPlayRequests(requests){
  }
  return result;
 }
-function mustPlayEligibility(track){
+function mustPlayEligibility(track,settings=cfg){
  if(!track)return 'Track is missing from this collection.';
  if(!Number.isFinite(track.bpm)||track.bpm<=0)return 'A usable BPM is required.';
- if(track.stream&&!cfg.allowStreams)return 'Apple Music references are excluded.';
- if((track.sample||track.seconds<100)&&!cfg.allowSamples)return 'Short / sampler tracks are excluded.';
+ if(track.stream&&!settings.allowStreams)return 'Apple Music references are excluded.';
+ if((track.sample||track.seconds<100)&&!settings.allowSamples)return 'Short / sampler tracks are excluded.';
  return '';
 }
 function changeMustPlay(list){const changed=runEditorCommand(()=>{
