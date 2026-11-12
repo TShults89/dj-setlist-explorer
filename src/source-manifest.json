@@ -13,7 +13,8 @@
     "styles/must-play.css",
     "styles/final-integration.css",
     "styles/application-shell.css",
-    "styles/build-screen.css"
+    "styles/build-screen.css",
+    "styles/contextual-editor.css"
   ],
   "scripts": [
     "state/session.js",
@@ -66,6 +67,7 @@
     "ui/final-integration.js",
     "state/build-draft.js",
     "ui/build-screen.js",
+    "ui/contextual-editor.js",
     "ui/application-shell.js",
     "ui/startup.js"
   ]

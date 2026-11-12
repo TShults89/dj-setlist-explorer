@@ -23,7 +23,12 @@ function restoreStudioView(view,focus=true){
  if(el?.getClientRects().length)el.focus({preventScroll:true});}
 }
 function fitStudioList(){if(!studioReady)return;const list=document.getElementById('studioList');if(innerWidth>800){const rest=list.parentElement.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom;list.style.height=Math.max(170,innerHeight-(list.getBoundingClientRect().top+window.scrollY)-rest-24)+'px';}else list.style.height='';}
-function studioAfterMove(id){document.getElementById('studioArrangement').open=true;studioSelectedId=String(id);renderStudio();renderBrowser();}
+function studioAfterMove(id){
+ document.getElementById('studioArrangement').open=true;
+ studioSelectedId=String(id);
+ renderStudio();renderBrowser();
+ if(document.body.classList.contains('application-active')&&typeof editorExperience!=='undefined')editorExperience?.revealSelected();
+}
 function renderStudio(){
  if(!studioReady)return;
  const view=captureStudioView(),byId=new Map(playlist.map((t,i)=>[String(t.id),{t,i}]));
@@ -38,7 +43,11 @@ function renderStudio(){
  el('studioEmpty').hidden=playlist.length>0;el('undoOrder').disabled=!manualUndo.length;el('undoSwap').disabled=!swapUndo.length;
  const body=el('studioTracks'),existing=new Map([...body.rows].map(row=>[row.dataset.studioId,row]));const rows=playlist.map((t,i)=>{
  const id=String(t.id),lock=selectedLock(id),explicit=explicitSelectedLock(id),required=(cfg.mustPlay||[]).some(v=>v.id===id),pin=pinSnapshot().some(p=>p.id===id),label=pin?'Pinned replacement':lock?.mode==='position'?'Position locked':lock?'Kept song':'Replaceable';
- const content=`<td><span class="studio-drag" aria-label="Drag track ${i+1}">⠿${i+1}</span><small>${stamp(cfg.duration*i/Math.max(1,playlist.length))}</small></td><td><button type="button" class="studio-select" data-studio-select="${escapeHTML(id)}" aria-label="Edit ${escapeHTML(t.title)}"><strong>${escapeHTML(t.title)}</strong><span>${escapeHTML(t.artist||'Artist not provided')}</span>${required?'<span class="must-play-badge">Must-Play'+(lock?.mode==='position'?' · fixed':' · can move')+'</span>':''}<span class="studio-mobile-facts">${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'?')}</span></button></td><td>${t.bpm}</td><td><span class="tag">${escapeHTML(camel(t.key)||t.key||'—')}</span></td><td><select data-studio-lock="${escapeHTML(id)}" aria-label="Protection for ${escapeHTML(t.title)}" title="${label}"><option value="none" ${!explicit?'selected':''}>${required?'No extra lock':'Replaceable'}</option><option value="keep" ${explicit?.mode==='keep'?'selected':''}>Keep Song</option><option value="position" ${explicit?.mode==='position'?'selected':''}>${pin?'Pinned · slot':'Lock Position'}</option></select></td>`;
+ const badges=[
+  required?'Must-Play'+(lock?.mustPlay&&lock.mode==='position'?' · fixed':''):'',
+  pin?'Pinned':explicit?.mode==='position'?'Locked position':explicit?.mode==='keep'?'Keep Song':''
+ ].filter(Boolean).map(label=>'<span class="editor-protection-badge">'+label+'</span>').join('');
+ const content=`<td><span class="studio-drag" aria-label="Drag track ${i+1}">⠿${i+1}</span><small>${stamp(cfg.duration*i/Math.max(1,playlist.length))}</small></td><td><button type="button" class="studio-select" data-studio-select="${escapeHTML(id)}" aria-label="Edit ${escapeHTML(t.title)}"><strong>${escapeHTML(t.title)}</strong><span>${escapeHTML(t.artist||'Artist not provided')}</span>${required?'<span class="must-play-badge">Must-Play'+(lock?.mode==='position'?' · fixed':' · can move')+'</span>':''}<span class="editor-mobile-protection">${badges}</span><span class="studio-mobile-facts">${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'?')}</span></button></td><td>${t.bpm}</td><td><span class="tag">${escapeHTML(camel(t.key)||t.key||'—')}</span></td><td><div class="editor-row-protection">${badges}</div><select data-studio-lock="${escapeHTML(id)}" aria-label="Protection for ${escapeHTML(t.title)}" title="${label}"><option value="none" ${!explicit?'selected':''}>${required?'No extra lock':'Replaceable'}</option><option value="keep" ${explicit?.mode==='keep'?'selected':''}>Keep Song</option><option value="position" ${explicit?.mode==='position'?'selected':''}>${pin?'Pinned · slot':'Lock Position'}</option></select></td>`;
  const row=existing.get(id)||document.createElement('tr');row.dataset.studioId=id;row.dataset.rowSlot=String(i);row.draggable=true;
  if(studioRowContent.get(row)!==content){row.innerHTML=content;studioRowContent.set(row,content);}
  row.classList.toggle('studio-selected',id===studioSelectedId);row.setAttribute('aria-selected',String(id===studioSelectedId));row.querySelector('[data-studio-select]').setAttribute('aria-pressed',String(id===studioSelectedId));return row;
@@ -50,12 +59,14 @@ function renderStudio(){
  text('studioTrackIndex',i<0?'SELECTED / LIBRARY TRACK':'SELECTED / TRACK '+(i+1));text('studioTrackTitle',t.title);text('studioTrackArtist',t.artist||'Artist not provided');text('studioTrackFacts',t.bpm+' BPM · '+(camel(t.key)||t.key||'Unknown key')+' · '+energyGuess(t).toFixed(1)+' energy');
  const rating=el('studioRating');rating.replaceChildren(...['auto',1,2,3,4,5,6,7,8,9,10].map(value=>{const o=document.createElement('option');o.value=value;o.textContent=value==='auto'?'Metadata estimate':value+' / 10';return o;}));rating.value=energyIsRated(t)?cfg.energyRatings[String(t.id)]:'auto';el('studioLock').value=explicit?.mode||'none';el('studioLock').disabled=i<0;el('studioLock').options[0].textContent=required?'No additional lock':'Replaceable';el('studioRequiredEdit').hidden=!required;
  text('studioProtectionHelp',i<0?'This track is no longer in the running order. Your library rating is retained. Select a set track to move, lock or replace it; Keep Song protects membership during reselection.':required?'Must-Play retains this exact track. Change its placement or remove its requirement in Configure → Must-Play Tracks. The protection selector controls additional locks independently.':pin?'This replacement is pinned at track #'+(i+1)+'. Choose Keep Song to let it move, or Replaceable to allow refresh to replace it.':lock?.mode==='position'?'This exact track stays at #'+(i+1)+'. Unlock before shifting its slot.':lock?'This identity stays in your set; refresh may move it to fit.':'Refresh can replace this song. Keep Song retains identity; Lock Position retains the exact slot.');
- el('studioUp').disabled=i<=0;el('studioDown').disabled=i<0||i===playlist.length-1;el('studioRemove').disabled=i<0||!!lock||playlist.length<=2;el('studioSwap').disabled=i<0||!!lock;el('studioSwap').title=required?'Remove the Must-Play requirement in Configure before swapping this track':lock?'Choose Replaceable before swapping this protected track':'Choose a replacement; your selection becomes pinned at this slot';
+ const fixed=document.body.classList.contains('application-active')&&lock?.mode==='position';
+ el('studioUp').disabled=i<=0||fixed;el('studioDown').disabled=i<0||i===playlist.length-1||fixed;el('studioRemove').disabled=i<0||!!lock||playlist.length<=2;el('studioSwap').disabled=i<0||!!lock;el('studioSwap').title=required?'Remove the Must-Play requirement in Configure before swapping this track':lock?'Choose Replaceable before swapping this protected track':'Choose a replacement; your selection becomes pinned at this slot';
  }else text('studioTrackTitle','Select a track');
  // Preserve view offsets and focus without undoing a newly chosen identity.
  restoreStudioView({...view,discovery:null,id:studioSelectedId,index:studioSelectedIndex});
  renderStudioArrangement();
  if(typeof renderMustPlay==='function')renderMustPlay();
+ if(typeof editorExperience!=='undefined')editorExperience?.render();
 }
 function initializeStudio(){
  if(!document.getElementById('studioTracks'))return;studioReady=true;
@@ -73,17 +84,24 @@ function initializeStudio(){
  on('studioLock','change',e=>command(()=>setSongLock(studioSelectedId,e.target.value)));
  on('studioRating','change',e=>command(()=>setTrackEnergy(studioSelectedId,e.target.value)));
  on('studioSwap','click',()=>{if(index()>=0)openSwapPicker(index());});
- on('studioRemove','click',()=>command(()=>removeTrack(index())));
+ on('studioRemove','click',()=>command(()=>{
+  const at=index();
+  if(removeTrack(at)&&document.body.classList.contains('application-active')){
+   studioSelectedId=String(playlist[Math.min(at,playlist.length-1)].id);
+   renderStudio();
+   if(typeof editorExperience!=='undefined')editorExperience?.revealSelected();
+  }
+ }));
  on('studioUp','click',()=>command(()=>moveTrack(index(),index()-1)));on('studioDown','click',()=>command(()=>moveTrack(index(),index()+1)));
 
 
  on('studioProfile','change',e=>changeSettings(()=>{cfg.profile=e.target.value;}));
  on('studioFullChart','click',()=>{document.body.classList.add('studio-chart-detail');document.body.classList.remove('studio-energy-closed');el('studioToggleEnergy').setAttribute('aria-expanded','true');el('studioToggleEnergy').textContent='Collapse curve';document.getElementById('studioEnergy').scrollIntoView({block:'start'});fitStudioList();});
  on('studioToggleEnergy','click',()=>{const closed=document.body.classList.toggle('studio-energy-closed');el('studioToggleEnergy').setAttribute('aria-expanded',String(!closed));el('studioToggleEnergy').textContent=closed?'Show curve':'Collapse curve';fitStudioList();});
- const closeEditor=()=>{document.body.classList.remove('studio-editor-open');[...document.querySelectorAll('[data-studio-select]')].find(e=>e.dataset.studioSelect===studioSelectedId)?.focus({preventScroll:true});};
+ const closeEditor=()=>{document.body.classList.remove('studio-editor-open');if(typeof editorExperience!=='undefined')editorExperience?.render();[...document.querySelectorAll('[data-studio-select]')].find(e=>e.dataset.studioSelect===studioSelectedId)?.focus({preventScroll:true});};
  on('studioCloseEditor','click',closeEditor);on('studioOpenEditor','click',()=>{document.body.classList.add('studio-editor-open');el('studioRating').focus({preventScroll:true});});
  on('studioConfigure','click',()=>{document.body.classList.add('studio-direction-open');el('dur').focus({preventScroll:true});});on('studioCloseDirection','click',()=>{document.body.classList.remove('studio-direction-open');el('studioConfigure').focus({preventScroll:true});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('swapBackdrop').hidden&&document.getElementById('addBackdrop').hidden){if(document.body.classList.contains('studio-direction-open'))el('studioCloseDirection').click();else if(document.body.classList.contains('studio-editor-open'))closeEditor();}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]')&&document.getElementById('swapBackdrop').hidden&&document.getElementById('addBackdrop').hidden){if(document.body.classList.contains('studio-direction-open'))el('studioCloseDirection').click();else if(document.body.classList.contains('studio-editor-open'))closeEditor();}});
  document.querySelectorAll('.studio-nav a').forEach(a=>a.addEventListener('click',()=>{document.body.classList.remove('studio-editor-open','studio-direction-open');document.querySelectorAll('.studio-nav a').forEach(other=>other.removeAttribute('aria-current'));a.setAttribute('aria-current','page');if(a.getAttribute('href')==='#studioDirection'){document.body.classList.add('studio-direction-open');el('dur').focus({preventScroll:true});}}));
  document.querySelectorAll('#studioWorkspace a[href^="#"]').forEach(a=>a.addEventListener('click',()=>{document.body.classList.remove('studio-editor-open','studio-direction-open');}));
  let dragged=null;

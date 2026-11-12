@@ -40,8 +40,28 @@ for(const engine of engines){
   for(const profile of Object.keys(golden))for(const duration of [60,90,120]){await page.locator('#studioProfile').selectOption(profile);await page.locator(`#presets [data-dur="${duration}"]`).click();assert.ok(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size===playlist.length&&playlist.length===Math.round(cfg.duration/cfg.interval)));}
  });
  test('platform '+engine+': 10000-track discovery, mobile keyboard editing and older sealed sessions remain offline',async t=>{
-  const page=await open(t,engine,390);await importTracks(page,makeCatalog(10000));await page.locator('#findTrack').fill('Track 09999');assert.equal(await page.locator('#catalogue tr').count(),1);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.locator('.studio-nav a[href="#studioWorkspace"]').click();const id=await page.evaluate(()=>playlist[3].id);await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioPosition').selectOption('5');await page.locator('#studioLock').selectOption('keep');await page.keyboard.press('Escape');assert.ok(await page.locator(`[data-studio-select="${id}"]`).evaluate(e=>e===document.activeElement));
+  const page=await open(t,engine,390);await importTracks(page,makeCatalog(10000));
+  await page.locator('#applicationCompatNotice button').click();
+  await page.locator('#editorAdd').click();
+  await page.locator('#findTrack').fill('Track 09999');
+  assert.equal(await page.locator('#editorLibraryDialog #catalogue tr').count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement.id==='editorAdd');
+  const id=await page.evaluate(()=>playlist[3].id);
+  const track=page.locator(`[data-studio-select="${id}"]`);
+  await track.click();
+  await page.locator('#editorMove').click();
+  await page.locator('#studioPosition').selectOption('5');
+  await page.keyboard.press('Escape');
+  await page.locator('#editorProtection').click();
+  await page.locator('#studioLock').selectOption('keep');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>playlist[5].id),id);
+  assert.ok(await page.evaluate(id=>explicitSelectedLock(id)?.mode==='keep',id));
+  await page.waitForFunction(()=>!document.getElementById('editorTrackDialog').open);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(id=>document.activeElement.dataset.studioSelect===id,id);
   const target=await save(t,page),saved=await page.context().newPage();await saved.goto(target);await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');assert.deepEqual(await saved.evaluate(()=>playlist.map(t=>t.id)),await page.evaluate(()=>playlist.map(t=>t.id)));
   const old=await page.evaluate(async()=>{const p=payloadFromSession();function strip(v){if(v&&typeof v==='object'){delete v.mustPlay;delete v.mustPlayDraft;Object.values(v).forEach(strip);}}strip(p);return sealSessionPayload(p);});await page.evaluate(async p=>{await verifySessionIntegrity(p);sessionTransaction(()=>applyPortableSession(p,true));},old);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
  });

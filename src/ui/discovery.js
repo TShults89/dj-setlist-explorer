@@ -4,14 +4,18 @@ let discoveryView={genre:'',availability:'all',min:'',max:'',sort:'library',reve
 const discoverySearchCache=new WeakMap(),discoveryCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 function captureDiscoveryView(){if(!discoveryReady)return null;return {...discoveryView,query:document.getElementById('findTrack').value,scroll:document.getElementById('discoverViewport').scrollTop};}
 function restoreDiscoveryView(view){if(!discoveryReady||!view)return;discoveryView={...view};document.getElementById('findTrack').value=view.query;renderBrowser();document.getElementById('discoverViewport').scrollTop=view.scroll;}
+function focusedDiscoveryMode(){
+ return typeof editorExperience==='undefined'?'':editorExperience?.discoveryMode||'';
+}
 function discoveryMatches(){
  const el=id=>document.getElementById(id),query=el('findTrack').value.trim().toLowerCase(),v=discoveryView;
  const min=v.min===''?null:Number(v.min),max=v.max===''?null:Number(v.max);
  if((min!==null&&(!Number.isFinite(min)||min<0||min>400))||(max!==null&&(!Number.isFinite(max)||max<0||max>400))||(min!==null&&max!==null&&min>max))return {tracks:[],error:'Enter BPM bounds from 0 to 400, with minimum no greater than maximum.'};
  const pool=new Set(lastPool.map(t=>String(t.id)));
+ const eligibility=focusedDiscoveryMode()==='swap'?track=>swapEligibility(track,swapSlot):addEligibility;
  const tracks=library.filter(t=>{let text=discoverySearchCache.get(t);if(text===undefined){text=[t.title,t.artist,t.genre,t.key,camel(t.key),t.bpm,t.id].join(' ').toLowerCase();discoverySearchCache.set(t,text);}
  return (!query||text.includes(query))&&(!v.genre||t.genre===v.genre)&&(min===null||t.bpm>=min)&&(max===null||t.bpm<=max)&&
- (v.availability==='all'||v.availability==='eligible'&&pool.has(String(t.id))||v.availability==='excluded'&&!pool.has(String(t.id))||v.availability==='addable'&&!addEligibility(t));
+ (v.availability==='all'||v.availability==='eligible'&&pool.has(String(t.id))||v.availability==='excluded'&&!pool.has(String(t.id))||v.availability==='addable'&&!eligibility(t));
  });
  if(v.sort!=='library')tracks.sort((a,b)=>{let result=v.sort==='bpm'?a.bpm-b.bpm:discoveryCollator.compare(v.sort==='key'?(camel(a.key)||a.key||''):a[v.sort]||'',v.sort==='key'?(camel(b.key)||b.key||''):b[v.sort]||'');return (result||discoveryCollator.compare(String(a.id),String(b.id)))*(v.reverse?-1:1);});
  else if(v.reverse)tracks.reverse();return {tracks,error:''};
@@ -32,16 +36,32 @@ function renderBrowser(){
  el('discoverPage').value=v.page+1;el('discoverPage').max=pages;el('discoverPages').textContent='of '+pages;el('discoverPrevious').disabled=v.page===0;el('browseMore').disabled=v.page>=pages-1;
  el('discoverTable').hidden=v.mode!=='list';el('discoverCardGrid').hidden=v.mode!=='cards';el('discoverList').setAttribute('aria-pressed',String(v.mode==='list'));el('discoverCards').setAttribute('aria-pressed',String(v.mode==='cards'));
  const action=t=>{const reason=addEligibility(t),id=escapeHTML(String(t.id));return `<button type="button" class="button ${reason?'':'primary'}" data-add-track="${id}" ${reason?'disabled':''} title="${escapeHTML(reason||'Choose a position using neighboring-track guidance')}" aria-label="${escapeHTML(reason||'Add to Set')}: ${escapeHTML(t.title)}">${reason==='Already in set'?'In set':'Add to Set'}</button>${reason?'<details class="discover-transition"><summary>'+escapeHTML(reason==='Already in set'?reason:'Why unavailable?')+'</summary><small>'+escapeHTML(reason)+'</small></details>':''}`;};
- const swapAction=t=>{const reason=studioSelectedId==null?'Select a set track to replace':!playlist.some(p=>String(p.id)===studioSelectedId)?'Selected record is not in the running order':swapEligibility(t,playlist.findIndex(p=>String(p.id)===studioSelectedId));const detail=!reason?swapReason(t,playlist.findIndex(p=>String(p.id)===studioSelectedId),swapMetric(t,playlist.findIndex(p=>String(p.id)===studioSelectedId))):reason;return `<button type="button" class="button discover-swap" data-discover-action="swap" data-discover-track="${escapeHTML(String(t.id))}" ${reason?'disabled':''} title="${escapeHTML(reason||'Replace the selected song and pin this exact slot')}" aria-label="Replace selected song with ${escapeHTML(t.title)}">Replace & pin</button><details class="discover-transition"><summary>Transition fit / availability</summary><small>${escapeHTML(detail)}</small></details>`;};
+ const mode=focusedDiscoveryMode();
+ const selectedIndex=playlist.findIndex(track=>String(track.id)===studioSelectedId);
+ const targetIndex=mode==='swap'?swapSlot:selectedIndex;
+ const swapAction=t=>{
+  const reason=targetIndex<0||targetIndex==null?'Select a set track to replace':swapEligibility(t,targetIndex);
+  const detail=reason||swapReason(t,targetIndex,swapMetric(t,targetIndex));
+  return `<button type="button" class="button discover-swap" data-discover-action="swap" data-discover-track="${escapeHTML(String(t.id))}" ${reason?'disabled':''} title="${escapeHTML(reason||'Replace the song and pin this exact slot')}" aria-label="Replace selected song with ${escapeHTML(t.title)}">Replace &amp; pin</button><details class="discover-transition"><summary>Transition fit / availability</summary><small>${escapeHTML(detail)}</small></details>`;
+ };
+ const actions=track=>mode==='add'?action(track):mode==='swap'?swapAction(track):action(track)+swapAction(track);
  const status=t=>`${pool.has(String(t.id))?'In generation pool':'Outside generation pool'} · ${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}`;
- el('catalogue').innerHTML=v.mode==='list'?visible.map(t=>`<tr data-discovery-id="${escapeHTML(String(t.id))}"><td><strong>${escapeHTML(t.title)}</strong><span class="artist">${escapeHTML(t.artist||'Artist not provided')}</span><small>${escapeHTML(String(t.id))}</small></td><td>${t.bpm||'—'} BPM<br>${escapeHTML(camel(t.key)||t.key||'Unknown key')}</td><td>${escapeHTML(t.genre||'Unlabeled')}<small>${escapeHTML(status(t))}</small></td><td><div class="discover-actions">${action(t)}${swapAction(t)}</div></td></tr>`).join(''):'';
- el('discoverCardGrid').innerHTML=v.mode==='cards'?visible.map(t=>`<article class="discover-card" data-discovery-id="${escapeHTML(String(t.id))}"><div class="discover-art" aria-hidden="true">∿</div><h3>${escapeHTML(t.title)}</h3><p>${escapeHTML(t.artist||'Artist not provided')}</p><small>${escapeHTML(String(t.id))} · ${t.bpm||'—'} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</small><small>${escapeHTML(t.genre||'Unlabeled')} · ${escapeHTML(status(t))}</small><div class="discover-actions">${action(t)}${swapAction(t)}</div></article>`).join(''):'';
+ el('catalogue').innerHTML=v.mode==='list'?visible.map(t=>`<tr data-discovery-id="${escapeHTML(String(t.id))}"><td><strong>${escapeHTML(t.title)}</strong><span class="artist">${escapeHTML(t.artist||'Artist not provided')}</span><small>${escapeHTML(String(t.id))}</small></td><td>${t.bpm||'—'} BPM<br>${escapeHTML(camel(t.key)||t.key||'Unknown key')}</td><td>${escapeHTML(t.genre||'Unlabeled')}<small>${escapeHTML(status(t))}</small></td><td><div class="discover-actions">${actions(t)}</div></td></tr>`).join(''):'';
+ el('discoverCardGrid').innerHTML=v.mode==='cards'?visible.map(t=>`<article class="discover-card" data-discovery-id="${escapeHTML(String(t.id))}"><div class="discover-art" aria-hidden="true">∿</div><h3>${escapeHTML(t.title)}</h3><p>${escapeHTML(t.artist||'Artist not provided')}</p><small>${escapeHTML(String(t.id))} · ${t.bpm||'—'} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</small><small>${escapeHTML(t.genre||'Unlabeled')} · ${escapeHTML(status(t))}</small><div class="discover-actions">${actions(t)}</div></article>`).join(''):'';
  const selected=playlist.find(t=>String(t.id)===studioSelectedId);
- el('discoveryContext').textContent=selected?'Selected set track: '+selected.title+'. Replace & pin uses this track’s exact slot; protected songs must be unlocked first.':'Select a track in your running order to enable replacement. Adding always uses the real placement picker.';
+ el('discoverAvailability').querySelector('option[value="addable"]').textContent=mode==='swap'?'Eligible replacement':'Can add to this set';
+ el('discoveryContext').textContent=mode==='swap'
+  ?'Search the collection to replace this exact slot. Equivalent recordings already in the set are unavailable.'
+  :mode==='add'?'Choose a track to see suggested and exact insertion positions.'
+  :selected?'Selected set track: '+selected.title+'. Replace & pin uses this track’s exact slot; protected songs must be unlocked first.':'Select a track in your running order to enable replacement. Adding always uses the real placement picker.';
  fitDiscoveryViewport();viewport.scrollTop=scroll;
  if(focusId&&el(focusId)?.getClientRects().length)el(focusId).focus({preventScroll:true});else if(focusTrack){const candidate=[...viewport.querySelectorAll('[data-add-track],[data-discover-track]')].find(b=>(b.dataset.addTrack||b.dataset.discoverTrack)===focusTrack&&(b.dataset.discoverAction||'')===(focusKind||''));if(candidate&&!candidate.disabled)candidate.focus({preventScroll:true});}
 }
-function returnDiscoveryToSet(id){studioSelectedId=String(id);document.body.classList.remove('studio-direction-open');document.body.classList.add('studio-editor-open');studioAfterMove(id);document.querySelectorAll('.studio-nav a').forEach(a=>{if(a.getAttribute('href')==='#studioWorkspace')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});document.getElementById('studioWorkspace').scrollIntoView({block:'start'});}
+function returnDiscoveryToSet(id){
+ if(document.body.classList.contains('application-active')&&typeof editorExperience!=='undefined'&&editorExperience){
+  editorExperience.afterDiscovery(id);return;
+ }
+ studioSelectedId=String(id);document.body.classList.remove('studio-direction-open');document.body.classList.add('studio-editor-open');studioAfterMove(id);document.querySelectorAll('.studio-nav a').forEach(a=>{if(a.getAttribute('href')==='#studioWorkspace')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});document.getElementById('studioWorkspace').scrollIntoView({block:'start'});}
 function initializeDiscovery(){
  if(!document.getElementById('discoverViewport'))return;discoveryReady=true;const el=id=>document.getElementById(id);
  const update=()=>{discoveryView.page=0;renderBrowser();el('discoverViewport').scrollTop=0;};
@@ -54,12 +74,24 @@ function initializeDiscovery(){
  el('discoverPrevious').addEventListener('click',()=>{discoveryView.page--;renderBrowser();el('discoverViewport').scrollTop=0;});el('browseMore').addEventListener('click',()=>{discoveryView.page++;renderBrowser();el('discoverViewport').scrollTop=0;});
  el('discoverPage').addEventListener('change',e=>{if(e.target.checkValidity())discoveryView.page=Number(e.target.value)-1;renderBrowser();el('discoverViewport').scrollTop=0;});
  // List and cards share eligibility and the existing intelligent placement picker.
- const choose=e=>{const b=e.target.closest('[data-add-track],[data-discover-track]');if(!b||b.disabled)return;
- if(b.dataset.discoverAction==='swap'){
- const i=playlist.findIndex(t=>String(t.id)===studioSelectedId),candidate=library.find(t=>String(t.id)===b.dataset.discoverTrack);if(i<0||!candidate)return;
- const reason=swapEligibility(candidate,i);if(reason){document.getElementById('notify').textContent='Cannot replace: '+reason;renderBrowser();return;}
- const before=playlist[i];if(changePin(i,candidate.id)&&String(playlist[i]?.id)===String(candidate.id)&&String(before.id)!==String(candidate.id)){returnDiscoveryToSet(candidate.id);}return;
- }openAddPicker(b.dataset.addTrack);
+ const choose=event=>{
+  const button=event.target.closest('[data-add-track],[data-discover-track]');
+  if(!button||button.disabled)return;
+  if(button.dataset.discoverAction==='swap'){
+   const replacementSearch=focusedDiscoveryMode()==='swap';
+   const index=replacementSearch?swapSlot:playlist.findIndex(track=>String(track.id)===studioSelectedId);
+   const candidate=library.find(track=>String(track.id)===button.dataset.discoverTrack);
+   if(index===null||index<0||!candidate)return;
+   const reason=swapEligibility(candidate,index);
+   if(reason){el('notify').textContent='Cannot replace: '+reason;renderBrowser();return;}
+   const replaced=playlist[index];
+   if(changePin(index,candidate.id)&&String(playlist[index]?.id)===String(candidate.id)&&String(replaced.id)!==String(candidate.id)){
+    if(!replacementSearch||String(replaced.id)===studioSelectedId)returnDiscoveryToSet(candidate.id);
+   }
+   return;
+  }
+  const fromLibrary=typeof editorExperience!=='undefined'&&editorExperience?.beforePlacement();
+  openAddPicker(button.dataset.addTrack,!!fromLibrary);
  };
  // Remove only the old catalogue add listener at its source; delegate once here.
  el('discoverViewport').addEventListener('click',choose);
