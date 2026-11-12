@@ -10,6 +10,7 @@ async function downloadUpdatedHtml(options={}){
   const copy=document.documentElement.cloneNode(true),data=copy.querySelector('script#sessionData');
   if(!data)throw Error('Session data element is missing.');
   data.textContent=text;
+  copy.querySelectorAll('[data-project-runtime]').forEach(node=>node.remove());
   // Browser recovery metadata (possibly other files/collections) is not portable.
   copy.querySelector('#recoveryChoices')?.replaceChildren();
   for(const id of ['autoRecoveryPanel','studioRecoveryOffer']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}

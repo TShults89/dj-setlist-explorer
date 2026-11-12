@@ -28,7 +28,13 @@ function initializeApplicationShell(){
   if(applicationView.screen==='compat')navigate('home');
   homeExperience.open('homeRecoveryDialog',event.currentTarget);
  });
- el('appStartNewSet').addEventListener('click',()=>{build.begin('new');navigate('build');});
+ projectExperience=initializeSavedProjects(root,()=>{
+  applicationView.editorView=null;
+  studioSelectedId=null;studioSelectedIndex=0;
+  el('studioList').scrollTop=0;
+  navigate('editor');
+ });
+ el('appStartNewSet').addEventListener('click',()=>projectExperience.startNew(()=>{build.begin('new');navigate('build');}));
  const hosts={libraryImportSection:'application-home',studioWorkspace:'application-editor',studioInsights:'application-insights',studioEnergyHost:'insightEnergySlot'};
  function place(compat){
   for(const id of nodes){
@@ -56,7 +62,8 @@ function initializeApplicationShell(){
   if(view&&screen==='editor')restoreStudioView(view,false);
   if(screen==='editor'||screen==='compat')renderStudio();
   if(screen==='build')build.render();
-  editorExperience.render();homeExperience.render();
+  editorExperience.render();homeExperience.render();projectExperience.render();
+  if(screen==='home')projectExperience.refresh();
   const target=el('application-'+screen);if(target)target.scrollTop=applicationView.scrolls[screen]||0;
   if(focus)(el(screen==='editor'?'studioSetTitle':'application-title-'+screen)||el('applicationCompatNotice')).focus({preventScroll:true});
  }

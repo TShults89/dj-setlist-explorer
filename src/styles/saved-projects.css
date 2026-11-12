@@ -1,0 +1,20 @@
+.application-active #saveUpdatedHtml,.application-compat #projectSave{display:none}
+#autoSaveStatus[data-state=unsaved]{color:#e9c88f}
+#savedSets{margin:18px 0 0;padding:16px;background:#181a22;border:1px solid #30323e;border-radius:12px}
+#savedSets h2{margin:0;font-size:19px}
+#savedSets p,.project-dialog-status,#projectVersionCurrent{color:var(--sub);font-size:13px;line-height:1.5}
+.project-actions,.project-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.project-filter label,#projectNameForm label{display:grid;gap:5px;font-size:13px;color:var(--sub)}
+.project-filter :is(input,select),#projectNameForm input{min-height:40px;max-width:100%;color:var(--ink);background:#14171e;border:1px solid #464453;border-radius:6px;padding:7px 9px;font:inherit}
+#projectNameForm input{width:100%;margin:6px 0 12px}
+#projectList,#projectVersions{list-style:none;padding:0;margin:8px 0 0}
+#projectList li,#projectVersions li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #383842;padding:9px 0}
+#projectList li>div:first-child,#projectVersions li>div:first-child{min-width:0;overflow-wrap:anywhere}
+#projectList small,#projectVersions small{display:block;color:var(--sub);margin-top:3px}
+.project-active{font-size:11px;color:var(--teal)}
+#projectSave{white-space:nowrap}
+@media(max-width:500px){
+ #savedSets{padding:12px}
+ #projectList li,#projectVersions li{align-items:start;flex-direction:column}
+ .project-filter label{max-width:100%}
+}

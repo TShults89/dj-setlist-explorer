@@ -200,8 +200,10 @@ test('Mobile Build dialogs, draft AutoSave, portable reopen and older v1 restora
  const before=await exact(page);
  const directory=await mkdtemp(join(tmpdir(),'dj-build-synthetic-'));
  t.after(()=>rm(directory,{recursive:true,force:true}));
+ await nav(page,'home');
+ await page.locator('[data-home-task="homeBackupsDialog"]').click();
  const event=page.waitForEvent('download');
- await page.locator('#saveUpdatedHtml').click();
+ await page.locator('#homeBackupsDialog [data-save-session]').click();
  const file=join(directory,'synthetic-build-session.html');
  await(await event).saveAs(file);
  const saved=await page.context().newPage();

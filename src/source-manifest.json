@@ -15,7 +15,8 @@
     "styles/application-shell.css",
     "styles/build-screen.css",
     "styles/contextual-editor.css",
-    "styles/application-integration.css"
+    "styles/application-integration.css",
+    "styles/saved-projects.css"
   ],
   "scripts": [
     "state/session.js",
@@ -58,6 +59,9 @@
     "import/legacy-html.js",
     "persistence/session-cache.js",
     "persistence/recovery-store.js",
+    "persistence/project-codec.js",
+    "persistence/project-store.js",
+    "persistence/projects.js",
     "persistence/autosave.js",
     "ui/discovery.js",
     "ui/insights.js",
@@ -70,6 +74,7 @@
     "ui/build-screen.js",
     "ui/contextual-editor.js",
     "ui/home-screen.js",
+    "ui/saved-projects.js",
     "ui/application-shell.js",
     "ui/startup.js"
   ]

@@ -22,7 +22,7 @@ async function open(t,engine,width=1440,compat=true){
  const page=await context.newPage();await page.goto((await build()).href);if(compat)await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');return page;
 }
 async function importTracks(page,tracks){await page.locator('#newXmlFile').setInputFiles({name:'synthetic-platform.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});await page.waitForFunction(n=>library.length===n&&!importBusy,tracks.length);}
-async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));const event=page.waitForEvent('download');await page.locator('#saveUpdatedHtml').click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
+async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));if(await page.locator('#projectSave').isVisible()){await page.locator('.application-nav [data-application-screen="home"]').click();await page.locator('[data-home-task="homeBackupsDialog"]').click();}const event=page.waitForEvent('download');const button=await page.locator('#saveUpdatedHtml').isVisible()?page.locator('#saveUpdatedHtml'):page.locator('#homeBackupsDialog [data-save-session]');await button.click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
 for(const engine of engines){
  if(!types[engine])throw Error('Unknown requested browser '+engine);
  test('platform '+engine+': real 3206-track batch, refresh/restore, dialog save, portable reopen and native recovery policy',async t=>{
@@ -75,5 +75,41 @@ for(const engine of engines){
   const target=await save(t,page),saved=await page.context().newPage();await saved.goto(target);await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');assert.deepEqual(await saved.evaluate(()=>playlist.map(t=>t.id)),await page.evaluate(()=>playlist.map(t=>t.id)));
   const old=await page.evaluate(async()=>{const p=payloadFromSession();function strip(v){if(v&&typeof v==='object'){delete v.mustPlay;delete v.mustPlayDraft;Object.values(v).forEach(strip);}}strip(p);return sealSessionPayload(p);});await page.evaluate(async p=>{await verifySessionIntegrity(p);sessionTransaction(()=>applyPortableSession(p,true));},old);assert.equal(await page.evaluate(()=>cfg.mustPlayDraft),null);
  });
+ test('platform '+engine+': named sets or explicit storage fallback, editable project download and offline reopen',async t=>{
+  const page=await open(t,engine,390,false);
+  await page.locator('[data-home-task="homeImportDialog"]').click();
+  await importTracks(page,alphaCatalog());
+  await page.locator('#homeImportDialog [data-editor-close]').click();
+  const initial=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+  await page.locator('#projectSave').click();
+  await page.locator('#projectName').fill('Synthetic platform set');
+  await page.locator('#projectNameForm [type=submit]').click();
+  await page.waitForFunction(()=>!!activeProject||document.querySelector('#projectNameDialog .project-dialog-status').textContent.length>0);
+  const durable=await page.evaluate(()=>!!activeProject);
+  if(durable){
+   await page.locator('#projectNameDialog').waitFor({state:'hidden'});
+   await page.reload();
+   await page.getByRole('button',{name:'Open Synthetic platform set',exact:true}).click();
+   await page.locator('#application-editor').waitFor();
+   assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),initial);
+   await page.locator('.application-nav [data-application-screen="home"]').click();
+  }else{
+   assert.ok(await page.locator('#projectNameDialog .project-dialog-status').isVisible());
+   await page.locator('#projectNameDialog [data-editor-close]').click();
+  }
+  const exported=page.waitForEvent('download');
+  await page.locator('#projectExport').click();
+  const file=await(await exported).path();
+  const text=await readFile(file,'utf8');
+  assert.equal(JSON.parse(text).format,'dj-set-project');
+  assert.equal(await page.evaluate(async text=>JSON.stringify((await decodeProjectFile(text)).payload),text),initial);
+  if(durable){
+   await page.locator('#projectFile').setInputFiles({name:'synthetic-platform.djset',mimeType:'application/json',buffer:Buffer.from(text)});
+   await page.locator('#application-editor').waitFor();
+   assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),initial);
+   assert.equal(await page.evaluate(async()=> (await listProjects()).projects.length),2);
+  }
+ });
+
 }
 

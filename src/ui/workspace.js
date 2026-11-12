@@ -38,7 +38,7 @@ function renderStudio(){
  const el=id=>document.getElementById(id),text=(id,value)=>el(id).textContent=value;
  el('studioProfile').value=cfg.profile;
  el('studioSavedDirection').hidden=['auto','blend','explore'].includes(cfg.style);text('studioSavedDirection','Restored legacy direction: '+cfg.style+'. Its saved behavior is preserved until you choose a different direction.');
- text('studioSetTitle',cfg.setName||'Your running order');
+ text('studioSetTitle',activeProject?.name||cfg.setName||'Your running order');
  text('studioMode',Array.isArray(cfg.manualOrder)?'Manual order · refresh rebuilds unlocked selections; Restore Previous Set undoes refresh.':'Automatic order · changes use your existing musical settings.');text('studioCount','/ '+playlist.length+' tracks');
  el('studioEmpty').hidden=playlist.length>0;el('undoOrder').disabled=!manualUndo.length;el('undoSwap').disabled=!swapUndo.length;
  const body=el('studioTracks'),existing=new Map([...body.rows].map(row=>[row.dataset.studioId,row]));const rows=playlist.map((t,i)=>{

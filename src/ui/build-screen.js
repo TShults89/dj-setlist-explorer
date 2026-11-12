@@ -4,7 +4,7 @@ function initializeBuildScreen(host,onCommitted){
    <p id="buildDraftSummary"></p>
    <div class="build-columns">
     <section class="build-panel" aria-label="Set direction">
-     <label for="buildSetName">Set name</label>
+     <label for="buildSetName">Set title</label>
      <input id="buildSetName" data-build-field="setName" maxlength="60" autocomplete="off">
      <label for="buildDuration">Duration (minutes)</label>
      <div class="build-presets" aria-label="Duration presets">
@@ -90,10 +90,10 @@ function initializeBuildScreen(host,onCommitted){
  const el=id=>document.getElementById(id);
  const form=el('buildSetForm');
  let catalog,trackIndex=[];
- const draft=()=>cfg.buildDraft||makeBuildDraft('new');
+ const draft=()=>cfg.buildDraft||makeBuildDraft(activeProject?'edit':'new');
  const settings=()=>draft().settings;
  function updateDraft(action){
-  const pending=cfg.buildDraft||makeBuildDraft('new');
+  const pending=draft();
   action(pending);
   setBuildDraft(pending);
   el('buildError').textContent='';
