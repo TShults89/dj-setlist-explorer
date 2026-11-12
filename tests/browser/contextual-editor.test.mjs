@@ -251,7 +251,9 @@ test('mobile editor: touch reorder, contextual Remove, exact portable save and b
  assert.ok(await page.locator('#editorLibraryDialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
  await page.locator('#editorLibraryDialog [data-editor-close]').click();
  const wanted=await exact(page);
- const saved=await reopenPortable(t,page,page.locator('#saveUpdatedHtml'));
+ await nav(page,'home');
+ await page.locator('[data-home-task="homeBackupsDialog"]').click();
+ const saved=await reopenPortable(t,page,page.locator('#homeBackupsDialog [data-save-session]'));
  assert.equal(await exact(saved),wanted);
  await nav(saved,'editor');
  assert.equal(await saved.locator('#editorToolbar').count(),1);

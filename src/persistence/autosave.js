@@ -8,38 +8,39 @@ function setAutoSaveStatus(state,message){
  autoStatusCurrent={state,message};
  const el=document.getElementById('autoSaveStatus');if(!el)return;
  el.dataset.state=state;el.textContent=message;
- document.getElementById('autoSaveDetail').textContent=state==='failed'?'Browser AutoSave failed. Download Save session HTML now; prior verified checkpoints are retained. '+message:'Automatic checkpoints stay in this browser. Keep a downloaded HTML backup, especially before renaming files, changing browsers, or clearing browser data.';
+ document.getElementById('autoSaveDetail').textContent=activeProject?('This window is editing “'+activeProject.name+'”. '+(state==='failed'?'Export .djset or try Save As to keep your work.':'Named sets use their own Version history in My Saved Sets.')):state==='failed'?'Browser AutoSave failed. Download Save session HTML now; prior verified checkpoints are retained. '+message:'Automatic checkpoints stay in this browser. Keep a downloaded HTML backup, especially before renaming files, changing browsers, or clearing browser data.';
 }
 function repaintAutoSaveStatus(){if(autoSaveReady)setAutoSaveStatus(autoStatusCurrent.state,autoStatusCurrent.message);}
 function autoSaveBusy(){return importBusy||refreshBusy||pointerReorder||dragOrigin!==null;}
 function requestAutoSave(){
  if(typeof updatePortableStatus==='function')updatePortableStatus();
- if(!autoSaveReady||autoRecovering)return;
+ if(!autoSaveReady||autoRecovering||projectBusy)return;
  clearTimeout(autoObserveTimer);autoObserveTimer=setTimeout(observeAutoSave,0);
 }
-function observeAutoSave(){
- autoObserveTimer=null;if(!autoSaveReady||autoRecovering)return;
+function observeAutoSave(force=false){
+ autoObserveTimer=null;if(!autoSaveReady||autoRecovering||projectBusy&&!force)return;
  if(autoSaveBusy()){autoObserveTimer=setTimeout(observeAutoSave,100);return;}
  try{
   const stamp=autosaveStamp();if(stamp===autoObservedStamp)return;
-  autoObservedStamp=stamp;autoDirty=true;autoRevision++;setAutoSaveStatus('saving','Saving…');
+  autoObservedStamp=stamp;autoDirty=true;autoRevision++;setAutoSaveStatus(activeProject?'unsaved':'saving',activeProject?'Unsaved':'Saving…');
   clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(()=>flushAutoSave(),AUTO_SAVE_DELAY);
  }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);}
 }
-async function flushAutoSave(){
+async function flushAutoSave(force=false,kind='automatic'){
  clearTimeout(autoSaveTimer);autoSaveTimer=null;
- if(!autoSaveReady||autoRecovering)return false;
+ if(!autoSaveReady||autoRecovering||projectBusy&&!force)return false;
  if(autoSaveBusy()){autoSaveTimer=setTimeout(()=>flushAutoSave(),100);return false;}
  if(autoSaving)return autoSaving;
- observeAutoSave();clearTimeout(autoSaveTimer);autoSaveTimer=null;if(!autoDirty)return true;
+ observeAutoSave(force);clearTimeout(autoSaveTimer);autoSaveTimer=null;if(!autoDirty)return true;
  const revision=autoRevision;
+ if(activeProject)setAutoSaveStatus('saving','Saving…');
  autoSaving=(async()=>{
   try{
    // Capture/validate the complete stable session, not individual UI fields.
    const payload=payloadFromSession();validateSessionPayload(payload);
-   const saved=await storeRecoveryPayload(payload);
+   const saved=activeProject?await saveActiveProjectRevision(payload,kind):await storeRecoveryPayload(payload);
    autoLastSaved=saved;autoStorageFailure=false;
-   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved','All Changes Saved · '+new Date(saved.savedAt).toLocaleTimeString());}
+   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved',(activeProject?'Saved · ':'All Changes Saved · ')+new Date(saved.savedAt).toLocaleTimeString());}
    else{requestAutoSave();setAutoSaveStatus('saving','Saving…');}
    return true;
   }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);return false;}
@@ -72,14 +73,14 @@ async function refreshRecoveryChoices(){
   document.getElementById('resumeLastSession').disabled=true;
   document.getElementById('autoRecoveryPanel').hidden=true;
   document.getElementById('studioRecoveryOffer').hidden=true;
-  autoStorageFailure=true;
-  setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);
+  if(!activeProject){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);}
   notice.textContent='Recovery storage is unavailable. Use Save session for a downloadable HTML backup.';
   return [];
  }finally{document.body.dataset.recoveryReady='true';}
 }
 async function resumeRecoveryCheckpoint(){
- if(autoRecovering||autoSaveBusy())return;
+ if(projectBusy||autoRecovering||autoSaveBusy())return;
+ if(activeProject){document.getElementById('recoveryNotice').textContent='Start a new set before resuming an untitled checkpoint. Your named set stays in My Saved Sets.';return;}
  const id=Number(document.getElementById('recoveryChoices').value);if(!Number.isInteger(id)||id<1)return;
  autoRecovering=true;document.getElementById('resumeLastSession').disabled=true;
  try{
@@ -109,7 +110,7 @@ function initializeAutoSave(){
  setAutoSaveStatus('ready','AutoSave ready · no new changes yet');
  document.getElementById('resumeLastSession').addEventListener('click',resumeRecoveryCheckpoint);
  document.getElementById('refreshRecoveryChoices').addEventListener('click',refreshRecoveryChoices);
- document.getElementById('saveRecoveryNow').addEventListener('click',async()=>{autoDirty=true;await flushAutoSave();await refreshRecoveryChoices();});
+ document.getElementById('saveRecoveryNow').addEventListener('click',async()=>{autoDirty=true;await flushAutoSave(false,activeProject?'checkpoint':'automatic');await refreshRecoveryChoices();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){observeAutoSave();flushAutoSave();}});
  window.addEventListener('beforeunload',event=>{
   observeAutoSave();if(autoDirty||autoSaving){flushAutoSave();event.preventDefault();event.returnValue='';}

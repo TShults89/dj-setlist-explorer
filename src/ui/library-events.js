@@ -1,7 +1,7 @@
 document.getElementById('newXmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
  const mode=document.getElementById('xmlImportMode')?.value||'review';
- if(importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
+ if(projectBusy||importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
  importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
  btn.style.pointerEvents='none';btn.textContent='Reading XML…';
@@ -23,6 +23,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const matches=next.filter(t=>priorById.has(t.id)&&sameRecording(priorById.get(t.id),t)).length;
   if(mode==='update'&&!matches)throw Error('No corroborated TrackIDs match the active collection. Choose New collection for an unrelated library.');
   const update=mode==='update'||(mode==='review'&&matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.'));
+  if(activeProject&&!update)throw Error('Start a new set before importing a different collection. Your named set stays saved.');
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update);
   libraryChangedThisSession=true;
   const summary=catalogStats(library);
@@ -33,12 +34,12 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
   else note+=' No Apple Music references remain in the active catalog.';
   try{await storeCurrentLibrary();note+=' Saved in this browser.';}catch{note+=' This browser could not store it automatically.';}
-  importNotice(note+' Click “Save session” for a permanent, portable copy.','success');
+  importNotice(note+' Use Save Set to keep this work in My Saved Sets.','success');
  }catch(err){importNotice('Import cancelled: '+(err.message||String(err))+'. Your previous library is unchanged.','error');}
  finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose Rekordbox XML';}
 });
 document.getElementById('undoXmlImport').addEventListener('click',async()=>{
- if(!undoState||importBusy)return;
+ if(!undoState||projectBusy||importBusy)return;
  importBusy=true;
  try{undoLibraryImport();}catch(err){importBusy=false;importNotice('Undo failed; current session preserved: '+err.message,'error');return;}
  try{await storeCurrentLibrary();}catch{}
@@ -48,7 +49,7 @@ document.getElementById('undoXmlImport').addEventListener('click',async()=>{
 // Uploaded HTML is parsed inertly. Application code from it is never executed.
 document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];e.target.value='';if(!file)return;
- if(importBusy){importNotice('Another import is running. Retry when it finishes.','error');return;}
+ if(projectBusy||importBusy){importNotice('Another import is running. Retry when it finishes.','error');return;}
  importBusy=true;
  try{
   if(file.size>45000000)throw Error('HTML exceeds 45 MB.');
@@ -56,6 +57,7 @@ document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
   const modern=doc.querySelectorAll('script#sessionData').length>0;
   const modernData=modern?readPayloadElement(doc):null;
   if(modernData)await verifySessionIntegrity(modernData);
+  if(activeProject&&!confirm('Restore this HTML session into “'+activeProject.name+'”? The previous saved version remains in Version history.'))return;
   sessionTransaction(()=>{if(modern){const data=modernData;if(!data?.session)throw Error('This file has no saved session.');applyPortableSession(data,false);}else restoreLegacyHtml(raw);});
   importNotice('Exact session restored from '+file.name+' WITHOUT changing your active library. Legacy files cannot supply histories they never recorded.','success');
   savePrefs();saveSongLocks();keepSwaps();saveManualOrder();

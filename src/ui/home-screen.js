@@ -65,16 +65,19 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
   if(compatibility&&el('xmlImportMode').value==='')el('xmlImportMode').value='review';
  }
  function render(){
-  el('homeSetName').textContent=playlist.length?(cfg.setName||'Untitled set'):'No working set';
+  el('homeSetName').textContent=playlist.length?workingProjectName():'No working set';
   el('homeSetInfo').textContent=playlist.length?playlist.length+' tracks · '+cfg.duration+' min':'Import a collection, then build a set.';
   el('homeContinue').disabled=!playlist.length;
   el('homeCollectionName').textContent=library.length?libraryInfo.name:'No collection imported';
   el('homeTrackCount').textContent=library.length?library.length.toLocaleString()+' indexed tracks':'Choose a Rekordbox XML export. Your music stays on this device.';
   el('homeVerify').disabled=!library.length;
   el('appBrowseMusic').disabled=!library.length;
+  el('projectSave').disabled=!hasProjectWork();
+  el('projectSaveAs').disabled=!hasProjectWork();
+  el('projectExport').disabled=!hasProjectWork();
   const failed=el('autoSaveStatus').dataset.state==='failed';
-  const compatible=!el('resumeLastSession').disabled;
-  el('homeRecoverySummary').textContent=failed?'Browser storage needs attention. Use a downloaded HTML backup.':compatible?'A compatible checkpoint is available in this browser.':'Check for recent work saved in this browser.';
+  const compatible=!activeProject&&!el('resumeLastSession').disabled;
+  el('homeRecoverySummary').textContent=activeProject?'Named sets keep their own versions in My Saved Sets.':failed?'Browser storage needs attention. Export .djset to keep an editable file.':compatible?'A compatible checkpoint is available in this browser.':'Check for recent work saved in this browser.';
   el('homeRecoverySummary').classList.toggle('home-storage-warning',failed);
   el('homeOpenRecovery').textContent=compatible&&!failed?'Resume Last Session':'Recovery checkpoints';
  }

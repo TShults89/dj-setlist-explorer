@@ -1,0 +1,286 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from '../../scripts/build-offline.mjs';
+import {makeCatalog,toXml} from '../helpers/synthetic.mjs';
+
+let browser,url;
+before(async()=>{
+ url=(await build()).href;
+ browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+});
+after(async()=>await browser?.close());
+
+const nav=(page,screen)=>page.locator('.application-nav [data-application-screen="'+screen+'"]').click();
+const close=(page,id)=>page.locator('#'+id+' [data-editor-close]').click();
+const ids=page=>page.evaluate(()=>playlist.map(track=>track.id));
+const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+const openSet=(page,name)=>page.getByRole('button',{name:'Open '+name,exact:true}).click();
+const manage=(page,name)=>page.getByRole('button',{name:'Manage '+name,exact:true}).click();
+const active=(page,name)=>page.waitForFunction(name=>activeProject?.name===name&&!projectBusy,name);
+const ready=page=>page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');
+const settled=page=>page.waitForFunction(()=>!projectBusy&&!autoDirty&&!autoSaving&&autoStatusCurrent.state==='saved');
+async function open(t,{denied=false,mobile=false}={}){
+ const context=await browser.newContext({offline:true,acceptDownloads:true,viewport:mobile?{width:390,height:844}:{width:1050,height:800}});
+ const requests=[],errors=[],decisions=[];
+ if(denied)await context.addInitScript(()=>Object.defineProperty(window,'indexedDB',{get(){throw Error('Synthetic browser storage denial');}}));
+ await context.route(/^https?:\/\//,route=>{requests.push(route.request().url());return route.abort();});
+ context.on('page',page=>{
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',dialog=>dialog.type()==='beforeunload'||decisions.shift()===true?dialog.accept():dialog.dismiss());
+ });
+ t.after(async()=>{await context.close();assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);});
+ const page=await context.newPage();
+ await page.goto(url);await ready(page);
+ return {page,context,decisions};
+}
+async function importXml(page,count){
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ await page.locator('#homeImportDialog #newXmlFile').setInputFiles({name:'synthetic-projects.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(count)))});
+ await page.waitForFunction(count=>library.length===count&&!importBusy,count);
+ await close(page,'homeImportDialog');
+}
+async function submitName(page,name){
+ await page.locator('#projectName').fill(name);
+ await page.locator('#projectNameForm [type=submit]').click();
+ await page.locator('#projectNameDialog').waitFor({state:'hidden'});
+}
+async function saveAs(page,name){
+ await page.locator('#projectSaveAs').click();
+ await submitName(page,name);
+ await active(page,name);
+}
+async function selectTrack(page,slot){
+ const id=(await ids(page))[slot];
+ await page.locator('[data-studio-select="'+id+'"]').click();
+ return id;
+}
+async function move(page,from,to){
+ await selectTrack(page,from);
+ await page.locator('#editorMove').click();
+ await page.locator('#studioPosition').selectOption(String(to));
+ await close(page,'editorTrackDialog');
+}
+async function download(t,page,selector,name){
+ const directory=await mkdtemp(join(tmpdir(),'dj-project-test-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const event=page.waitForEvent('download');
+ await page.locator(selector).click();
+ const result=await event,file=join(directory,name);
+ await result.saveAs(file);
+ return file;
+}
+
+test('3206 tracks: create, edit, checkpoint, duplicate, rename, restore, Save As, delete, and reopen independent sets',async t=>{
+ let {page,context,decisions}=await open(t);
+ await importXml(page,3206);
+ await page.locator('#projectSave').click();
+ await submitName(page,'Synthetic opening');
+ await active(page,'Synthetic opening');
+ const first=await exact(page),original=await ids(page);
+ await page.locator('#homeContinue').click();
+ await move(page,3,6);
+ await settled(page);
+ const edited=await exact(page);
+ assert.notEqual(edited,first);
+
+ await nav(page,'home');
+ await manage(page,'Synthetic opening');
+ await page.locator('#projectCheckpoint').click();
+ await page.getByText('Checkpoint saved.',{exact:true}).last().waitFor();
+ await page.locator('#projectDuplicate').click();
+ await submitName(page,'Synthetic second set');
+ assert.equal(await page.evaluate(()=>activeProject.name),'Synthetic opening');
+ await openSet(page,'Synthetic second set');
+ await active(page,'Synthetic second set');
+ assert.equal(await exact(page),edited);
+ await page.locator('#studioConfigure').click();
+ await page.locator('#buildProfile').selectOption('build');
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ await settled(page);
+ assert.equal(await page.evaluate(()=>cfg.profile),'build');
+ const other=await exact(page);
+ await nav(page,'home');
+ await manage(page,'Synthetic second set');
+ await page.locator('#projectRename').click();
+ await submitName(page,'Synthetic renamed');
+ await active(page,'Synthetic renamed');
+ assert.equal(await exact(page),other);
+ await openSet(page,'Synthetic opening');
+ await active(page,'Synthetic opening');
+ assert.equal(await exact(page),edited);
+
+ await nav(page,'home');
+ await manage(page,'Synthetic opening');
+ assert.match(await page.locator('#projectVersions').innerText(),/min · .*tracks/);
+ decisions.push(true);
+ await page.locator('#projectVersions [data-project-restore]').last().click();
+ await page.locator('#application-editor').waitFor();
+ assert.deepEqual(await ids(page),original);
+ assert.equal(await exact(page),first);
+ await nav(page,'home');
+ await manage(page,'Synthetic opening');
+ assert.match(await page.locator('#projectVersions').innerText(),/Before restore/);
+ await close(page,'projectManageDialog');
+
+ await saveAs(page,'Synthetic third set');
+ await page.locator('#projectSearch').fill('renamed');
+ assert.equal(await page.locator('#projectList li').count(),1);
+ await page.locator('#projectSearch').fill('');
+ await manage(page,'Synthetic third set');
+ await page.locator('#projectDelete').click();
+ await page.waitForFunction(()=>!projectBusy);
+ assert.ok(await page.locator('#projectManageDialog').isVisible());
+ decisions.push(true);
+ await page.locator('#projectDelete').click();
+ await page.locator('#projectManageDialog').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>activeProject),null);
+ assert.deepEqual(await ids(page),original);
+ await page.close();
+
+ page=await context.newPage();
+ await page.goto(url);await ready(page);
+ assert.equal(await page.evaluate(()=>activeProject),null);
+ await openSet(page,'Synthetic renamed');
+ await active(page,'Synthetic renamed');
+ assert.equal(await exact(page),other);
+ assert.ok(await page.evaluate(async()=>{
+  const count=await projectTransaction('readonly',(stores,done)=>{const query=stores.catalogs.count();query.onsuccess=()=>done(query.result);});
+  // The XML and the pre-import empty library are shared across all project versions.
+  return count===2;
+ }));
+});
+
+test('10000 tracks: .djset round trip, exact draft and history, corruption rollback, earlier HTML and new set isolation',async t=>{
+ const {page,context,decisions}=await open(t,{mobile:true});
+ await importXml(page,10000);
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildSetName').fill('Synthetic full collection');
+ await page.locator('[data-build-open="buildTracks"]').click();
+ await page.locator('#buildTrackSearch').fill('Track 10000');
+ await page.locator('[data-build-add-track="10000"]').click();
+ await page.locator('#buildTracks [data-build-close]').click();
+ await page.locator('[data-build-track="10000"][data-placement-field="placement"]').selectOption('opening');
+ await page.locator('[data-build-track="10000"][data-placement-field="locked"]').check();
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ assert.equal((await ids(page))[0],'10000');
+ await move(page,4,7);
+ await page.locator('#studioConfigure').click();
+ await page.locator('#buildSetName').fill('Synthetic pending edit');
+ await nav(page,'home');
+ await saveAs(page,'Synthetic portable');
+ const initial=await exact(page);
+ const portable=await download(t,page,'#projectExport','synthetic.djset');
+ const data=await readFile(portable,'utf8');
+ assert.ok(Buffer.byteLength(data)<8000000);
+ assert.equal(JSON.parse(data).format,'dj-set-project');
+ assert.doesNotMatch(data,/<script|file:\/\/localhost\//);
+ await page.locator('#projectFile').setInputFiles({name:'corrupt.djset',mimeType:'application/json',buffer:Buffer.from(data.replace('Synthetic portable','Tampered name'))});
+ await page.getByText(/integrity check failed/).waitFor();
+ assert.equal(await exact(page),initial);
+ const wrong=await page.evaluate(async text=>{
+  const file=JSON.parse(text);
+  file.payload.info.collectionId='another-collection';
+  return JSON.stringify(await sealSessionPayload(file));
+ },data);
+ await page.locator('#projectFile').setInputFiles({name:'wrong-identity.djset',mimeType:'application/json',buffer:Buffer.from(wrong)});
+ await page.getByText(/collection identity mismatch/).waitFor();
+ assert.equal(await exact(page),initial);
+
+ await page.locator('#projectFile').setInputFiles(portable);
+ await active(page,'Synthetic portable');
+ await page.locator('#application-editor').waitFor();
+ assert.equal(await exact(page),initial);
+ await nav(page,'home');
+ assert.equal(await page.locator('#projectList li').count(),2);
+ await page.locator('[data-home-task="homeBackupsDialog"]').click();
+ const html=await download(t,page,'#homeBackupsDialog [data-save-session]','synthetic-legacy.html');
+ assert.doesNotMatch((await readFile(html,'utf8')).split('<script id="appLogic">')[0],/<ul id="projectList">/);
+ const legacy=await context.newPage();
+ await legacy.goto(pathToFileURL(html).href);await ready(legacy);
+ assert.equal(await exact(legacy),initial);
+ assert.equal(await legacy.evaluate(()=>activeProject),null);
+ await legacy.close();
+ await close(page,'homeBackupsDialog');
+
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#application-build').waitFor();
+ assert.equal(await page.evaluate(()=>activeProject),null);
+ await page.locator('#buildSetName').fill('Synthetic separate draft');
+ await nav(page,'home');
+ decisions.push(true);
+ await page.locator('[data-project-open]').first().click();
+ await active(page,'Synthetic portable');
+ assert.equal(await exact(page),initial);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('interrupted or quota-failed project writes preserve the last durable head and a stale tab cannot overwrite it',async t=>{
+ const {page,context,decisions}=await open(t);
+ await importXml(page,3206);
+ await saveAs(page,'Synthetic durable');
+ const first=await exact(page);
+ const tab=await context.newPage();
+ await tab.goto(url);await ready(tab);
+ await openSet(tab,'Synthetic durable');
+ await active(tab,'Synthetic durable');
+ await page.locator('#homeContinue').click();
+ await page.evaluate(()=>{
+  window.originalProjectPut=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(...args){
+   if(this.name==='projects')throw new DOMException('Synthetic quota limit','QuotaExceededError');
+   return window.originalProjectPut.apply(this,args);
+  };
+ });
+ await move(page,3,5);
+ await page.waitForFunction(()=>autoStatusCurrent.state==='failed'&&!autoSaving);
+ assert.equal(await page.evaluate(async()=>JSON.stringify((await readProject(activeProject.id)).payload.session)),JSON.stringify(JSON.parse(first).session));
+ await page.evaluate(()=>{
+  IDBObjectStore.prototype.put=function(...args){
+   const request=window.originalProjectPut.apply(this,args);
+   if(this.name==='projects')this.transaction.abort();
+   return request;
+  };
+ });
+ await page.locator('#projectSave').click();
+ await page.waitForFunction(()=>!projectBusy&&!autoSaving&&autoStatusCurrent.state==='failed');
+ assert.equal(await page.evaluate(async()=>JSON.stringify((await readProject(activeProject.id)).payload.session)),JSON.stringify(JSON.parse(first).session));
+ await page.evaluate(()=>{IDBObjectStore.prototype.put=window.originalProjectPut;});
+ await page.locator('#projectSave').click();
+ await settled(page);
+ const durable=await exact(page);
+ await move(tab,4,7);
+ await tab.waitForFunction(()=>autoStatusCurrent.state==='failed'&&!autoSaving);
+ assert.match(await tab.locator('#autoSaveStatus').innerText(),/another window/);
+ assert.notEqual(await exact(tab),durable);
+ await nav(tab,'home');
+ await saveAs(tab,'Synthetic recovered copy');
+ await nav(page,'home');
+ assert.equal(await exact(page),durable);
+ assert.ok(await page.evaluate(async()=> (await listProjects()).projects.length===2));
+});
+
+test('when browser storage is unavailable, export and reopen an editable working copy',async t=>{
+ const {page,decisions}=await open(t,{denied:true});
+ await importXml(page,36);
+ await page.locator('#projectSaveAs').click();
+ await page.locator('#projectName').fill('Synthetic unsaved');
+ await page.locator('#projectNameForm [type=submit]').click();
+ await page.locator('#projectNameDialog .project-dialog-status').getByText(/storage denial/).waitFor();
+ await close(page,'projectNameDialog');
+ assert.equal(await page.evaluate(()=>activeProject),null);
+ const first=await ids(page);
+ const portable=await download(t,page,'#projectExport','synthetic-fallback.djset');
+ decisions.push(true,true);
+ await page.locator('#projectFile').setInputFiles(portable);
+ await page.locator('#application-editor').waitFor();
+ assert.deepEqual(await ids(page),first);
+ assert.equal(await page.evaluate(()=>activeProject),null);
+ assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed/);
+});

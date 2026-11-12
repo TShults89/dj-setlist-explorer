@@ -11,7 +11,8 @@ async function cacheSession(payload=null){
  }catch(err){persistenceNotice('Browser session could not be saved: '+err.message+'. Download HTML to retain your work.');return false;}
 }
 async function restoreBrowserSession(){
- if(importBusy){persistenceNotice('Another import is active. Retry afterward.');return;}
+ if(activeProject){persistenceNotice('Start a new set before opening a legacy browser save.');return;}
+ if(projectBusy||importBusy){persistenceNotice('Another import is active. Retry afterward.');return;}
  try{
   importBusy=true;
   const raw=localStorage.getItem(SESSION_CACHE_KEY+collectionScope());
