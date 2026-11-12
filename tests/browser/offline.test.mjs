@@ -27,7 +27,7 @@ async function open(t, url = demoUrl, { storageDenied = false, configExpanded = 
   const page = await context.newPage();
   page.on('dialog',async dialog=>{if(page.listenerCount('dialog')>1)return;if(dialog.type()==='beforeunload')await dialog.accept();else await dialog.dismiss();});
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(url);
+  await page.goto(url);await page.locator("#appCompatibility").click();
   await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
   if(configExpanded)await page.locator('#studioDirection details.studio-config-section').evaluateAll(nodes=>nodes.forEach(d=>d.open=true));
   if(editorExpanded)await page.locator('#studioSetTools').evaluate(el=>el.open=true);
@@ -384,7 +384,7 @@ test('zero artist influence persists through artist JSON and invalid preferences
  await page.locator('#importArtistPrefs').setInputFiles({name:'synthetic-bad-prefs.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...pref,influence:'bad'}))});
  await page.waitForFunction(()=>document.querySelector('#notify').textContent.includes('Could not load preferences'));
  assert.equal(await exactSession(page),before);
- await page.reload();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+ await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.sessionReady==='true');
   await page.locator('#studioDirection details.studio-config-section').evaluateAll(nodes=>nodes.forEach(d=>d.open=true));
  assert.equal(await page.evaluate(()=>cfg.influence),0);assert.deepEqual(await page.evaluate(()=>cfg.preferredArtists),pref.preferredArtists);
 });
@@ -802,3 +802,4 @@ test('hotfix: XML with repeated identical or conflicting TrackIDs is rejected at
   assert.match(await page.locator('#libraryImportMessage').innerText(),/duplicate.*TrackID|TrackID.*duplicate/i);assert.equal(await exactSession(page),before);assert.equal(await page.evaluate(()=>JSON.stringify({library,libraryInfo})),catalog);
  }
 });
+
