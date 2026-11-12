@@ -32,20 +32,20 @@ function showPositionDetail(){
  if(!addCandidate)return;
  const position=document.getElementById('addPosition'),i=Number(position.value),metric=placeAnalysis(addCandidate,i);
  document.querySelectorAll('[data-recommended-position]').forEach(el=>el.classList.toggle('active',Number(el.dataset.recommendedPosition)===i));
- const issue=addFromLibrary?insertionIssue(addCandidate,i):'';
- document.getElementById('addPlacementReason').textContent=issue||(position.value===''?'No available position. Review the current set’s protections.':'Position '+(i+1)+': '+metric.details);
- const confirm=document.getElementById('confirmAdd');confirm.disabled=position.value===''||!!issue;
+ const issue=position.value===''?'No available position. Review the current set’s protections.':addFromLibrary?insertionIssue(addCandidate,i):'';
+ document.getElementById('addPlacementReason').textContent=issue||'Position '+(i+1)+': '+metric.details;
+ const confirm=document.getElementById('confirmAdd');confirm.disabled=!!issue;
  confirm.textContent=position.value===''?'Add track':'Add at position '+(i+1);
 }
 function openAddPicker(trackId,fromLibrary=false){const t=library.find(x=>String(x.id)===String(trackId));if(!t)return;
  const reason=addEligibility(t);if(reason){document.getElementById('notify').textContent='Cannot add '+t.title+': '+reason;return;}
  addCandidate=t;addFromLibrary=fromLibrary;addPreviousFocus=document.activeElement;
- const blocked=new Map();
- if(addFromLibrary)for(let i=0;i<=playlist.length;i++){const issue=insertionIssue(t,i);if(issue)blocked.set(i,issue);}
+ const blocked=new Set();
+ if(addFromLibrary)for(let i=0;i<=playlist.length;i++)if(insertionIssue(t,i))blocked.add(i);
  const picks=getPlacementChoices(t).filter(choice=>!blocked.has(choice.index)),options=document.getElementById('addPosition');
  document.getElementById('addTitle').textContent='Where should it go?';
  document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${t.bpm} BPM · ${camel(t.key)||t.key||'Unknown key'}`;
- options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}" ${blocked.has(i)?'disabled':''}>Position ${i+1} · ${i===0?'Before '+escapeHTML(playlist[0]?.title||'start'):i===playlist.length?'After '+escapeHTML(playlist[i-1].title):'After '+escapeHTML(playlist[i-1].title)}${blocked.has(i)?' · unavailable':''}</option>`).join('');
+ options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}" ${blocked.has(i)?'disabled':''}>Position ${i+1} · ${i===0?'Before '+escapeHTML(playlist[0]?.title||'start'):'After '+escapeHTML(playlist[i-1].title)}${blocked.has(i)?' · unavailable':''}</option>`).join('');
  const best=picks.slice(0,3);document.getElementById('addPlacements').innerHTML=best.map((p,j)=>`<button type="button" class="placement-option" data-recommended-position="${p.index}"><div><strong>${j===0?'★ Best fit':`Option ${j+1}`} · Position ${p.index+1}</strong><small>${escapeHTML(p.details)}</small></div></button>`).join('');
  options.value=picks.length?String(picks[0].index):'';showPositionDetail();document.getElementById('addBackdrop').hidden=false;document.body.style.overflow='hidden';document.getElementById('closeAdd').focus();
 }

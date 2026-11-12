@@ -101,8 +101,7 @@ function closeSwapPicker(){
  backdrop.hidden=true;
  document.body.style.overflow='';
  swapSlot=null;
- if(typeof editorExperience!=='undefined'&&editorExperience?.discoveryMode==='swap')editorExperience.setReplacementLibrary(false);
- if(swapPreviousFocus?.getClientRects().length)swapPreviousFocus.focus({preventScroll:true});
- else if(document.body.classList.contains('application-active'))document.getElementById('editorSwap')?.focus({preventScroll:true});
+ if(typeof editorExperience!=='undefined'&&editorExperience)editorExperience.closeReplacementLibrary(swapPreviousFocus);
+ else if(swapPreviousFocus?.isConnected)swapPreviousFocus.focus({preventScroll:true});
 }
 function renderSwapState(){const activePins=pinSnapshot().filter(p=>playlist.some(t=>String(t.id)===p.id)).length;document.getElementById('swapsCount').textContent=activePins+' pinned replacement'+(activePins===1?'':'s')+(cfg.pins.length>activePins?' · '+(cfg.pins.length-activePins)+' unavailable in current scope':'');document.getElementById('undoSwap').disabled=!swapUndo.length;document.getElementById('clearSwaps').disabled=!cfg.pins.length;}

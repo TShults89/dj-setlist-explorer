@@ -181,6 +181,11 @@ function initializeContextualEditor(root,returnToEditor){
  notice.observe(el('notify'),{childList:true});
  return {
   place,render,revealSelected,showTrackTool,openLibrary,beforePlacement,setReplacementLibrary,afterDiscovery,
+  closeReplacementLibrary(opener){
+   if(mode==='swap')setReplacementLibrary(false);
+   if(opener?.getClientRects().length)opener.focus({preventScroll:true});
+   else if(isActive())el('editorSwap').focus({preventScroll:true});
+  },
   returnToLibrary(id){
    openLibrary(libraryOpener);
    [...el('discoverViewport').querySelectorAll('[data-add-track]')].find(button=>button.dataset.addTrack===String(id))?.focus({preventScroll:true});
