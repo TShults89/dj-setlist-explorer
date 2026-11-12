@@ -15,6 +15,7 @@ async function downloadUpdatedHtml(options={}){
   for(const id of ['autoRecoveryPanel','studioRecoveryOffer']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}
   const recoveryNotice=copy.querySelector('#recoveryNotice');if(recoveryNotice)recoveryNotice.textContent='';
   for(const id of ['swapBackdrop','addBackdrop']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}
+  for(const dialog of copy.querySelectorAll('dialog[open]'))dialog.removeAttribute('open');
   copy.querySelector('body').style.overflow='';
   const html='<!doctype html>\n'+copy.outerHTML;
   if(new TextEncoder().encode(html).length>45000000)throw Error('Complete HTML snapshot exceeds 45 MB.');

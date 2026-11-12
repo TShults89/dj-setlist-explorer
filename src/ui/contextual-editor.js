@@ -39,6 +39,10 @@ function initializeContextualEditor(root,returnToEditor){
  el('editorSetDialog').insertAdjacentHTML('beforeend',`
   <div class="editor-secondary-actions">
    <button class="button" type="button" data-editor-command="reroll">Re-roll automatic selection</button>
+   <button class="button" type="button" data-editor-tool="rating" id="editorRatePrevious" hidden>Rate previous selection</button>
+  </div>
+  <h3 class="editor-history-heading">Undo &amp; restore</h3>
+  <div class="editor-secondary-actions">
    <button class="button" type="button" data-editor-command="undoSwap">Undo swap</button>
    <button class="button" type="button" data-editor-command="restoreFullSet">Restore before refresh</button>
    <button class="button" type="button" data-editor-command="restoreReflow">Restore before anchored rebuild</button>
@@ -94,6 +98,7 @@ function initializeContextualEditor(root,returnToEditor){
   el('editorProtection').disabled=!track;
   el('editorTrackMore').disabled=!track;
   el('editorAdd').disabled=!library.length;
+  el('editorRatePrevious').hidden=!!track||!library.some(item=>String(item.id)===studioSelectedId);
  }
  function revealSelected(){
   const row=[...el('studioTracks').rows].find(item=>item.dataset.studioId===studioSelectedId);
@@ -104,10 +109,11 @@ function initializeContextualEditor(root,returnToEditor){
   else if(track.bottom>bounds.bottom)list.scrollTop+=track.bottom-bounds.bottom;
  }
  function showTrackTool(tool,focusId){
-  if(!isActive()||!playlist.some(track=>String(track.id)===studioSelectedId))return;
+  const tracks=tool==='rating'?library:playlist;
+  if(!isActive()||!tracks.some(track=>String(track.id)===studioSelectedId))return;
   const dialog=el('editorTrackDialog');
   dialog.dataset.trackTool=tool;
-  el('editorTrackDialogTitle').textContent=tool==='move'?'Move track':tool==='protection'?'Keep / Lock':'More track actions';
+  el('editorTrackDialogTitle').textContent=tool==='move'?'Move track':tool==='protection'?'Keep / Lock':tool==='rating'?'Rate track':'More track actions';
   el('editorTrackNotice').textContent='';
   if(!dialog.open)dialog.showModal();
   if(focusId&&!el(focusId).disabled)el(focusId).focus({preventScroll:true});
@@ -162,7 +168,17 @@ function initializeContextualEditor(root,returnToEditor){
   const button=event.target.closest('button');
   if(!button)return;
   if(button.hasAttribute('data-editor-close'))button.closest('dialog').close();
-  if(button.dataset.editorTool){button.focus({preventScroll:true});showTrackTool(button.dataset.editorTool);}
+  if(button.dataset.editorTool){
+   const tool=button.dataset.editorTool;
+   if(tool==='rating'){
+    el('editorSetDialog').close();
+    el('editorMore').focus({preventScroll:true});
+    showTrackTool(tool,'studioRating');
+   }else{
+    button.focus({preventScroll:true});
+    showTrackTool(tool);
+   }
+  }
   if(button.dataset.editorCommand){
    const command=el(button.dataset.editorCommand);
    if(command.disabled)return;

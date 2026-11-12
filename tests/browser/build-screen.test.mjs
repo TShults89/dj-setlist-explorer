@@ -132,6 +132,7 @@ test('Edit Set Direction retains prior locks and editable drafts on conflicts an
  assert.equal(await page.evaluate(()=>['9999','10000'].every(id=>playlist.some(track=>track.id===id))),true);
  await page.locator('#studioConfigure').click();
  await page.locator('#buildSetName').fill('Synthetic stale draft');
+ await nav(page,'home');
  await page.locator('#appCompatibility').click();
  await page.locator('.studio-nav a[href="#studioDirection"]').click();
  await page.locator('#studioProfile').selectOption('waves');
@@ -212,6 +213,7 @@ test('Mobile Build dialogs, draft AutoSave, portable reopen and older v1 restora
  assert.equal(await saved.locator('#buildRequiredList .build-required').count(),1);
  await page.reload();
  await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#homeOpenRecovery').click();
  await page.locator('#resumeLastSession').click();
  await page.waitForFunction(()=>library.length===10000&&!autoRecovering);
  assert.equal(await exact(page),before);

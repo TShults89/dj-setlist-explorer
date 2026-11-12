@@ -29,5 +29,11 @@ function initializeFinalIntegration(){
  });
  el('insightWarningFilter').addEventListener('change',applyInsightFilter);
 }
-function applyInsightFilter(){const filter=document.getElementById('insightWarningFilter')?.value||'all';document.querySelectorAll('#studioWarnings [data-warning-kind]').forEach(e=>e.hidden=filter!=='all'&&e.dataset.warningKind!==filter);}
+function applyInsightFilter(){
+ const filter=document.getElementById('insightWarningFilter').value;
+ const cards=[...document.querySelectorAll('#studioWarnings [data-warning-kind]')];
+ for(const card of cards)card.hidden=filter!=='all'&&card.dataset.warningKind!==filter;
+ const empty=document.getElementById('insightNoWarnings');
+ if(empty)empty.hidden=cards.some(card=>!card.hidden);
+}
 if(typeof document.addEventListener==='function')initializeFinalIntegration();

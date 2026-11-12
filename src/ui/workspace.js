@@ -67,6 +67,7 @@ function renderStudio(){
  renderStudioArrangement();
  if(typeof renderMustPlay==='function')renderMustPlay();
  if(typeof editorExperience!=='undefined')editorExperience?.render();
+ if(typeof homeExperience!=='undefined')homeExperience?.render();
 }
 function initializeStudio(){
  if(!document.getElementById('studioTracks'))return;studioReady=true;

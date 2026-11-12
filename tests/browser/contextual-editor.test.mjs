@@ -210,6 +210,7 @@ test('laptop editor: 10000-track search, one-step and exact moves, stable naviga
  if(await page.locator('#editorTrackDialog').isVisible())await closeTrack(page);
  await more(page,'restoreReflow');
  assert.equal(await exact(page),before);
+ await nav(page,'home');
  await page.locator('#appCompatibility').click();
  assert.ok(await page.locator('#applicationCompatNotice').isVisible());
  await page.locator('#applicationCompatNotice button').click();
@@ -260,6 +261,7 @@ test('mobile editor: touch reorder, contextual Remove, exact portable save and b
  await page.waitForFunction(()=>autoLastSaved&&!autoDirty&&!autoSaving);
  await page.reload();
  await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#homeOpenRecovery').click();
  await page.locator('#resumeLastSession').click();
  await page.waitForFunction(()=>!autoRecovering&&library.length===3206);
  await nav(page,'editor');

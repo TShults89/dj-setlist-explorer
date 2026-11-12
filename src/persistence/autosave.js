@@ -67,7 +67,16 @@ async function refreshRecoveryChoices(){
   if(typeof fitStudioList==='function')fitStudioList();
   notice.textContent=(valid.length?(firstCompatible!==null?'Recovery is available. Resume only when you want to replace the current working set; an opened saved HTML is never replaced automatically.':'Checkpoints exist, but none match the active collection. Its library and current set are unchanged.'):'No verified recovery checkpoints are visible to this file.')+(invalid?' '+invalid+' corrupted/incompatible checkpoint(s) ignored.':'')+(pending?' '+pending+' interrupted, unverified save(s) ignored.':'');
   return valid;
- }catch(error){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);notice.textContent='Recovery storage is unavailable. Use Save session for a downloadable HTML backup.';return [];}finally{document.body.dataset.recoveryReady='true';}
+ }catch(error){
+  select.replaceChildren();
+  document.getElementById('resumeLastSession').disabled=true;
+  document.getElementById('autoRecoveryPanel').hidden=true;
+  document.getElementById('studioRecoveryOffer').hidden=true;
+  autoStorageFailure=true;
+  setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);
+  notice.textContent='Recovery storage is unavailable. Use Save session for a downloadable HTML backup.';
+  return [];
+ }finally{document.body.dataset.recoveryReady='true';}
 }
 async function resumeRecoveryCheckpoint(){
  if(autoRecovering||autoSaveBusy())return;
@@ -88,6 +97,7 @@ async function resumeRecoveryCheckpoint(){
   });
   autoObservedStamp=autosaveStamp();autoDirty=true;autoRevision++;
   document.getElementById('recoveryNotice').textContent='Session resumed explicitly with exact order, settings and editing history. '+(match.replaceCatalog?'Checkpoint library restored.':'Active XML retained.');
+  document.dispatchEvent(new Event('dj-session-recovered'));
  }catch(error){document.getElementById('recoveryNotice').textContent='Recovery failed: '+error.message+' Current session unchanged.';}
  finally{importBusy=false;autoRecovering=false;document.getElementById('resumeLastSession').disabled=false;}
  if(autoDirty)await flushAutoSave();
