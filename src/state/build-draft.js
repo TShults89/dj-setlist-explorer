@@ -1,0 +1,87 @@
+// The pending Build form is part of the session, but only committed fields
+// participate in selection, scoring and history.
+const BUILD_FIELDS=[
+ 'duration','profile','energy','start','peak','interval','style','allGenres',
+ 'allowStreams','allowSamples','discovery','preferredArtists','influence',
+ 'featureArtists','manualStyles','mustPlay'
+];
+function buildSettings(source){
+ const settings=Object.fromEntries(BUILD_FIELDS.map(key=>[key,cloneSessionValue(source[key]??DEFAULT_SETTINGS[key])]));
+ return {...settings,setName:source.setName||'Untitled set'};
+}
+function buildDirectionStamp(){
+ return JSON.stringify([buildSettings(cfg),cfg.mustPlayDraft??null]);
+}
+function makeBuildDraft(mode){
+ const settings=buildSettings(mode==='edit'?cfg:{...DEFAULT_SETTINGS,style:'blend'});
+ if(mode==='edit'&&cfg.mustPlayDraft!==null&&cfg.mustPlayDraft!==undefined){
+  settings.mustPlay=cloneSessionValue(cfg.mustPlayDraft);
+ }
+ return {
+  mode,collection:collectionScope(),settings,resetRotation:false,
+  base:mode==='edit'?buildDirectionStamp():null
+ };
+}
+function validateSetName(name){
+ if(typeof name!=='string'||!name.trim()||name.length>60)throw Error('Enter a set name of up to 60 characters.');
+}
+function validateBuildDraft(draft){
+ if(!draft||!['new','edit'].includes(draft.mode)||typeof draft.collection!=='string'||draft.collection.length>160||
+    typeof draft.resetRotation!=='boolean'||(draft.mode==='new'?draft.base!==null:typeof draft.base!=='string'||draft.base.length>120000)){
+  throw Error('Invalid Build draft.');
+ }
+ const settings=draft.settings,keys=[...BUILD_FIELDS,'setName'];
+ if(!settings||Object.keys(settings).length!==keys.length||keys.some(key=>!Object.hasOwn(settings,key)))throw Error('Incomplete Build settings.');
+ validateSetName(settings.setName);
+ validateSavedControls(settings);
+ validateSavedPrefs({artists:settings.preferredArtists,influence:settings.influence,feature:settings.featureArtists,manualStyles:settings.manualStyles});
+ validateMustPlay(settings.mustPlay);
+}
+function setBuildDraft(draft){
+ if(draft===null)delete cfg.buildDraft;
+ else cfg.buildDraft=draft;
+ requestAutoSave();
+}
+function commitBuildDraft(draft){
+ validateBuildDraft(draft);
+ if(!library.length)throw Error('Import a Rekordbox library in Home & My Music first.');
+ if(draft.collection!==collectionScope())throw Error('This draft belongs to a different collection. Start a new draft.');
+ if(draft.mode==='edit'&&draft.base!==buildDirectionStamp())throw Error('Set direction changed since this draft opened. Discard it and reopen Edit Set Direction to load current settings.');
+ if(draft.settings.peak<draft.settings.start)throw Error('Peak BPM must be at least the starting BPM.');
+ if(autoSaveBusy()||!document.getElementById('swapBackdrop').hidden||!document.getElementById('addBackdrop').hidden){
+  throw Error('Finish the current library, refresh or track operation first.');
+ }
+ const changed=runEditorCommand(()=>{
+  pushManualUndo();
+  Object.assign(cfg,cloneSessionValue(draft.settings));
+  delete cfg.buildDraft;
+  cfg.mustPlayDraft=null;
+  cfg.manualOrder=null;
+  if(draft.mode==='new'){
+   cfg.locks=[];
+   cfg.pins=[];
+   cfg.variation=DEFAULT_SETTINGS.variation;
+  }
+  if(draft.mode==='new'||draft.resetRotation){
+   cfg.refreshHistory=[];
+   cfg.refreshAvoid=[];
+  }
+  moveAssist=null;
+  lastReflow=null;
+  const byId=new Map(library.map(track=>[String(track.id),track]));
+  for(const entry of cfg.mustPlay){
+   const reason=mustPlayEligibility(byId.get(entry.id));
+   if(reason)throw new ConstraintError('Cannot require track '+entry.id+'. '+reason);
+  }
+  clearAutoSnapshot();
+  updateSelection();
+  if(!playlist.length)throw new ConstraintError('No eligible recordings. Adjust the library filters or choose Must-Play Tracks.');
+  syncSessionControls();
+  render();
+ });
+ if(changed){
+  savePrefs();
+  requestAutoSave();
+ }
+ return changed;
+}

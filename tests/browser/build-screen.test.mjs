@@ -1,0 +1,224 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {build} from '../../scripts/build-offline.mjs';
+import {alphaCatalog,makeCatalog,toXml} from '../helpers/synthetic.mjs';
+
+let browser,url;
+before(async()=>{
+ url=(await build()).href;
+ browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+});
+after(async()=>await browser?.close());
+
+async function open(t,width=1440,height=900){
+ const context=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width,height}});
+ const errors=[],requests=[];
+ await context.route(/^https?:\/\//,route=>{requests.push(route.request().url());return route.abort();});
+ context.on('page',page=>{
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',dialog=>dialog.type()==='beforeunload'?dialog.accept():dialog.dismiss());
+ });
+ t.after(async()=>{await context.close();assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);});
+ const page=await context.newPage();
+ await page.goto(url);
+ await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ return page;
+}
+async function importTracks(page,tracks){
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-build.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+ await page.waitForFunction(count=>library.length===count&&!importBusy,tracks.length);
+}
+const nav=(page,screen)=>page.locator('.application-nav [data-application-screen="'+screen+'"]').click();
+const openDialog=(page,id)=>page.locator('[data-build-open="'+id+'"]').click();
+const done=(page,id)=>page.locator('#'+id+' [data-build-close]').click();
+async function addTrack(page,id){
+ await page.locator('#buildTrackSearch').fill('Track '+id.padStart(5,'0'));
+ await page.locator('[data-build-add-track="'+id+'"]').click();
+}
+const committed=page=>page.evaluate(()=>{
+ const frame=selectionFrame();
+ delete frame.cfg.buildDraft;
+ return JSON.stringify({frame,history:historyFrame()});
+});
+const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+
+test('Build drafts preserve live selection and commit real preferred artists and multiple Must-Play placements',async t=>{
+ const page=await open(t,1440,900);
+ await importTracks(page,alphaCatalog());
+ await nav(page,'editor');
+ await page.locator('[data-studio-select]').first().click();
+ await page.locator('#studioList').evaluate(list=>{list.scrollTop=125;});
+ const view=await page.evaluate(()=>captureStudioView());
+ const before=await committed(page);
+ await nav(page,'home');
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildSetName').fill('Synthetic opening set');
+ await page.locator('[data-build-duration="60"]').click();
+ await page.locator('#buildStyle').selectOption('auto');
+ await openDialog(page,'buildArtists');
+ await page.locator('#buildArtistSearch').fill('Fictional Producer 01');
+ await page.locator('[data-build-artist="fictional producer 01"]').click();
+ await page.locator('#buildInfluence').fill('0');
+ await page.locator('[data-build-field="featureArtists"]').uncheck();
+ await done(page,'buildArtists');
+
+ await openDialog(page,'buildTracks');
+ await page.locator('#buildTrackSearch').fill('Synthetic Northern Signal');
+ await page.locator('[data-build-add-track="1"]').click();
+ assert.equal(await page.locator('[data-build-add-track="2"]').isDisabled(),true);
+ await addTrack(page,'80');
+ await addTrack(page,'90');
+ await addTrack(page,'100');
+ await done(page,'buildTracks');
+ await page.locator('[data-build-track="1"][data-placement-field="placement"]').selectOption('opening');
+ await page.locator('[data-build-track="1"][data-placement-field="locked"]').check();
+ await page.locator('[data-build-track="80"][data-placement-field="placement"]').selectOption('closing');
+ await page.locator('[data-build-track="80"][data-placement-field="locked"]').check();
+ await page.locator('[data-build-track="90"][data-placement-field="locked"]').check();
+ await page.locator('[data-build-track="90"][data-placement-field="slot"]').fill('5');
+ await page.locator('[data-build-track="100"][data-placement-field="placement"]').selectOption('peak');
+ assert.equal(await committed(page),before);
+ await nav(page,'editor');
+ const returned=await page.evaluate(()=>captureStudioView());
+ assert.equal(returned.id,view.id);
+ assert.equal(returned.scroll,view.scroll);
+ await nav(page,'build');
+ assert.equal(await page.locator('#buildSetName').inputValue(),'Synthetic opening set');
+ const pending=await exact(page);
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ assert.equal(await page.evaluate(()=>cfg.setName),'Synthetic opening set');
+ assert.deepEqual(await page.evaluate(()=>[playlist[0].id,playlist.at(-1).id,playlist[4].id]),['1','80','90']);
+ assert.equal(await page.evaluate(()=>playlist.some(track=>track.id==='100')&&cfg.influence===0&&!cfg.featureArtists),true);
+ assert.equal(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size),await page.evaluate(()=>playlist.length));
+ await page.locator('#undoOrder').click();
+ // The Undo frame restores the full prior selection and its pending draft.
+ assert.equal(await exact(page),pending);
+});
+
+test('Edit Set Direction retains prior locks and editable drafts on conflicts and stale settings',async t=>{
+ const page=await open(t,1050,800);
+ await importTracks(page,makeCatalog(10000));
+ await nav(page,'editor');
+ await page.locator('[data-studio-select]').first().click();
+ await page.locator('#studioLock').selectOption('position');
+ await page.locator('#studioCloseEditor').click();
+ const prior=await committed(page);
+ await page.locator('#studioConfigure').click();
+ assert.equal(await page.locator('#buildGenerate').innerText(),'Apply & rebuild');
+ await openDialog(page,'buildTracks');
+ await addTrack(page,'9999');
+ await addTrack(page,'10000');
+ await done(page,'buildTracks');
+ for(const id of ['9999','10000']){
+  await page.locator('[data-build-track="'+id+'"][data-placement-field="placement"]').selectOption('opening');
+  await page.locator('[data-build-track="'+id+'"][data-placement-field="locked"]').check();
+ }
+ const before=await exact(page);
+ await page.locator('#buildGenerate').click();
+ assert.match(await page.locator('#buildError').innerText(),/conflict|locked/i);
+ assert.equal(await exact(page),before);
+ assert.equal(await committed(page),prior);
+ for(const id of ['9999','10000'])await page.locator('[data-build-track="'+id+'"][data-placement-field="locked"]').uncheck();
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ assert.equal(await page.evaluate(()=>cfg.locks[0].id===playlist[0].id),true);
+ assert.equal(await page.evaluate(()=>['9999','10000'].every(id=>playlist.some(track=>track.id===id))),true);
+ await page.locator('#studioConfigure').click();
+ await page.locator('#buildSetName').fill('Synthetic stale draft');
+ await page.locator('#appCompatibility').click();
+ await page.locator('.studio-nav a[href="#studioDirection"]').click();
+ await page.locator('#studioProfile').selectOption('waves');
+ await page.locator('#applicationCompatNotice button').click();
+ await nav(page,'build');
+ const stale=await exact(page);
+ await page.locator('#buildGenerate').click();
+ assert.match(await page.locator('#buildError').innerText(),/direction changed/i);
+ assert.equal(await exact(page),stale);
+ await nav(page,'home');
+ const applied=await committed(page);
+ await page.locator('#appStartNewSet').click();
+ assert.equal(await page.locator('#buildGenerate').innerText(),'Generate Set');
+ assert.equal(await page.locator('#buildRequiredList .build-required').count(),0);
+ assert.equal(await committed(page),applied);
+});
+
+test('Build applies all eleven profiles at 60, 90 and 120 minutes on both synthetic catalogs',async t=>{
+ for(const tracks of [alphaCatalog(),makeCatalog(10000)]){
+  const page=await open(t,1050,800);
+  await importTracks(page,tracks);
+  const profiles=await page.locator('#buildProfile option').evaluateAll(options=>options.map(option=>option.value));
+  assert.equal(profiles.length,11);
+  for(const profile of profiles){
+   for(const duration of [60,90,120]){
+    await nav(page,'build');
+    await page.locator('#buildProfile').selectOption(profile);
+    await page.locator('[data-build-duration="'+duration+'"]').click();
+    await page.locator('#buildGenerate').click();
+    await page.locator('#application-editor').waitFor();
+    assert.deepEqual(await page.evaluate(()=>[cfg.profile,cfg.duration,playlist.length,new Set(playlist.map(recordingKey)).size]),
+     [profile,duration,Math.round(duration/3.6),Math.round(duration/3.6)]);
+   }
+  }
+  await page.close();
+ }
+});
+
+test('Mobile Build dialogs, draft AutoSave, portable reopen and older v1 restoration',async t=>{
+ const page=await open(t,390,844);
+ await importTracks(page,makeCatalog(10000));
+ await nav(page,'build');
+ await page.locator('#buildSetName').fill('Synthetic portable draft');
+ await openDialog(page,'buildAdvanced');
+ assert.equal(await page.locator('#buildAdvanced').evaluate(dialog=>dialog.getBoundingClientRect().width<=innerWidth),true);
+ await page.locator('[data-build-field="energy"]').fill('8');
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('#buildAdvanced').isVisible(),false);
+ await openDialog(page,'buildArtists');
+ await page.locator('#buildPreferenceFile').setInputFiles({name:'synthetic-preferences.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({preferredArtists:['Fictional Producer 03'],influence:0,featurePreferredArtists:false,manualStyles:{}}))});
+ await page.getByText('Preferences loaded into the draft.').waitFor();
+ const exported=page.waitForEvent('download');
+ await page.locator('#buildExportPrefs').click();
+ assert.equal((await exported).suggestedFilename(),'DJ_Artist_Preferences.json');
+ await done(page,'buildArtists');
+ await openDialog(page,'buildTracks');
+ await addTrack(page,'10000');
+ await done(page,'buildTracks');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await page.evaluate(()=>cfg.buildDraft.settings.influence),0);
+ await page.evaluate(()=>flushAutoSave());
+ const before=await exact(page);
+ const directory=await mkdtemp(join(tmpdir(),'dj-build-synthetic-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const event=page.waitForEvent('download');
+ await page.locator('#saveUpdatedHtml').click();
+ const file=join(directory,'synthetic-build-session.html');
+ await(await event).saveAs(file);
+ const saved=await page.context().newPage();
+ await saved.goto(pathToFileURL(file).href);
+ await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+ assert.equal(await exact(saved),before);
+ await nav(saved,'build');
+ assert.equal(await saved.locator('#buildSetName').inputValue(),'Synthetic portable draft');
+ assert.equal(await saved.locator('#buildRequiredList .build-required').count(),1);
+ await page.reload();
+ await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#resumeLastSession').click();
+ await page.waitForFunction(()=>library.length===10000&&!autoRecovering);
+ assert.equal(await exact(page),before);
+ const old=await page.evaluate(async()=>{
+  const payload=payloadFromSession();
+  delete payload.session.frame.cfg.buildDraft;
+  delete payload.session.frame.cfg.setName;
+  return sealSessionPayload(payload);
+ });
+ await page.locator('#oldHtmlFile').setInputFiles({name:'synthetic-older-session.html',mimeType:'text/html',
+  buffer:Buffer.from('<script id="sessionData" type="application/json">'+JSON.stringify(old).replaceAll('<','\\u003c')+'</script>')});
+ await page.waitForFunction(()=>!importBusy&&!cfg.buildDraft);
+ assert.deepEqual(await page.evaluate(()=>playlist.map(track=>track.id)),old.session.frame.playlist);
+});
