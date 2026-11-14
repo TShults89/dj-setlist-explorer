@@ -32,7 +32,7 @@ function showPositionDetail(){
  if(!addCandidate)return;
  const position=document.getElementById('addPosition'),i=Number(position.value),metric=placeAnalysis(addCandidate,i);
  document.querySelectorAll('[data-recommended-position]').forEach(el=>el.classList.toggle('active',Number(el.dataset.recommendedPosition)===i));
- const issue=position.value===''?'No available position. Review the current set’s protections.':addFromLibrary?insertionIssue(addCandidate,i):'';
+ const issue=position.value===''?'No available position. Review the current set’s protections.':insertionIssue(addCandidate,i);
  document.getElementById('addPlacementReason').textContent=issue||'Position '+(i+1)+': '+metric.details;
  const confirm=document.getElementById('confirmAdd');confirm.disabled=!!issue;
  confirm.textContent=position.value===''?'Add track':'Add at position '+(i+1);
@@ -41,7 +41,7 @@ function openAddPicker(trackId,fromLibrary=false){const t=library.find(x=>String
  const reason=addEligibility(t);if(reason){document.getElementById('notify').textContent='Cannot add '+t.title+': '+reason;return;}
  addCandidate=t;addFromLibrary=fromLibrary;addPreviousFocus=document.activeElement;
  const blocked=new Set();
- if(addFromLibrary)for(let i=0;i<=playlist.length;i++)if(insertionIssue(t,i))blocked.add(i);
+ for(let i=0;i<=playlist.length;i++)if(insertionIssue(t,i))blocked.add(i);
  const picks=getPlacementChoices(t).filter(choice=>!blocked.has(choice.index)),options=document.getElementById('addPosition');
  document.getElementById('addTitle').textContent='Where should it go?';
  document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${t.bpm} BPM · ${camel(t.key)||t.key||'Unknown key'}`;
@@ -56,8 +56,15 @@ function closeAddPicker(returnToLibrary=true){
  else if(addPreviousFocus?.isConnected)addPreviousFocus.focus({preventScroll:true});
 }
 function confirmAddPicker(){const t=addCandidate;if(!t)return;const reason=addEligibility(t);if(reason){document.getElementById('addPlacementReason').textContent='Cannot add: '+reason;return;}
- const i=Number(document.getElementById('addPosition').value);if(!Number.isInteger(i)||i<0||i>playlist.length)return;
- const next=insertionTracks(t,i).map(track=>String(track.id));closeAddPicker(false);if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.'))return;
+ const position=document.getElementById('addPosition'),i=Number(position.value);if(!position.value||!Number.isInteger(i)||i<0||i>playlist.length)return;
+ const issue=insertionIssue(t,i);
+ if(issue){showPositionDetail();return;}
+ const next=insertionTracks(t,i).map(track=>String(track.id));
+ if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.')){
+  document.getElementById('addPlacementReason').textContent=document.getElementById('libraryImportMessage').textContent;
+  return;
+ }
+ closeAddPicker(false);
  if(typeof discoveryReady!=='undefined'&&discoveryReady){returnDiscoveryToSet(t.id);return;}
  const row=document.querySelectorAll('#tbody tr')[i];if(row){row.classList.add('just-added');row.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>row.classList.remove('just-added'),2300);}}
 function renderManualState(){const active=Array.isArray(cfg.manualOrder),missing=active?cfg.manualOrder.length-manualTracks().length:0;

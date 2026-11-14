@@ -641,7 +641,8 @@ test('stage2: discovery uses intelligent add placement and guarded real swap/pin
  const before=await ids(page),candidate=await page.evaluate(()=>library.find(t=>!addEligibility(t)).title);
  await page.locator('.studio-nav a[href="#legacyDiscovery"]').click();await page.locator('#findTrack').fill(candidate);
  assert.ok(await page.locator('#catalogue [data-discover-action="swap"]').first().isDisabled());await page.locator('#catalogue [data-add-track]:not([disabled])').first().click();assert.ok(await page.locator('#addBackdrop').isVisible());
- const expected=await page.evaluate(()=>getPlacementChoices(addCandidate).slice(0,3).map(p=>String(p.index))),shown=await page.locator('#addPlacements [data-recommended-position]').evaluateAll(nodes=>nodes.map(n=>n.dataset.recommendedPosition));assert.deepEqual(shown,expected);
+ assert.ok(await page.locator('#addPosition option[value="0"]').isDisabled());
+ const expected=await page.evaluate(()=>getPlacementChoices(addCandidate).filter(p=>!insertionIssue(addCandidate,p.index)).slice(0,3).map(p=>String(p.index))),shown=await page.locator('#addPlacements [data-recommended-position]').evaluateAll(nodes=>nodes.map(n=>n.dataset.recommendedPosition));assert.deepEqual(shown,expected);
  await page.locator('#addPosition').selectOption(String(before.length));const added=await page.evaluate(()=>addCandidate.id);await page.locator('#confirmAdd').click();assert.equal((await ids(page)).length,26);assert.equal(await page.evaluate(()=>studioSelectedId),added);assert.equal((await ids(page))[3],fixed);
  await page.locator('#undoOrder').click();assert.deepEqual(await ids(page),before);
  await page.locator(`[data-studio-select="${fixed}"]`).click();await page.locator('#studioLock').selectOption('none');const swapBefore=await ids(page),replacement=await page.evaluate(()=>library.find(t=>!swapEligibility(t,3)).title),undoCount=await page.evaluate(()=>swapUndo.length);

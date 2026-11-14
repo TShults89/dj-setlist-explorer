@@ -11,8 +11,7 @@ document.getElementById('moveNeighborSuggestions').addEventListener('click',e=>{
  const btn=e.target.closest('[data-move-swap-id]');if(btn){
   const slot=Number(btn.dataset.moveSwapSlot),id=btn.dataset.moveSwapId;
   if(moveAssist&&String(playlist[moveAssist.index]?.id)===String(id))return;
-  changePin(slot,id);
-  if(moveAssist){moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Neighbor replaced. The moved track remains fixed.';}
+  if(changePin(slot,id)&&String(playlist[slot]?.id)===id&&moveAssist){moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Neighbor replaced. The moved track remains fixed.';}
   return;
  }
  const browse=e.target.closest('[data-move-browse]');if(browse)openSwapPicker(Number(browse.dataset.moveBrowse));
@@ -32,8 +31,8 @@ document.getElementById('closeSwap').addEventListener('click',closeSwapPicker);
 document.getElementById('swapBackdrop').addEventListener('click',e=>{if(e.target.id==='swapBackdrop')closeSwapPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('swapBackdrop').hidden){e.preventDefault();closeSwapPicker();}});
 document.getElementById('undoSwap').addEventListener('click',()=>{try{undoSwapEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
-document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Remove all additional locks and pins? Must-Play requirements and their configured fixed positions remain.'))return;changeSettings(()=>{cfg.locks=[];cfg.pins=[];});document.getElementById('notify').textContent='Additional locks and pins removed. Must-Play requirements remain; change them in Configure → Must-Play Tracks.';});
-document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;runEditorCommand(()=>{pushUndo();cfg.pins=[];clearAutoSnapshot();updateAndRender();});document.getElementById('notify').textContent='All pinned replacements cleared. Automatic track selection restored.';});
+document.getElementById('clearSongLocks').addEventListener('click',()=>{if(!cfg.locks.length&&!cfg.pins.length)return;if(!confirm('Remove all additional locks and pins? Must-Play requirements and their configured fixed positions remain.'))return;if(changeSettings(()=>{cfg.locks=[];cfg.pins=[];}))document.getElementById('notify').textContent='Additional locks and pins removed. Must-Play requirements remain; change them in Configure → Must-Play Tracks.';});
+document.getElementById('clearSwaps').addEventListener('click',()=>{if(!cfg.pins.length)return;if(runEditorCommand(()=>{pushUndo();cfg.pins=[];clearAutoSnapshot();updateAndRender();}))document.getElementById('notify').textContent='All pinned replacements cleared.';});
 
 // Preferred artists and sound reference controls.
 document.querySelector('#artistAdd').addEventListener('click',()=>addArtist(document.querySelector('#artistSearch').value));
