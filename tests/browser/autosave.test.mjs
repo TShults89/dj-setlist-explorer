@@ -40,6 +40,7 @@ test('autosave: real debounced changes, reload, close/reopen and exact 3206-trac
  const wanted=await exact(page);await page.reload();await page.locator("#appCompatibility").click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');assert.equal(await page.evaluate(()=>library.length),0);assert.ok(await page.locator('#studioRecoveryOffer').isVisible());
  await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(page),wanted);
  const context=page.context();await page.close();const reopened=await open(t,{context});assert.equal(await reopened.evaluate(()=>library.length),0);await reopened.locator('#resumeLastSession').click();await reopened.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving&&library.length===3206);assert.equal(await exact(reopened),wanted);
+ await reopened.locator('#undoOrder').click();assert.equal(await reopened.evaluate(id=>cfg.energyRatings[id],id),undefined);
  await reopened.locator('#undoOrder').click();assert.equal(await reopened.evaluate(()=>cfg.manualOrder),null);
 });
 

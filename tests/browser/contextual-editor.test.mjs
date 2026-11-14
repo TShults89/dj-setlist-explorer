@@ -269,3 +269,28 @@ test('mobile editor: touch reorder, contextual Remove, exact portable save and b
  await nav(page,'editor');
  assert.equal(await exact(page),wanted);
 });
+
+test('automatic track rating and anchor rebuild retain selections and restore their exact prior states',async t=>{
+ const page=await open(t,1050,800,makeCatalog(180));
+ await nav(page,'editor');
+ const original=await ids(page),id=original[10];
+ await select(page,id);
+ const before=await exact(page);
+ await page.locator('#editorTrackMore').click();
+ await page.locator('#studioRating').selectOption('1');
+ await closeTrack(page);
+ assert.deepEqual(await ids(page),original);
+ assert.equal(await page.evaluate(id=>cfg.energyRatings[id],id),1);
+ await page.locator('#undoOrder').click();
+ assert.equal(await exact(page),before);
+ await page.locator('#editorTrackMore').click();
+ await page.locator('#studioArrangement summary').click();
+ await page.locator('#studioAnchorSelected').click();
+ const anchored=await exact(page);
+ await page.locator('#reflowAroundMoved').click();
+ assert.equal((await ids(page))[10],id);
+ assert.ok(await page.evaluate(()=>Array.isArray(cfg.manualOrder)&&!!lastReflow));
+ await closeTrack(page);
+ await more(page,'restoreReflow');
+ assert.equal(await exact(page),anchored);
+});

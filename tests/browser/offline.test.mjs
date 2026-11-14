@@ -278,6 +278,8 @@ test('new collection with overlapping IDs clears annotations; undo restores exac
  assert.equal(await reopened.evaluate(()=>catalogRevision(library)),await reopened.evaluate(()=>libraryInfo.revision));
  await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>library.length===180);
  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo})),before);
+ await page.locator('#undoOrder').click();assert.equal(await page.evaluate(id=>cfg.energyRatings[id],first),undefined);
+ assert.deepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
  await page.locator('#undoOrder').click();assert.notDeepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
 });
 test('confirmed collection updates preserve exact set; missing selected IDs and reassigned IDs report conflicts',async t=>{
