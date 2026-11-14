@@ -45,14 +45,14 @@ function initializeBuildScreen(host,onCommitted){
    <h2 id="buildAdvancedTitle">Advanced Settings</h2>
    <div class="build-advanced-fields">
     <label>Peak energy <input type="number" min="1" max="10" step="any" required data-build-field="energy"></label>
-    <label>Starting BPM <input type="number" min="1" max="400" step="any" required data-build-field="start"></label>
-    <label>Peak BPM <input type="number" min="1" max="400" step="any" required data-build-field="peak"></label>
+    <label>Starting BPM <input type="number" min="110" max="150" step="any" required data-build-field="start"></label>
+    <label>Peak BPM <input type="number" min="110" max="150" step="any" required data-build-field="peak"></label>
     <label>Average mix interval (minutes) <input type="number" min="0.1" max="120" step="any" required data-build-field="interval"></label>
    </div>
    <label>Discovery mode
     <select data-build-field="discovery"><option value="balanced">Balanced</option><option value="fresh">Fresh</option><option value="deep">Deep discovery</option></select>
    </label>
-   <label class="build-check"><input type="checkbox" data-build-field="allGenres"> Include all eligible electronic genres</label>
+   <p class="hint">Sound / Style controls the genres used for generation. Set target tempos from 110 to 150 BPM.</p>
    <label class="build-check"><input type="checkbox" data-build-field="allowStreams"> Include Apple Music references</label>
    <label class="build-check"><input type="checkbox" data-build-field="allowSamples"> Include short / sampler tracks</label>
    <label class="build-check"><input type="checkbox" id="buildResetRotation"> Reset track rotation history on apply</label>
