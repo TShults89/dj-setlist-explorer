@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from '../../scripts/build-offline.mjs';
-import {makeCatalog,alphaCatalog,searchCatalog,toXml} from '../helpers/synthetic.mjs';
+import {makeCatalog,alphaCatalog,searchCatalog,preferredArtistCatalog,toXml} from '../helpers/synthetic.mjs';
 let webkitOffline=null;
 const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
 after(async()=>{for(const b of browsers.values())await b.close();});
@@ -117,6 +117,43 @@ for(const engine of engines){
    await page.locator('#closeSwap').click();
   }
  });
+ for(const count of [3206,10000])test(`platform ${engine}: Build and Apply include eligible preferred artists from ${count} tracks`,async t=>{
+  const page=await open(t,engine,1050,false);
+  await importTracks(page,preferredArtistCatalog(count));
+  await page.locator('#appStartNewSet').click();
+  assert.equal(await page.locator('#buildStyle').inputValue(),'auto');
+  await page.locator('#buildStyle').selectOption('blend');
+  const openArtists=()=>page.locator('[data-build-open="buildArtists"]').click();
+  const closeArtists=()=>page.locator('#buildArtists [data-build-close]').click();
+  const search=page.locator('#buildArtistSearch'),influence=page.locator('#buildInfluence');
+  await openArtists();
+  for(const artist of ['Fictional Aster','Fictional Beacon','Fictional Cinder']){
+   await search.fill(artist);
+   await page.locator(`[data-build-artist="${artist.toLowerCase()}"]`).click();
+  }
+  await influence.fill('77');
+  assert.equal(await page.locator('#buildInfluenceValue').textContent(),'77%');
+  await closeArtists();
+  await page.locator('#buildGenerate').click();
+  await page.locator('#application-editor').waitFor();
+  const direct=()=>page.evaluate(()=>playlist.filter(t=>preferredDirectIds.has(t.id)).map(t=>t.id).sort());
+  assert.deepEqual(await direct(),['1','2','3']);
+  assert.equal(await page.locator('#studioTracks tr').count(),25);
+  await page.locator('#studioConfigure').click();
+  await openArtists();
+  await influence.fill('100');
+  await closeArtists();
+  await page.locator('#buildGenerate').click();
+  await page.locator('#application-editor').waitFor();
+  assert.deepEqual(await direct(),['1','2','3']);
+  await page.locator('#studioConfigure').click();
+  await openArtists();
+  await page.locator('#buildArtists [data-build-field="featureArtists"]').uncheck();
+  await closeArtists();
+  await page.locator('#buildGenerate').click();
+  await page.locator('#application-editor').waitFor();
+  assert.deepEqual(await direct(),[]);
+ });
  test('platform '+engine+': real 3206-track batch, refresh/restore, dialog save, portable reopen and native recovery policy',async t=>{
   const page=await open(t,engine);await importTracks(page,alphaCatalog());await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);
   for(const [id,placement] of [[80,'opening'],[90,'closing']]){await page.locator('#mustPlaySearch').fill('Track '+String(id).padStart(5,'0'));await page.locator(`[data-must-play-add="${id}"]`).click();await page.locator(`select[data-must-play-id="${id}"]`).selectOption(placement);await page.locator(`input[type=checkbox][data-must-play-id="${id}"]`).check();}
@@ -204,4 +241,3 @@ for(const engine of engines){
  });
 
 }
-

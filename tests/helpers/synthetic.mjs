@@ -36,6 +36,16 @@ export function searchCatalog(count){
  Object.assign(tracks.at(-4),{title:'Synthetic Night’s Tide — After-Hours',id:'SYN-849X'});
  return tracks;
 }
+
+export function preferredArtistCatalog(count){
+ const tracks=makeCatalog(count).map((track,index)=>({...track,bpm:122+index%9,key:'8A',genre:'Tech House',label:'Fictional Shared Label'}));
+ for(const [index,artist] of ['Fictional Aster','Fictional Beacon','Fictional Cinder'].entries()){
+  Object.assign(tracks[index],{artist,bpm:135,key:'1B',label:'Fictional Solo Label'});
+  Object.assign(tracks[index+3],{artist:artist+' feat. Fictional Ensemble',genre:'UK Garage',bpm:130});
+  Object.assign(tracks[index+6],{artist,bpm:0});
+ }
+ return tracks;
+}
 export function mixedCatalog() {
   const tracks = makeCatalog(8);
   tracks[1] = { ...tracks[1], stream: true, kind: 'Unknown Format' };

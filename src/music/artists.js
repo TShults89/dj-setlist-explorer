@@ -1,5 +1,10 @@
 function artistNorm(s){return String(s||'').normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1').toLowerCase().replace(/\s*\((oz|ita|uk|br|nl|es|us|au)\)\s*/gi,' ').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()}
 function artistParts(s){return String(s||'').split(/\s*[,;]\s*|\s+[&/]\s+|\s+feat\.?\s+|\s+ft\.?\s+|\s+featuring\s+|\s+x\s+|\s+vs\.?\s+|\s+with\s+/i).map(v=>v.trim()).filter(Boolean)}
+const formatArtistInfluence=value=>Math.round(value)+'%';
+function preferredCredits(track){
+ const parts=new Set(artistParts(track.artist).map(artistNorm));
+ return soundProfiles.filter(profile=>parts.has(profile.norm)).map(profile=>profile.norm);
+}
 const artistCount=new Map(), artistDisplay=new Map(), artistTracks=new Map();
 let artistNames=[];
 function searchArtists(query,preferred,limit){
@@ -21,8 +26,8 @@ const genreChoices={tech:'Tech House / Minimal',house:'House / Melodic',groovy:'
 // A small manually labeled, genre-level fallback where the user's preferred artist is absent from the XML.
 const optionalFallback={'fictional producer 01':'tech','fictional producer 02':'tech','fictional producer 03':'tech','fictional producer 04':'tech','fictional producer 05':'tech','fictional producer 06':'tech'};
 const soundProfiles=[],preferredDirectIds=new Set();
-function buildProfiles(){soundProfiles.length=0;preferredDirectIds.clear();for(const preferred of cfg.preferredArtists){const norm=artistNorm(preferred);const direct=(artistTracks.get(norm)||[]).filter(t=>t.seconds>=90&&t.bpm>=108&&t.bpm<=150);
- for(const t of direct)preferredDirectIds.add(t.id);
+function buildProfiles(){soundProfiles.length=0;preferredDirectIds.clear();for(const preferred of cfg.preferredArtists){const norm=artistNorm(preferred),credited=artistTracks.get(norm)||[];const direct=credited.filter(t=>t.seconds>=90&&t.bpm>=108&&t.bpm<=150);
+ for(const t of credited)preferredDirectIds.add(t.id);
  const genres={},families={},labels={},bpms=[];
  for(const t of direct){const family=genreFamily(t);if(family!=='unknown'&&family!=='outside')families[family]=(families[family]||0)+1;const k=tagType(t);const weight=['tech','house','groovy','bass'].includes(k)?1:.5;genres[k]=(genres[k]||0)+weight;bpms.push(t.bpm);const l=String(t.label||'').toLowerCase().trim();if(l&&l!=='unknown'&&l!=='none')labels[l]=(labels[l]||0)+weight;}
  let manual=Object.prototype.hasOwnProperty.call(cfg.manualStyles,norm)?cfg.manualStyles[norm]:(optionalFallback[norm]||'');
