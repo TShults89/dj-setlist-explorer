@@ -47,6 +47,9 @@ function commitBuildDraft(draft){
  if(!library.length)throw Error('Import a Rekordbox library in Home & My Music first.');
  if(draft.collection!==collectionScope())throw Error('This draft belongs to a different collection. Start a new draft.');
  if(draft.mode==='edit'&&draft.base!==buildDirectionStamp())throw Error('Set direction changed since this draft opened. Discard it and reopen Edit Set Direction to load current settings.');
+ if(draft.settings.start<110||draft.settings.start>150||draft.settings.peak<110||draft.settings.peak>150){
+  throw Error('Set the starting and peak BPM to values from 110 to 150 in Advanced Settings.');
+ }
  if(draft.settings.peak<draft.settings.start)throw Error('Peak BPM must be at least the starting BPM.');
  if(autoSaveBusy()||!document.getElementById('swapBackdrop').hidden||!document.getElementById('addBackdrop').hidden){
   throw Error('Finish the current library, refresh or track operation first.');

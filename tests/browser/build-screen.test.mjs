@@ -66,6 +66,29 @@ test('Build artist picker puts an exact name before popular longer names and sel
  assert.equal(await page.locator('#buildArtistSummary').textContent(),'Fictional Écho, 夜');
 });
 
+test('Build exposes the actual tempo target range and no ineffective genre toggle',async t=>{
+ const page=await open(t,1050,800);
+ await importTracks(page,makeCatalog(180));
+ await nav(page,'editor');
+ await page.locator('#studioConfigure').click();
+ await openDialog(page,'buildAdvanced');
+ const starting=page.locator('[data-build-field="start"]'),peak=page.locator('[data-build-field="peak"]');
+ assert.equal(await page.locator('#buildAdvanced [data-build-field="allGenres"]').count(),0);
+ const prior=await committed(page);
+ await starting.fill('170');
+ await starting.press('Tab');
+ await done(page,'buildAdvanced');
+ assert.ok(await page.locator('#buildAdvanced').isVisible());
+ assert.equal(await committed(page),prior);
+ await starting.fill('121');
+ await peak.fill('130');
+ await peak.press('Tab');
+ await done(page,'buildAdvanced');
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ assert.equal(await page.evaluate(()=>cfg.start),121);
+});
+
 test('Build drafts preserve live selection and commit real preferred artists and multiple Must-Play placements',async t=>{
  const page=await open(t,1440,900);
  await importTracks(page,alphaCatalog());
