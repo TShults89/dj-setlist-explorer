@@ -21,6 +21,12 @@ function includePreferredTracks(set,pool,requests,recency){
  const missing=[];
  for(const profile of soundProfiles){
   if(counts.get(profile.norm)>0)continue;
+  const artistCandidates=candidates.filter(candidate=>candidate.artists.includes(profile.norm));
+  if(!artistCandidates.length){
+   const reason=artistTracks.has(profile.norm)?'no credited recordings pass the current generation filters':'no matching artist credit in this collection';
+   missing.push({profile,reason});
+   continue;
+  }
   let choice=null;
   const slots=set.flatMap((prior,i)=>{
    if(protectedIds.has(String(prior.id)))return [];
@@ -33,19 +39,27 @@ function includePreferredTracks(set,pool,requests,recency){
    const tempoLimit=Math.max(PREFERRED_TEMPO_JUMP_LIMIT,...neighbors.map(track=>Math.abs(track.bpm-prior.bpm)));
    return [{i,bpm,energy,cost,transition,sole,neighbors,tempoLimit}];
   });
-  for(const candidate of candidates){
+  let hasDistinctRecording=false,hasReplaceableSlot=false;
+  for(const candidate of artistCandidates){
    const {track,family,artists}=candidate;
-   if(families.has(family)||!artists.includes(profile.norm))continue;
-   const recent=recency.get(family)||0;
-   if(choice&&recent>choice.recent)continue;
+   if(families.has(family))continue;
+   hasDistinctRecording=true;
+   const recencyCost=recordingRecencyCost(recency.get(family));
    for(const {i,bpm,energy,cost,transition,sole,neighbors,tempoLimit} of slots){
     if(sole.some(artist=>!artists.includes(artist)))continue;
+    hasReplaceableSlot=true;
     if(neighbors.some(neighbor=>Math.abs(track.bpm-neighbor.bpm)>tempoLimit))continue;
-    const penalty=Math.abs(track.bpm-bpm)*4.8+Math.abs(candidate.energy-energy)*14.5+transition(track)-candidate.weight-cost;
-    if(!choice||recent<choice.recent||recent===choice.recent&&penalty<choice.penalty)choice={track,i,recent,penalty};
+    const penalty=Math.abs(track.bpm-bpm)*4.8+Math.abs(candidate.energy-energy)*14.5+transition(track)-candidate.weight-cost+recencyCost;
+    if(!choice||penalty<choice.penalty)choice={track,i,penalty};
    }
   }
-  if(!choice){missing.push(profile.name);continue;}
+  if(!choice){
+   const reason=!hasDistinctRecording?'only equivalent recordings of songs already in the set':
+    !hasReplaceableSlot?'no open slot without displacing a protected or already covered artist track':
+    'available placements would make too large a tempo jump';
+   missing.push({profile,reason});
+   continue;
+  }
   const prior=set[choice.i];
   countCredits(prior,-1);
   families.delete(recordingKey(prior));
@@ -53,5 +67,5 @@ function includePreferredTracks(set,pool,requests,recency){
   families.add(recordingKey(choice.track));
   countCredits(choice.track,1);
  }
- return missing.filter(name=>!counts.get(artistNorm(name)));
+ return missing.filter(({profile})=>!counts.get(profile.norm)).map(({profile,reason})=>profile.name+' ('+reason+')');
 }

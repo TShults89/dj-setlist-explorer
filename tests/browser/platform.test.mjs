@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from '../../scripts/build-offline.mjs';
-import {makeCatalog,alphaCatalog,searchCatalog,preferredArtistCatalog,toXml} from '../helpers/synthetic.mjs';
+import {makeCatalog,alphaCatalog,searchCatalog,preferredArtistCatalog,narrowRotationCatalog,toXml} from '../helpers/synthetic.mjs';
 let webkitOffline=null;
 const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
 after(async()=>{for(const b of browsers.values())await b.close();});
@@ -47,6 +47,50 @@ for(const engine of engines){
   await saved.locator('#editorMore').click();
   await saved.locator('[data-editor-command="restoreFullSet"]').click();
   assert.equal(await saved.evaluate(()=>JSON.stringify(selectionFrame())),frames.at(-1));
+ });
+ for(const count of [3206,10000])test(`platform ${engine}: Generate, Re-roll and Refresh share recording rotation with ${count} tracks`,async t=>{
+  const page=await open(t,engine,1050,false);
+  const tracks=makeCatalog(count).map((track,index)=>({...track,bpm:122+index%9,key:'8A'}));
+  await importTracks(page,tracks);
+  const nav=screen=>page.locator(`.application-nav [data-application-screen="${screen}"]`).click();
+  const familyKeys=()=>page.evaluate(()=>playlist.map(recordingKey));
+  const seen=new Set(await familyKeys());
+  async function assertFresh(){
+   const families=await familyKeys();
+   assert.equal(families.length,25);
+   assert.equal(new Set(families).size,25);
+   assert.ok(families.every(family=>!seen.has(family)));
+   families.forEach(family=>seen.add(family));
+   assert.ok(await page.evaluate(()=>playlist.slice(1).every((track,index)=>match(track.key,playlist[index].key)&&Math.abs(track.bpm-playlist[index].bpm)<=3)));
+  }
+  for(let i=0;i<2;i++){
+   await nav('home');
+   await page.locator('#appStartNewSet').click();
+   await page.locator('#buildGenerate').click();
+   await page.locator('#application-editor').waitFor();
+   await assertFresh();
+  }
+  const before=await familyKeys();
+  await page.locator('#editorMore').click();
+  await page.locator('[data-editor-command="reroll"]').click();
+  await assertFresh();
+  const rolled=await familyKeys();
+  await page.locator('#undoOrder').click();
+  assert.deepEqual(await familyKeys(),before);
+  await page.locator('#editorMore').click();
+  await page.locator('[data-editor-command="reroll"]').click();
+  assert.deepEqual(await familyKeys(),rolled);
+  await page.locator('#refreshOrder').click();
+  await page.waitForFunction(()=>!refreshBusy);
+  await assertFresh();
+  await nav('home');
+  await page.locator('#appStartNewSet').click();
+  await page.locator('[data-build-open="buildAdvanced"]').click();
+  await page.locator('#buildResetRotation').check();
+  await page.locator('#buildAdvanced [data-build-close]').click();
+  await page.locator('#buildGenerate').click();
+  await page.locator('#application-editor').waitFor();
+  assert.ok(await page.evaluate(()=>cfg.refreshHistory.length===0&&cfg.refreshAvoid.length===0));
  });
  for(const count of [3206,10000])test(`platform ${engine}: ranked track searches and Must-Play availability with ${count} tracks`,async t=>{
   const page=await open(t,engine,count===3206?1050:390,false);
@@ -153,6 +197,90 @@ for(const engine of engines){
   await page.locator('#buildGenerate').click();
   await page.locator('#application-editor').waitFor();
   assert.deepEqual(await direct(),[]);
+ });
+ for(const count of [3206,10000])test(`platform ${engine}: narrow 70-track pool trades repetition for a mixable set in a ${count}-track library`,async t=>{
+  const page=await open(t,engine,1050,false);
+  const tracks=narrowRotationCatalog(count);
+  tracks[0].artist='Fictional Aster / Fictional Écho (UK)';
+  tracks[1].artist='Fictional Beacon';
+  tracks[2].artist='Fictional Cinder';
+  await importTracks(page,tracks);
+  const nav=screen=>page.locator(`.application-nav [data-application-screen="${screen}"]`).click();
+  const build=()=>page.locator('#appStartNewSet').click();
+  const generate=async()=>{
+   await page.locator('#buildGenerate').click();
+   await page.locator('#application-editor').waitFor();
+  };
+  const setData=()=>page.evaluate(()=>({
+   ids:playlist.map(track=>track.id),families:playlist.map(recordingKey),eligible:filterPool().length,
+   largestBpmJump:Math.max(...playlist.slice(1).map((track,index)=>Math.abs(track.bpm-playlist[index].bpm))),
+   largestEnergyShift:Math.max(...playlist.slice(1).map((track,index)=>Math.abs(energyGuess(track)-energyGuess(playlist[index])))),
+   compatibleKeys:playlist.slice(1).filter((track,index)=>match(track.key,playlist[index].key)).length,
+   nextRotation:cfg.refreshAvoid
+  }));
+  const assertMix=async(maxJump=2)=>{
+   const data=await setData();
+   assert.equal(data.eligible,70);
+   assert.equal(data.ids.length,25);
+   assert.equal(new Set(data.families).size,25);
+   assert.ok(data.largestBpmJump<=maxJump,`Largest jump: ${data.largestBpmJump} BPM`);
+   assert.ok(data.largestEnergyShift<=.2);
+   assert.equal(data.compatibleKeys,24);
+   return data;
+  };
+  const initial=await assertMix();
+  await build();
+  await generate();
+  const next=await assertMix();
+  const overlap=next.families.filter(family=>initial.families.includes(family)).length;
+  assert.ok(overlap>=20&&overlap<25);
+  assert.match(await page.locator('#notify').textContent(),/recent recordings reused.*musical fit/);
+  t.diagnostic(`Initial max jump ${initial.largestBpmJump} BPM; regenerated max ${next.largestBpmJump} BPM with ${overlap}/25 prior recordings and ${next.compatibleKeys}/24 adjacent key matches.`);
+
+  await page.locator('#studioConfigure').click();
+  await page.locator('[data-build-open="buildArtists"]').click();
+  for(const artist of ['Aster','Beacon','Cinder']){
+   await page.locator('#buildArtistSearch').fill(artist);
+   await page.locator(`[data-build-artist="fictional ${artist.toLowerCase()}"]`).click();
+  }
+  await page.locator('#buildInfluence').fill('77');
+  await page.locator('#buildArtists [data-build-close]').click();
+  await page.locator('[data-build-open="buildTracks"]').click();
+  for(const id of ['27','28']){
+   await page.locator('#buildTrackSearch').fill(id);
+   await page.locator(`[data-build-add-track="${id}"]`).click();
+  }
+  await page.locator('#buildTracks [data-build-close]').click();
+  await page.locator('[data-build-track="27"][data-placement-field="placement"]').selectOption('opening');
+  await page.locator('[data-build-track="27"][data-placement-field="locked"]').check();
+  await generate();
+  const verifyProtected=async()=>{
+   const data=await assertMix(4);
+   assert.equal(data.ids[0],'27');
+   for(const id of ['1','2','3','28'])assert.ok(data.ids.includes(id),`Missing track ${id}`);
+   return data;
+  };
+  const before=await verifyProtected();
+  await page.locator('#editorMore').click();
+  await page.locator('[data-editor-command="reroll"]').click();
+  const rerolled=await verifyProtected();
+  assert.deepEqual(rerolled.nextRotation,before.ids);
+  await page.locator('#undoOrder').click();
+  assert.deepEqual(await setData(),before);
+  await page.locator('#refreshOrder').click();
+  await page.waitForFunction(()=>!refreshBusy);
+  const refreshed=await verifyProtected();
+  assert.deepEqual(refreshed.nextRotation,before.ids);
+  assert.match(await page.locator('#refreshResultOrder').textContent(),/recent recordings reused.*2 protected/);
+  await nav('insights');
+  assert.equal(await page.locator('[data-warning-kind="tempo"]').count()>0,refreshed.largestBpmJump>2.6);
+  assert.equal(await page.locator('[data-warning-kind="key"]').count(),0);
+  assert.match(await page.locator('#studioArtistInsight').textContent(),/3 selected tracks credit a preferred artist/);
+  const saved=await page.context().newPage();
+  const beforeSave=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+  await saved.goto(await save(t,page));
+  await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+  assert.equal(await saved.evaluate(()=>JSON.stringify(payloadFromSession())),beforeSave);
  });
  test('platform '+engine+': real 3206-track batch, refresh/restore, dialog save, portable reopen and native recovery policy',async t=>{
   const page=await open(t,engine);await importTracks(page,alphaCatalog());await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);

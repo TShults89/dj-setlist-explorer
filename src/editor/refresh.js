@@ -25,15 +25,15 @@ function refreshEntireSet(){
     showRefreshStatus('Settings or edits changed while refresh was pending. Refresh cancelled; your newer edits were kept.','warning');return;
    }
    lastFullRefresh=old;moveAssist=null;lastReflow=null;cfg.manualOrder=null;clearAutoSnapshot();
-   cfg.refreshAvoid=before;cfg.refreshHistory=[before,...cfg.refreshHistory].slice(0,8);cfg.variation++;
+   rememberSelectionForRotation(rollback.playlist);cfg.variation++;
    manualUndo=[];lockUndo=[];swapUndo=[];
    optimizeSoftPositions=true;try{updateAndRender();}finally{optimizeSoftPositions=false;}
    cfg.locks=lockSnapshot().map(l=>{const i=playlist.findIndex(t=>String(t.id)===l.id);return i<0||l.mode==='position'?l:{...l,position:i/Math.max(1,playlist.length-1),slot:i};});
    encodeSessionPayload(payloadFromSession());
    saveSongLocks();keepSwaps();saveManualOrder();
    const count=playlist.filter(t=>!before.includes(String(t.id))).length;
-   const discovery=selectionDiagnostics.find(s=>s.startsWith('Discovery: '))||'';
-   showRefreshStatus('Refreshed: '+count+' changed selections. '+discovery+' Restore Previous Set undoes this refresh.'+
+   const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include'));
+   showRefreshStatus(['Refreshed: '+count+' changed selections.',...notes,'Restore Previous Set undoes this refresh.'].join(' ')+
     (expired?' The oldest refresh restore expired. The last '+REFRESH_RESTORE_LIMIT+' remain available.':''),count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
   }catch(err){restoreSession(rollback);showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}

@@ -55,7 +55,7 @@ function initializeBuildScreen(host,onCommitted){
    <p class="hint">Sound / Style controls the genres used for generation. Set target tempos from 110 to 150 BPM.</p>
    <label class="build-check"><input type="checkbox" data-build-field="allowStreams"> Include Apple Music references</label>
    <label class="build-check"><input type="checkbox" data-build-field="allowSamples"> Include short / sampler tracks</label>
-   <label class="build-check"><input type="checkbox" id="buildResetRotation"> Reset track rotation history on apply</label>
+   <label class="build-check"><input type="checkbox" id="buildResetRotation"> Reset track rotation history when generating</label>
    <button type="button" id="buildResetControls">Reset musical controls</button>
    <button type="button" data-build-close>Done</button>
   </dialog>

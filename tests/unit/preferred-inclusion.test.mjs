@@ -27,7 +27,7 @@ test('direct inclusion reports missing coverage when each eligible credit would 
  const app=setup();
  app.run("library.slice(0,3).forEach(track=>track.bpm=142);cfg.influence=100;globalThis.result=planGeneratedSet()");
  assert.equal(app.run('result.tracks.some(t=>preferredDirectIds.has(t.id))'),false);
- assert.match(app.run("result.diagnostics.join(' ')"),/Fictional Aster, Fictional Beacon, Fictional Cinder/);
+ for(const artist of names)assert.ok(app.run("result.diagnostics.join(' ')").includes(artist+' (available placements would make too large a tempo jump)'));
  assert.ok(app.run('result.tracks.slice(1).every((track,i)=>Math.abs(track.bpm-result.tracks[i].bpm)<=3)'));
 });
 
@@ -36,13 +36,39 @@ test('inclusion retains fixed and kept tracks, and discloses filtered or unavail
  app.run("cfg.preferredArtists=[...cfg.preferredArtists,'Fictional Absent'];cfg.mustPlay=[{id:'30',placement:'opening',locked:true,slot:null},{id:'31',placement:'closing',locked:true,slot:null},{id:'33',placement:'middle',locked:false,slot:null}];cfg.locks=[{id:'32',mode:'keep',slot:5,position:.2}];globalThis.result=planGeneratedSet()");
  assert.deepEqual(ids(app,'[result.tracks[0].id,result.tracks.at(-1).id]'),['30','31']);
  assert.equal(app.run("['32','33'].every(id=>result.tracks.some(t=>t.id===id))"),true);
- assert.match(app.run("result.diagnostics.join(' ')"),/Could not include.*Fictional Absent/);
+ assert.match(app.run("result.diagnostics.join(' ')"),/Fictional Absent \(no matching artist credit in this collection\)/);
  assert.equal(app.run("result.tracks.some(t=>['4','5','6','7','8','9'].includes(t.id))"),false);
 });
 
-test('refresh selects fresher direct recordings when available and reports unavailable coverage',()=>{
+test('rotation reuses compatible preferred collaborations instead of selecting the fresh poor fits',()=>{
  const app=setup();
  app.run("cfg.style='auto';cfg.refreshAvoid=['4','5','6'];globalThis.result=planGeneratedSet()");
- assert.deepEqual(ids(app,'result.tracks.filter(t=>preferredDirectIds.has(t.id)).map(t=>t.id).sort()'),['1','2','3']);
+ assert.deepEqual(ids(app,'result.tracks.filter(t=>preferredDirectIds.has(t.id)).map(t=>t.id).sort()'),['4','5','6']);
+ assert.equal(app.run('result.tracks.slice(1).filter((track,index)=>match(track.key,result.tracks[index].key)).length'),24);
+ assert.match(app.run("result.diagnostics.join(' ')"),/3 recent recordings reused/);
  assert.equal(app.run("result.diagnostics.some(text=>text.includes('Could not include'))"),false);
+});
+
+test('sound influence changes the scoring without enabling direct inclusion',()=>{
+ const tracks=preferredArtistCatalog(180).map(track=>({...track,bpm:126,key:'8A'}));
+ for(const track of tracks.slice(0,9))track.label='Fictional Reference Label';
+ for(const track of tracks.slice(9))if(Number(track.id)%2===0)track.label='Fictional Reference Label';
+ const app=makeAlpha(tracks);
+ app.context.artistNamesUnderTest=names;
+ app.run("Object.assign(cfg,{preferredArtists:artistNamesUnderTest,style:'blend',featureArtists:false,influence:0});globalThis.neutral=planGeneratedSet().tracks;cfg.influence=100;globalThis.guided=planGeneratedSet().tracks");
+ assert.ok(app.run('guided.reduce((sum,track)=>sum+artistSimilarity(track).score,0)>neutral.reduce((sum,track)=>sum+artistSimilarity(track).score,0)'));
+ assert.equal(app.run('guided.some(track=>preferredDirectIds.has(track.id))'),false);
+});
+
+test('compound credits cover both artists, and BPM-less or filtered credits are explained',()=>{
+ const tracks=preferredArtistCatalog(180);
+ Object.assign(tracks[0],{artist:'Fictional Aster / Fictional Béacon (UK)',bpm:128,key:'8A'});
+ tracks[1].bpm=0;
+ tracks[2].genre='Drum & Bass';
+ const app=makeAlpha(tracks);
+ app.context.artistNamesUnderTest=names;
+ app.run("Object.assign(cfg,{preferredArtists:artistNamesUnderTest,style:'blend',influence:77});globalThis.result=planGeneratedSet()");
+ assert.deepEqual(ids(app,'result.tracks.filter(t=>preferredDirectIds.has(t.id)).map(t=>t.id)'),['1']);
+ assert.match(app.run("result.diagnostics.join(' ')"),/Fictional Cinder \(no credited recordings pass the current generation filters\)/);
+ assert.equal(app.run("result.diagnostics.some(text=>text.includes('Fictional Beacon'))"),false);
 });

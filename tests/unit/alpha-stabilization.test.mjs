@@ -29,16 +29,17 @@ test('sparse duplicate catalog selects one representative per family, keeps prot
  a.run('cfg.locks=[{id:"4",mode:"position",position:1,slot:24}]');assert.throws(()=>a.run('planGeneratedSet()'),/only 6 distinct/);
 });
 
-test('successive refreshes exhaust fresh families before older high-scoring songs and restore history exactly',()=>{
+test('refresh reuses better fits instead of forcing a distant fresh pool, and restores history exactly',()=>{
  const a=setup(makeCatalog(75));a.run('first=playlist.map(t=>t.id)');refresh(a);a.run('second=playlist.map(t=>t.id);library.forEach(t=>{if(!first.includes(t.id)&&!second.includes(t.id))Object.assign(t,{bpm:109,key:"3A",genre:"",bitrate:128,seconds:101});})');
  const before=a.run(state);refresh(a);
- assert.equal(a.run('playlist.filter(t=>!first.includes(t.id)&&!second.includes(t.id)).length'),25);
- assert.match(a.elements.get('refreshResult').textContent,/25 selections outside recent history/);
+ assert.equal(a.run('playlist.filter(t=>!first.includes(t.id)&&!second.includes(t.id)).length'),0);
+ assert.match(a.elements.get('refreshResult').textContent,/25 recent recordings reused.*musical fit/);
  a.run('restoreLastFullSet()');assert.equal(a.run(state),before);
 });
 
-test('fallback takes every fresh family then oldest last-used families, never clones or drops fixed choices',()=>{
- const a=setup(makeCatalog(55));a.run('first=playlist.map(t=>t.id)');refresh(a);a.run('second=playlist.map(t=>t.id)');refresh(a);
+test('when musical fit is equal, fallback uses fresh then oldest families and preserves fixed choices',()=>{
+ const a=setup(makeCatalog(55).map(t=>({...t,bpm:126,key:'8A',genre:'Tech House',artist:'Fictional One'})));
+ a.run('hash=()=>0;updateSelection();first=playlist.map(t=>t.id)');refresh(a);a.run('second=playlist.map(t=>t.id)');refresh(a);
  assert.equal(a.run('playlist.filter(t=>!first.includes(t.id)&&!second.includes(t.id)).length'),5);
  assert.equal(a.run('playlist.filter(t=>first.includes(t.id)).length'),20);
  assert.equal(a.run('playlist.filter(t=>second.includes(t.id)).length'),0);
@@ -69,7 +70,7 @@ test('manual add, swap and commands reject new equivalents; older saved equivale
 });
 
 test('all 11 profiles x 60/90/120 minutes retain protections, discovery and musical scoring',()=>{
- const a=setup(makeCatalog(180));
+ const a=setup(makeCatalog(180).map(t=>({...t,bpm:126,key:'8A',genre:'Tech House',artist:'Fictional One'})));
  for(const profile of a.run('Object.keys(shapes)'))for(const duration of [60,90,120]){
   a.context.parameters={profile,duration};
   a.run('cfg={...DEFAULT_SETTINGS,...parameters};lastFullRefresh=null;manualUndo=[];lockUndo=[];swapUndo=[];lastReflow=null;moveAssist=null;cfg.preferredArtists=["Fictional Producer 01"];updateSelection();fixed=playlist[3].id;kept=playlist[7].id;pinned=playlist[10].id;cfg.locks=[{id:fixed,mode:"position",slot:3,position:0},{id:kept,mode:"keep",slot:7,position:.3}];cfg.pins=[{id:pinned,slot:10,position:.4}];seenKeys=new Set(playlist.map(recordingKey))');

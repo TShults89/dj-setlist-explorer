@@ -2,15 +2,11 @@ function planGeneratedSet(){buildProfiles();const pool=filterPool();const reques
  const pins=resolvedPinSlots(count,pool);
  const recency=recordingRecency();
  for(let i=0;i<count;i++){
-  const p=i/Math.max(1,count-1),b=desiredBpm(p),e=desiredEnergy(p),prev=out[out.length-1];let winner=null,best=-Infinity,bestRank=Infinity;
+  const p=i/Math.max(1,count-1),b=desiredBpm(p),e=desiredEnergy(p),prev=out[out.length-1];let winner=null,best=-Infinity;
   if(pins.slots.has(i)){winner=pins.slots.get(i).track;out.push(winner);used.add(winner.id);names.add(recordingKey(winner));recent=out.slice(-7);continue;}
-  for(let t of pool){if(used.has(t.id)||names.has(recordingKey(t))||pins.reservedIds.has(t.id)||pins.reservedNames.has(recordingKey(t))||(!cfg.featureArtists&&preferredDirectIds.has(t.id)))continue;
-     // Exhaust fresher families before falling back, never relax the whole set.
-     // Existing musical scoring resolves choices inside each recency tier.
-     const rank=recency.get(recordingKey(t))||0;
-     if(rank>bestRank)continue;
-     if(rank<bestRank){bestRank=rank;best=-Infinity;}
-    let score=quality(t)*.85-Math.abs(t.bpm-b)*4.8-Math.abs(energyGuess(t)-e)*14.5+preferenceImpact(t)*.8;
+  for(let t of pool){const family=recordingKey(t);
+   if(used.has(t.id)||names.has(family)||pins.reservedIds.has(t.id)||pins.reservedNames.has(family)||(!cfg.featureArtists&&preferredDirectIds.has(t.id)))continue;
+    let score=quality(t)*.85-Math.abs(t.bpm-b)*4.8-Math.abs(energyGuess(t)-e)*14.5+preferenceImpact(t)*.8-recordingRecencyCost(recency.get(family));
     let ty=tagType(t);if(cfg.style==='blend'){score+=p<.2?(ty==='groovy'||ty==='house'?5:ty==='bass'?-5:0):p>.38&&ty==='tech'?6:0;}
     if(prev){let delta=Math.abs(t.bpm-prev.bpm);score-=Math.max(0,delta-1.2)*8.5;if(match(prev.key,t.key))score+=9;else if(camel(prev.key)&&camel(t.key))score-=5;else score-=1;score-=profileSlopePenalty(t,prev,p,count);}
      // A fixed/kept track about to enter the mix also influences the preceding selection.
@@ -32,7 +28,7 @@ function planGeneratedSet(){buildProfiles();const pool=filterPool();const reques
  smoothUnprotectedOrder(out,pins);
  const repeated=out.filter((track,index)=>!pins.slots.has(index)&&recency.has(recordingKey(track))).length;
  assertProtectedSet(out,capacity.requests,requested);assertRecordingSet(out);
- return {tracks:out,pool,pins:pins.slots,diagnostics:[...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused; '+pins.slots.size+' protected.']:[]),...(missingArtists.length?['Could not include a distinct eligible track for: '+missingArtists.join(', ')+'. Check style, BPM transitions, library metadata and available slots.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[])]};
+ return {tracks:out,pool,pins:pins.slots,diagnostics:[...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused; '+pins.slots.size+' protected.'+(repeated?' Repeats may help maintain musical fit, satisfy preferred-artist inclusion or fill a limited pool.':'')]:[]),...(missingArtists.length?['Could not include a distinct eligible track for '+missingArtists.join('; ')+'.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[])]};
 }
 
 // Compatibility entrypoint for command callers; no rendering or playlist mutation.

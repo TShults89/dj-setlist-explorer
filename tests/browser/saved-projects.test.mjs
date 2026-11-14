@@ -330,6 +330,58 @@ test('when browser storage is unavailable, export and reopen an editable working
  assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed/);
 });
 
+test('rotation, artist choices and fixed tracks survive a project switch and reload independently',async t=>{
+ const {page}=await open(t);
+ await importXml(page,3206);
+ await page.locator('#appStartNewSet').click();
+ const generate=async()=>{
+  await page.locator('#buildGenerate').click();
+  await page.locator('#application-editor').waitFor();
+ };
+ await page.locator('[data-build-open="buildArtists"]').click();
+ await page.locator('#buildArtistSearch').fill('Fictional Producer 01');
+ await page.locator('[data-build-artist="fictional producer 01"]').click();
+ await page.locator('#buildArtists [data-build-close]').click();
+ await page.locator('[data-build-open="buildTracks"]').click();
+ await page.locator('#buildTrackSearch').fill('1');
+ await page.locator('[data-build-add-track="1"]').click();
+ await page.locator('#buildTracks [data-build-close]').click();
+ await page.locator('[data-build-track="1"][data-placement-field="placement"]').selectOption('opening');
+ await page.locator('[data-build-track="1"][data-placement-field="locked"]').check();
+ await generate();
+ await nav(page,'home');
+ await saveAs(page,'Synthetic rotation A');
+ await page.locator('#homeContinue').click();
+ await page.locator('#refreshOrder').click();
+ await page.waitForFunction(()=>!refreshBusy);
+ await settled(page);
+ const a=await exact(page);
+ assert.equal((await ids(page))[0],'1');
+ assert.equal(await page.evaluate(()=>cfg.refreshHistory.length),2);
+
+ await nav(page,'home');
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildProfile').selectOption('build');
+ await page.locator('[data-build-open="buildAdvanced"]').click();
+ await page.locator('#buildResetRotation').check();
+ await page.locator('#buildAdvanced [data-build-close]').click();
+ await generate();
+ await nav(page,'home');
+ await saveAs(page,'Synthetic rotation B');
+ const b=await exact(page);
+ assert.ok(await page.evaluate(()=>cfg.refreshHistory.length===0&&cfg.preferredArtists.length===0&&cfg.mustPlay.length===0));
+
+ await page.reload();
+ await ready(page);
+ await openSet(page,'Synthetic rotation A');
+ await active(page,'Synthetic rotation A');
+ assert.equal(await exact(page),a);
+ await nav(page,'home');
+ await openSet(page,'Synthetic rotation B');
+ await active(page,'Synthetic rotation B');
+ assert.equal(await exact(page),b);
+});
+
 test('track searches follow an updated XML and never leak overlapping IDs across saved collections',async t=>{
  const {page}=await open(t);
  const older=makeCatalog(36);

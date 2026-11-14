@@ -65,9 +65,11 @@ function commitBuildDraft(draft){
    cfg.pins=[];
    cfg.variation=DEFAULT_SETTINGS.variation;
   }
-  if(draft.mode==='new'||draft.resetRotation){
+  if(draft.resetRotation){
    cfg.refreshHistory=[];
    cfg.refreshAvoid=[];
+  }else if(draft.mode==='new'){
+   rememberSelectionForRotation(playlist);
   }
   moveAssist=null;
   lastReflow=null;
@@ -85,6 +87,8 @@ function commitBuildDraft(draft){
  if(changed){
   savePrefs();
   requestAutoSave();
+  const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: '));
+  if(notes.length)document.getElementById('notify').textContent=notes.join(' ');
  }
  return changed;
 }

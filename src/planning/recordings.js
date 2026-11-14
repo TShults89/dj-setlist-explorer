@@ -26,6 +26,13 @@ function recordingKey(track){
  recordingKeys.set(track,{title:track.title,artist:track.artist,id:track.id,key});return key;
 }
 
+function rememberSelectionForRotation(tracks){
+ if(!tracks.length)return;
+ const ids=tracks.map(track=>String(track.id));
+ cfg.refreshAvoid=ids;
+ cfg.refreshHistory=[ids,...cfg.refreshHistory].slice(0,8);
+}
+
 function recordingRecency(){
  const depth=cfg.discovery==='deep'?7:cfg.discovery==='balanced'?2:4;
  const byId=new Map(library.map(t=>[String(t.id),t])),ranks=new Map();
@@ -33,4 +40,10 @@ function recordingRecency(){
  const sets=(Array.isArray(cfg.refreshHistory)?cfg.refreshHistory:[]).slice(0,depth);
  sets.forEach((ids,i)=>remember(ids,depth-i));remember(cfg.refreshAvoid||[],depth+1);
  return ranks;
+}
+
+// Keep the existing history tiers, but bound their influence on musical fit.
+// A recent repeat can beat a fresh choice with a substantially worse mix.
+function recordingRecencyCost(rank){
+ return rank?18+4*rank:0;
 }
