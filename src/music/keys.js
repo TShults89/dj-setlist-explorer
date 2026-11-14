@@ -1,5 +1,18 @@
-const tonal={'C':'8B','Cm':'5A','C#':'3B','C#m':'12A','Db':'3B','Dbm':'12A','D':'10B','Dm':'7A','D#':'5B','D#m':'2A','Eb':'5B','Ebm':'2A','E':'12B','Em':'9A','Emin':'9A','F':'7B','Fm':'4A','F#':'9B','F#m':'11A','Gb':'9B','Gbm':'11A','G':'9B','Gm':'6A','Gmin':'6A','G#':'4B','G#m':'1A','Ab':'4B','Abm':'1A','A':'11B','Am':'8A','A#':'6B','A#m':'3A','Bb':'6B','Bbm':'3A','B':'1B','Bm':'10A'};
+const camelotMajor=[8,3,10,5,12,7,2,9,4,11,6,1];
+const camelotMinor=[5,12,7,2,9,4,11,6,1,8,3,10];
+const naturalPitch={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const minMax=(v,min,max)=>Math.max(min,Math.min(max,v));
-function camel(s){if(!s)return '';s=String(s).trim();if(/^([1-9]|1[0-2])[AB]$/i.test(s))return s.toUpperCase();const note=s.replace(/\s/g,'').replace(/(minor|min)$/i,'m').replace(/(major|maj)$/i,'');const fixed=note.charAt(0).toUpperCase()+note.slice(1);return tonal[fixed]||''}
+function camel(s){
+ if(!s)return '';
+ const value=String(s).trim();
+ if(/^([1-9]|1[0-2])[AB]$/i.test(value))return value.toUpperCase();
+ const parsed=/^([A-G])\s*([#♯b♭]?)\s*(minor|min|m|major|maj)?$/i.exec(value);
+ if(!parsed)return '';
+ const [,letter,accidental,mode='']=parsed;
+ const shift=accidental==='#'||accidental==='♯'?1:accidental?-1:0;
+ const pitch=(naturalPitch[letter.toUpperCase()]+shift+12)%12;
+ const minor=/^m(?:in(?:or)?)?$/.test(mode.toLowerCase());
+ return minor?camelotMinor[pitch]+'A':camelotMajor[pitch]+'B';
+}
 function match(a,b){a=camel(a);b=camel(b);if(!a||!b)return false;let n=parseInt(a),m=parseInt(b);return a===b||n===m&&a[ a.length-1]!==b[b.length-1]||a.slice(-1)===b.slice(-1)&&((n-m+12)%12===1||(m-n+12)%12===1)}
 function keyDescription(prev,t){if(!prev)return 'Opening track';let x=camel(prev.key),y=camel(t.key),d=t.bpm-prev.bpm,delta=(d>0?'+':'')+d.toFixed(1).replace('.0','')+' BPM';if(!x||!y)return 'Unknown key · '+delta;if(x===y)return 'Same key · '+delta;if(match(prev.key,t.key))return 'Compatible · '+delta;return 'Review key · '+delta;}

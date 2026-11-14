@@ -40,6 +40,16 @@ test('Camelot, note spelling, wraparound, relative keys, and unknowns', () => {
   assert.ok(a.run("match('12A','1A')&&match('8A','8B')&&match('Am','8A')&&!match('8A','10A')&&!match('','8A')"));
   assert.match(a.run("keyDescription({key:'',bpm:120},{key:'8A',bpm:122})"), /Unknown key/);
 });
+test('all 24 named keys map to unique Camelot slots, including enharmonic and Unicode accidentals',()=>{
+ const a=makeAlpha();
+ const notes=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+ a.context.notes=notes;
+ const major=plain(a.run("notes.map(note=>camel(note+' major'))"));
+ const minor=plain(a.run("notes.map(note=>camel(note+' minor'))"));
+ assert.deepEqual(major,['8B','3B','10B','5B','12B','7B','2B','9B','4B','11B','6B','1B']);
+ assert.deepEqual(minor,['5A','12A','7A','2A','9A','4A','11A','6A','1A','8A','3A','10A']);
+ assert.ok(a.run("camel('G♭ major')==='2B'&&camel('F♯ minor')==='11A'&&match('F♯ major','D♯ minor')&&!match('F♯ major','G major')"));
+});
 test('manual energy ratings override estimates and auto removes override', () => {
   const a = makeAlpha(); a.headlessRender();
   a.run("setTrackEnergy('1','10')");
