@@ -117,6 +117,12 @@ test('CSV safely quotes commas, double quotes, newlines and Unicode', () => {
   assert.ok(csv.includes('"Synthetic ""quote"", 夜\nline"'));
   assert.ok(csv.includes('Song lock'));
 });
+test('CSV exports formula-like metadata as text while retaining normal fields and numeric values',()=>{
+ const a=makeAlpha();
+ assert.deepEqual(plain(a.run(`['=1+1',' @synthetic','-intro','+fictional','Normal, "title"',120].map(csvCell)`)),[
+  `"'=1+1"`,`"' @synthetic"`,`"'-intro"`,`"'+fictional"`,'"Normal, ""title"""','"120"'
+ ]);
+});
 test('fixture XMLs are reproducible and include rejection cases', () => {
   const files = fixtureFiles();
   assert.match(files['local.xml'], /Entries="36"/);
