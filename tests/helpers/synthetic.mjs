@@ -46,6 +46,15 @@ export function preferredArtistCatalog(count){
  }
  return tracks;
 }
+
+// Seventy eligible tracks, only thirty of them close to the set's tempo and key.
+export function narrowRotationCatalog(count){
+ return makeCatalog(count).map((track,index)=>({...track,
+  bpm:index<30?124+index%7:index<70?140:176,
+  key:index<30?'8A':'1B',
+  genre:index<70?'Tech House':'Drum & Bass',
+ }));
+}
 export function mixedCatalog() {
   const tracks = makeCatalog(8);
   tracks[1] = { ...tracks[1], stream: true, kind: 'Unknown Format' };
