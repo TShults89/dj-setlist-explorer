@@ -1,8 +1,15 @@
-function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
+function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false,{onHistoryReset}={}){
  validateCatalog(newLibrary);
  return sessionTransaction(before=>{
   const controls=cloneSessionValue(cfg);
-  if(confirmedUpdate){reconcileReferences(library,newLibrary,{...controls,savedPlaylist:playlist.map(t=>String(t.id))});}
+  let historyReset=false;
+  if(confirmedUpdate){
+   reconcileReferences(library,newLibrary,{...controls,savedPlaylist:playlist.map(t=>String(t.id))});
+   try{
+    const referenced=historyReferences(historyFrame(),library);
+    reconcileReferences(library,newLibrary,{savedPlaylist:referenced});
+   }catch{historyReset=true;}
+  }
   const scope=confirmedUpdate?collectionScope():(globalThis.crypto?.randomUUID?.()||'collection-'+Date.now()+'-'+Math.random().toString(36).slice(2));
   const candidate=newLibrary.map(t=>({...t,sourceId:t.id,collectionId:scope}));
   if(!confirmedUpdate){
@@ -11,7 +18,7 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
    cfg.mustPlayDraft=null;cfg.mustPlay=[];cfg.pins=[];cfg.locks=[];cfg.manualOrder=null;cfg.energyRatings={};cfg.refreshAvoid=[];cfg.refreshHistory=[];
   }
   library=candidate;libraryInfo={...info,collectionId:scope,identityVersion:1};
-  manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;moveAssist=null;lastReflow=null;
+  if(!confirmedUpdate||historyReset){manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;moveAssist=null;lastReflow=null;}
   swapSlot=null;addCandidate=null;clearAutoSnapshot();
   if(confirmedUpdate&&!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(before.playlist.map(t=>String(t.id)));
   rebuildArtistIndexes();browserLimit=50;
@@ -21,6 +28,7 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false){
   if(makeUndo)undoState=before;
   libraryChangedThisSession=true;
   document.getElementById('undoXmlImport').disabled=!undoState;
+  if(historyReset)onHistoryReset?.();
   return library;
  });
 }
