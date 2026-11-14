@@ -17,6 +17,19 @@ test('confirmed collection update keeps namespace and exact set, while metadata 
  assert.equal(a.run('collectionScope()'),a.run('scopeBefore'));
  assert.equal(a.run('JSON.stringify(playlist.map(t=>t.id))'),a.run('JSON.stringify(idsBefore)'));
  assert.notEqual(a.run('catalogFingerprint(library)'),a.run('revisionBefore'));
+ assert.equal(a.run('manualUndo.length'),1);
+});
+test('confirmed update reports incompatible edit history and Import Undo restores it',()=>{
+ const a=makeAlpha();a.headlessRender();
+ const result=a.run(`(()=>{
+  updateSelection();const removed=playlist[0].id;removeTrack(0);
+  const old=JSON.stringify(historyFrame());let warned=false;
+  applyLibrary(library.filter(t=>t.id!==removed),{name:'Synthetic update'},true,true,{onHistoryReset:()=>{warned=true;}});
+  const cleared=manualUndo.length===0&&!library.some(t=>t.id===removed);
+  undoLibraryImport();
+  return cleared&&warned&&JSON.stringify(historyFrame())===old&&library.some(t=>t.id===removed);
+ })()`);
+ assert.ok(result);
 });
 for(const mode of ['removed','changed','reassigned'])test(`unresolved ${mode} source IDs cancel confirmed update without mutation`,()=>{
  const a=setup(),before=a.run(state);a.context.mode=mode;
