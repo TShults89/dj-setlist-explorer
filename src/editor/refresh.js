@@ -1,4 +1,5 @@
 let refreshBusy=false;
+const REFRESH_RESTORE_LIMIT=8;
 function showRefreshStatus(message,state='success'){
  for(const id of ['refreshResult','refreshResultOrder']){const el=document.getElementById(id);if(el){el.textContent=message;el.dataset.state=state;}}
 }
@@ -9,7 +10,11 @@ function refreshEntireSet(){
  if(before.every(id=>protectedIds.has(id))){showRefreshStatus('All '+before.length+' songs are protected. Unlock a song before refreshing. Your set has not changed.','warning');return;}
  const rollback=captureSession(),fingerprint=JSON.stringify(cfg);
  const old={frame:selectionFrame(),history:historyFrame()};
- // Keep the previous restore chain bounded without silently truncating it.
+ let oldest=old;
+ for(let i=1;i<REFRESH_RESTORE_LIMIT&&oldest.history.lastFullRefresh;i++)oldest=oldest.history.lastFullRefresh;
+ const expired=!!oldest.history.lastFullRefresh;
+ if(expired)oldest.history.lastFullRefresh=null;
+ // Other embedded editing histories have their own depth and byte limits.
  if(JSON.stringify(old).length>8000000){showRefreshStatus('Refresh history is too large. Save your session before starting a new one.','warning');return;}
  refreshBusy=true;
  for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=true;b.textContent='Refreshing…';}
@@ -24,10 +29,12 @@ function refreshEntireSet(){
    manualUndo=[];lockUndo=[];swapUndo=[];
    optimizeSoftPositions=true;try{updateAndRender();}finally{optimizeSoftPositions=false;}
    cfg.locks=lockSnapshot().map(l=>{const i=playlist.findIndex(t=>String(t.id)===l.id);return i<0||l.mode==='position'?l:{...l,position:i/Math.max(1,playlist.length-1),slot:i};});
+   encodeSessionPayload(payloadFromSession());
    saveSongLocks();keepSwaps();saveManualOrder();
    const count=playlist.filter(t=>!before.includes(String(t.id))).length;
    const discovery=selectionDiagnostics.find(s=>s.startsWith('Discovery: '))||'';
-   showRefreshStatus('Refreshed: '+count+' changed selections. '+discovery+' Restore Previous Set undoes this refresh.',count?'success':'warning');
+   showRefreshStatus('Refreshed: '+count+' changed selections. '+discovery+' Restore Previous Set undoes this refresh.'+
+    (expired?' The oldest refresh restore expired. The last '+REFRESH_RESTORE_LIMIT+' remain available.':''),count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
   }catch(err){restoreSession(rollback);showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
   finally{refreshBusy=false;for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
