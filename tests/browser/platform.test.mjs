@@ -25,6 +25,29 @@ async function importTracks(page,tracks){await page.locator('#newXmlFile').setIn
 async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));if(await page.locator('#projectSave').isVisible()){await page.locator('.application-nav [data-application-screen="home"]').click();await page.locator('[data-home-task="homeBackupsDialog"]').click();}const event=page.waitForEvent('download');const button=await page.locator('#saveUpdatedHtml').isVisible()?page.locator('#saveUpdatedHtml'):page.locator('#homeBackupsDialog [data-save-session]');await button.click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
 for(const engine of engines){
  if(!types[engine])throw Error('Unknown requested browser '+engine);
+ test('platform '+engine+': consecutive refreshes remain portable and retain the latest exact restore',async t=>{
+  const page=await open(t,engine,1050,false);
+  await importTracks(page,makeCatalog(180));
+  await page.locator('#homeContinue').click();
+  const frames=[];
+  for(let i=0;i<16;i++){
+   frames.push(await page.evaluate(()=>JSON.stringify(selectionFrame())));
+   await page.locator('#refreshOrder').click();
+   await page.waitForFunction(()=>!refreshBusy);
+   assert.match(await page.locator('#refreshResultOrder').textContent(),/^Refreshed:/);
+  }
+  assert.match(await page.locator('#refreshResultOrder').textContent(),/oldest refresh restore expired/);
+  assert.equal(await page.evaluate(()=>{let count=0,next=lastFullRefresh;while(next){count++;next=next.history.lastFullRefresh;}return count;}),8);
+  const before=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+  const target=await save(t,page),saved=await page.context().newPage();
+  await saved.goto(target);
+  await saved.waitForFunction(()=>document.body.dataset.sessionReady==='true');
+  assert.equal(await saved.evaluate(()=>JSON.stringify(payloadFromSession())),before);
+  await saved.locator('#homeContinue').click();
+  await saved.locator('#editorMore').click();
+  await saved.locator('[data-editor-command="restoreFullSet"]').click();
+  assert.equal(await saved.evaluate(()=>JSON.stringify(selectionFrame())),frames.at(-1));
+ });
  for(const count of [3206,10000])test(`platform ${engine}: ranked track searches and Must-Play availability with ${count} tracks`,async t=>{
   const page=await open(t,engine,count===3206?1050:390,false);
   const nav=screen=>page.locator(`.application-nav [data-application-screen="${screen}"]`).click();
