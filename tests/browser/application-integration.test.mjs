@@ -157,6 +157,9 @@ test('Insights warning focuses the exact row, preserves navigation, and legacy r
  await page.locator('#studioList').evaluate(list=>{list.scrollTop=170;});
  const before=await exact(page),view=await page.evaluate(()=>captureStudioView());
  await nav(page,'insights');
+ const warningCount=await page.locator('#studioWarnings [data-warning-kind]').count();
+ assert.ok(warningCount>0);
+ assert.match(await page.locator('#flowCheck strong').textContent(),new RegExp(' '+warningCount+' potential issue'));
  await page.locator('#insightWarningFilter').selectOption('key');
  const warning=page.locator('[data-warning-kind="key"]').last();
  const track=await warning.locator('[data-insight-track]').getAttribute('data-insight-track');
