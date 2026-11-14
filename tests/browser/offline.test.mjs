@@ -722,7 +722,7 @@ test('stage3: real Insights warning and transition actions select exact tracks w
  await page.evaluate(()=>{cfg.manualOrder=['1','14','4','7','10','13'];cfg.energyRatings={'4':1};cfg.preferredArtists=['Fictional Producer 01'];cfg.influence=0;updateAndRender();setSongLock('14','position');});
  const before=await exactSession(page),data=await page.evaluate(()=>setInsightData().warnings);
  await page.locator('.studio-nav a[href="#studioInsights"]').click();assert.equal(await page.locator('#studioInsightRows tr').count(),6);assert.ok((await page.locator('#studioInsightRows').innerText()).includes(tracks[3].title));assert.equal(await page.locator('.insight-warning').count(),data.length);
- assert.match(await page.locator('#studioArtistInsight').innerText(),/0% influence/);assert.equal(await page.locator('#studioBpmChart polyline').count(),2);
+ assert.match(await page.locator('#studioArtistInsight').innerText(),/0% sound influence.*1 selected tracks credit a preferred artist/);assert.equal(await page.locator('#studioBpmChart polyline').count(),2);
  assert.equal(await exactSession(page),before);assert.ok(await page.locator('[data-insight-swap="14"]').isDisabled());
  await page.locator('.insight-warning [data-insight-track="4"]').first().click();assert.equal(await page.evaluate(()=>studioSelectedId),'4');assert.equal(await page.evaluate(()=>document.activeElement.id),'studioRating');assert.equal(await exactSession(page),before);
  await page.locator('.studio-nav a[href="#studioInsights"]').click();await page.locator('[data-insight-swap="1"]').click();assert.equal(await page.evaluate(()=>swapSlot),0);assert.ok(await page.locator('#swapBackdrop').isVisible());await page.locator('#closeSwap').click();assert.equal(await exactSession(page),before);

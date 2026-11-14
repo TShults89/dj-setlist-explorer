@@ -7,7 +7,7 @@ function renderSuggestions(){const q=artistNorm(document.querySelector('#artistS
  el.innerHTML=suggestions.map(a=>`<li><button type="button" data-artist-id="${escapeHTML(a.id)}">${escapeHTML(a.name)}<small>${a.count} track${a.count===1?'':'s'}</small></button></li>`).join('');
  el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>addArtist(artistDisplay.get(b.dataset.artistId))));
 }
-function renderArtists(){document.querySelector('#influenceV').textContent=cfg.influence+'%';
+function renderArtists(){document.querySelector('#influenceV').textContent=formatArtistInfluence(cfg.influence);
  document.querySelector('#artistChips').innerHTML=cfg.preferredArtists.map((a,i)=>`<span class="artist-chip">${escapeHTML(a)}<button type="button" title="Remove ${escapeHTML(a)}" aria-label="Remove ${escapeHTML(a)}" data-index="${i}">×</button></span>`).join('');
  document.querySelector('#artistChips').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(changeSettings(()=>{cfg.preferredArtists.splice(Number(b.dataset.index),1);})){savePrefs();const next=document.querySelector('#artistChips').querySelectorAll('button')[Number(b.dataset.index)]||document.querySelector('#artistSearch');next.focus({preventScroll:true});}}));
  const profile=document.querySelector('#artistProfile');if(!soundProfiles.length){profile.textContent='No artist selected yet. Add one or more producers to guide the set.';return;}

@@ -67,8 +67,10 @@ function initializeBuildScreen(host,onCommitted){
    <button type="button" id="buildUseArtist">Use typed artist</button>
    <div id="buildArtistChoices"></div>
    <label for="buildInfluence">Artist sound influence <output id="buildInfluenceValue"></output></label>
-   <input type="range" id="buildInfluence" min="0" max="100" step="any" data-build-field="influence">
+   <input type="range" id="buildInfluence" min="0" max="100" step="1" data-build-field="influence">
+   <p class="hint">Influence weights sound similarity from metadata. Follow preferred DJs also uses their genre direction.</p>
    <label class="build-check"><input type="checkbox" data-build-field="featureArtists"> Include tracks by preferred artists</label>
+   <p class="hint">When generating or rebuilding, aim for one eligible song per preferred artist, including collaborations. Existing protections and musical filters still apply.</p>
    <div class="build-submit">
     <button type="button" id="buildExportPrefs">Save artist preferences (JSON)</button>
     <button type="button" id="buildImportPrefs">Import artist preferences (JSON)</button>
@@ -111,7 +113,7 @@ function initializeBuildScreen(host,onCommitted){
   el('buildDiscard').disabled=!cfg.buildDraft;
   el('buildProfileHint').textContent=profileDescriptions[s.profile]||'';
   el('buildArtistSummary').textContent=s.preferredArtists.join(', ')||'No preferred artists selected.';
-  el('buildInfluenceValue').textContent=s.influence+'%';
+  el('buildInfluenceValue').textContent=formatArtistInfluence(s.influence);
   for(const button of host.querySelectorAll('[data-build-duration]')){
    button.setAttribute('aria-pressed',String(Number(button.dataset.buildDuration)===s.duration));
   }
@@ -319,7 +321,7 @@ function initializeBuildScreen(host,onCommitted){
   }catch(error){el('buildArtistStatus').textContent=error.message;}
  });
  el('buildResetControls').addEventListener('click',()=>{
-  const defaults=buildSettings({...DEFAULT_SETTINGS,style:'blend'});
+  const defaults=buildSettings(DEFAULT_SETTINGS);
   updateDraft(pending=>{
    for(const key of ['duration','profile','energy','start','peak','interval','style','allGenres','allowStreams','allowSamples','discovery']){
     pending.settings[key]=defaults[key];

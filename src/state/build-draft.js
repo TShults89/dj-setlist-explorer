@@ -13,7 +13,7 @@ function buildDirectionStamp(){
  return JSON.stringify([buildSettings(cfg),cfg.mustPlayDraft??null]);
 }
 function makeBuildDraft(mode){
- const settings=buildSettings(mode==='edit'?cfg:{...DEFAULT_SETTINGS,style:'blend'});
+ const settings=buildSettings(mode==='edit'?cfg:DEFAULT_SETTINGS);
  if(mode==='edit'&&cfg.mustPlayDraft!==null&&cfg.mustPlayDraft!==undefined){
   settings.mustPlay=cloneSessionValue(cfg.mustPlayDraft);
  }

@@ -40,6 +40,7 @@
     "planning/must-play.js",
     "state/must-play-draft.js",
     "planning/feasibility.js",
+    "planning/preferred-tracks.js",
     "planning/generator.js",
     "planning/selection.js",
     "ui/render.js",
