@@ -58,6 +58,16 @@ test('manual energy ratings override estimates and auto removes override', () =>
   a.run("setTrackEnergy('1','auto')");
   assert.equal(a.run('energyIsRated(library[0])'), false);
 });
+test('artist search ranks exact and prefix names and recognizes Unicode and multi-artist XML credits',()=>{
+ const tracks=makeCatalog(6);
+ const names=['Fictional Écho; Fictional Second','Fictional Écho Music','Fictional Écho Music','Synthetic Fictional Echo','夜 / 音','AC/DC'];
+ tracks.forEach((track,index)=>track.artist=names[index]);
+ const a=makeAlpha(tracks);
+ assert.deepEqual(plain(a.run("searchArtists(artistNorm('Fictional Echo'),[],8).map(v=>v.name)")),['Fictional Écho','Fictional Écho Music','Synthetic Fictional Echo']);
+ assert.deepEqual(plain(a.run("cfg.preferredArtists=['夜','Fictional Écho'];buildProfiles();[...preferredDirectIds]")),['5','1']);
+ assert.deepEqual(plain(a.run("artistParts('AC/DC')")),['AC/DC']);
+ assert.deepEqual(plain(a.run("searchArtists(artistNorm('夜'),[],8).map(v=>v.name)")),['夜']);
+});
 test('artist guidance, absent artist genre proxy, preference storage and directions', () => {
   const a = makeAlpha();
   a.run("cfg.preferredArtists=['Fictional Producer 01'];buildProfiles()");

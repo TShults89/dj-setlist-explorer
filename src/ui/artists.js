@@ -2,8 +2,8 @@ function artistFriendly(s){const norm=artistNorm(s);return artistDisplay.get(nor
 function addArtist(s){const raw=String(s||'').trim();if(!raw)return;const name=artistFriendly(raw),n=artistNorm(name);if(!n||cfg.preferredArtists.some(x=>artistNorm(x)===n))return;
  if(cfg.preferredArtists.length>=12){document.querySelector('#artistSearch').setCustomValidity('Up to 12 references at once');document.querySelector('#artistSearch').reportValidity();return;}
  if(!changeSettings(()=>{cfg.preferredArtists.push(name);}))return;document.querySelector('#artistSearch').value='';document.querySelector('#artistSearch').setCustomValidity('');document.querySelector('#artistSuggestions').innerHTML='';savePrefs();}
-function renderSuggestions(){const q=artistNorm(document.querySelector('#artistSearch').value);const el=document.querySelector('#artistSuggestions');if(q.length<2){el.innerHTML='';return;}
- const suggestions=artistNames.filter(a=>a.id.includes(q)&&!cfg.preferredArtists.some(x=>artistNorm(x)===a.id)).sort((a,b)=>Number(b.id.startsWith(q))-Number(a.id.startsWith(q))||b.count-a.count).slice(0,8);
+function renderSuggestions(){const q=artistNorm(document.querySelector('#artistSearch').value);const el=document.querySelector('#artistSuggestions');if(!q){el.innerHTML='';return;}
+ const suggestions=searchArtists(q,cfg.preferredArtists,8);
  el.innerHTML=suggestions.map(a=>`<li><button type="button" data-artist-id="${escapeHTML(a.id)}">${escapeHTML(a.name)}<small>${a.count} track${a.count===1?'':'s'}</small></button></li>`).join('');
  el.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>addArtist(artistDisplay.get(b.dataset.artistId))));
 }

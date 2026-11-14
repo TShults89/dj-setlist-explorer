@@ -47,6 +47,25 @@ const committed=page=>page.evaluate(()=>{
 });
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
 
+test('Build artist picker puts an exact name before popular longer names and selects Unicode credits',async t=>{
+ const page=await open(t,1050,800);
+ const tracks=makeCatalog(36);
+ tracks[0].artist='Fictional Écho; Fictional Partner';
+ tracks[1].artist=tracks[2].artist='Fictional Écho Music';
+ tracks[3].artist='夜 / 音';
+ await importTracks(page,tracks);
+ await page.locator('#appStartNewSet').click();
+ await openDialog(page,'buildArtists');
+ await page.locator('#buildArtistSearch').fill('Fictional Echo');
+ assert.deepEqual(await page.locator('#buildArtistResults button').evaluateAll(buttons=>buttons.map(button=>button.dataset.buildArtist)),['fictional echo','fictional echo music']);
+ await page.locator('[data-build-artist="fictional echo"]').click();
+ await page.locator('#buildArtistSearch').fill('夜');
+ await page.locator('[data-build-artist="夜"]').click();
+ assert.match(await page.locator('#buildArtistChoices').textContent(),/夜/);
+ await done(page,'buildArtists');
+ assert.equal(await page.locator('#buildArtistSummary').textContent(),'Fictional Écho, 夜');
+});
+
 test('Build drafts preserve live selection and commit real preferred artists and multiple Must-Play placements',async t=>{
  const page=await open(t,1440,900);
  await importTracks(page,alphaCatalog());
