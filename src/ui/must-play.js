@@ -1,16 +1,31 @@
-let mustPlayCatalog=null,mustPlaySearchIndex=[];
+function mustPlaySearchResults(query,choices,settings=cfg){
+ if(!query.trim())return {rows:[],message:library.length?'Search '+library.length.toLocaleString()+' library tracks by title, artist or TrackID.':'Import your Rekordbox XML to choose songs.'};
+ const matches=searchLibraryTracks(query);
+ if(!matches.length)return {rows:[],message:'No matching tracks. Try another title, artist or TrackID.'};
+ const chosen=new Set(choices.map(entry=>entry.id));
+ const families=new Set(chosen.size?library.filter(track=>chosen.has(track.id)).map(recordingKey):[]);
+ let available=0;
+ const rows=[];
+ for(const track of matches){
+  const reason=chosen.has(track.id)?'Selected':families.size&&families.has(recordingKey(track))?'Equivalent recording selected':
+   mustPlayEligibility(track,settings)||(chosen.size>=70?'Must-Play limit reached. Remove a selection first.':'');
+  if(!reason)available++;
+  if(rows.length<20)rows.push({track,reason});
+ }
+ const count=matches.length.toLocaleString(),label=count+(matches.length===1?' match':' matches');
+ const availability=available?available.toLocaleString()+' available to select':'none available to select for Must-Play';
+ const more=matches.length>rows.length?' · showing first '+rows.length+'. Refine your search to see other matches.':'';
+ return {rows,message:label+' · '+availability+more};
+}
 function renderMustPlaySearch(){
  const box=document.getElementById('mustPlayResults');if(!box||typeof document.createElement!=='function')return;
- if(mustPlayCatalog!==library){mustPlayCatalog=library;mustPlaySearchIndex=library.map(track=>({track,text:recordingText(track.title+' '+track.artist+' '+track.id)}));}
- const query=recordingText(document.getElementById('mustPlaySearch').value),chosen=new Set(mustPlayChoices().map(v=>v.id));
- box.replaceChildren();if(!query){document.getElementById('mustPlayMessage').textContent=library.length?'Search '+library.length.toLocaleString()+' library entries by title, artist or TrackID.':'Import your Rekordbox XML to choose songs.';return;}
- const matches=mustPlaySearchIndex.filter(v=>query.split(' ').every(word=>v.text.includes(word)));
- document.getElementById('mustPlayMessage').textContent=matches.length+' matches · showing '+Math.min(20,matches.length)+'. Refine your search for more. All distinct library records remain searchable.';
- const families=new Map(mustPlayChoices().map(v=>{const t=library.find(t=>String(t.id)===v.id);return [t?recordingKey(t):'',v.id];}));
- for(const {track:t} of matches.slice(0,20)){
+ const {rows,message}=mustPlaySearchResults(document.getElementById('mustPlaySearch').value,mustPlayChoices());
+ document.getElementById('mustPlayMessage').textContent=message;
+ box.replaceChildren();
+ for(const {track:t,reason} of rows){
   const row=document.createElement('div');row.className='must-play-result';const detail=document.createElement('div');detail.textContent=t.title;const small=document.createElement('small');small.textContent=(t.artist||'Unknown artist')+' · '+t.bpm+' BPM · ID '+t.id;detail.append(small);
   const button=document.createElement('button');button.type='button';button.className='button';button.dataset.mustPlayAdd=t.id;
-  const reason=mustPlayEligibility(t),equivalent=families.has(recordingKey(t));button.disabled=chosen.has(String(t.id))||equivalent||!!reason;button.textContent=chosen.has(String(t.id))?'Queued':equivalent?'Equivalent chosen':'Queue song';button.title=reason|| (equivalent?'A recording from this family is already required. Remove it first to select this edition.':'Queue this exact song. Apply & rebuild commits all planned songs and positions together.');
+  button.disabled=!!reason;button.textContent=reason==='Selected'?'Queued':reason||'Queue song';button.title=reason||'Queue this exact song. Apply & rebuild commits all planned songs and positions together.';
   row.append(detail,button);box.append(row);
  }
 }

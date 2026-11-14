@@ -26,6 +26,16 @@ export function makeCatalog(count = 180) {
     label: `Fictional Label ${String(i % 5 + 1).padStart(2, '0')}`,
   }));
 }
+// These unrelated titles contain every letter the old picker required for Q.R.V.Z.
+export function searchCatalog(count){
+ const tracks=makeCatalog(count);
+ for(const track of tracks.slice(0,542))track.title='Synthetic Quartz River Valley Zephyr '+track.id;
+ Object.assign(tracks.at(-1),{title:'Q.R.V.Z',artist:'Fictional N.L.M'});
+ Object.assign(tracks.at(-2),{title:'Synthetic Q-R-V-Z (Closing Edit)'});
+ Object.assign(tracks.at(-3),{title:'Synthetic Quartz Lantern',bpm:0});
+ Object.assign(tracks.at(-4),{title:'Synthetic Night’s Tide — After-Hours',id:'SYN-849X'});
+ return tracks;
+}
 export function mixedCatalog() {
   const tracks = makeCatalog(8);
   tracks[1] = { ...tracks[1], stream: true, kind: 'Unknown Format' };
