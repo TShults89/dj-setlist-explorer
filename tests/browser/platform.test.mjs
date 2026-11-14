@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from '../../scripts/build-offline.mjs';
-import {makeCatalog,alphaCatalog,toXml} from '../helpers/synthetic.mjs';
+import {makeCatalog,alphaCatalog,searchCatalog,toXml} from '../helpers/synthetic.mjs';
 let webkitOffline=null;
 const engines=(process.env.DJ_TEST_ENGINES||'chromium').split(','),types={chromium,firefox,webkit},browsers=new Map();
 after(async()=>{for(const b of browsers.values())await b.close();});
@@ -25,6 +25,75 @@ async function importTracks(page,tracks){await page.locator('#newXmlFile').setIn
 async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));if(await page.locator('#projectSave').isVisible()){await page.locator('.application-nav [data-application-screen="home"]').click();await page.locator('[data-home-task="homeBackupsDialog"]').click();}const event=page.waitForEvent('download');const button=await page.locator('#saveUpdatedHtml').isVisible()?page.locator('#saveUpdatedHtml'):page.locator('#homeBackupsDialog [data-save-session]');await button.click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
 for(const engine of engines){
  if(!types[engine])throw Error('Unknown requested browser '+engine);
+ for(const count of [3206,10000])test(`platform ${engine}: ranked track searches and Must-Play availability with ${count} tracks`,async t=>{
+  const page=await open(t,engine,count===3206?1050:390,false);
+  const nav=screen=>page.locator(`.application-nav [data-application-screen="${screen}"]`).click();
+  await importTracks(page,searchCatalog(count));
+  await page.locator('#appStartNewSet').click();
+  await page.locator('[data-build-open="buildTracks"]').click();
+  const buildSearch=page.locator('#buildTrackSearch'),buildRows=page.locator('#buildTrackResults strong');
+  const expected=['Q.R.V.Z','Synthetic Q-R-V-Z (Closing Edit)'];
+  for(const query of ['Q.R.V.Z','qrvz','Q R V Z']){
+   await buildSearch.fill(query);
+   assert.deepEqual(await buildRows.allTextContents(),expected);
+   assert.match(await page.locator('#buildTrackStatus').textContent(),/2 matches · 2 available/);
+  }
+  await buildSearch.fill('Quartz Lantern');
+  assert.match(await page.locator('#buildTrackStatus').textContent(),/1 match · none available to select for Must-Play/);
+  assert.match(await page.locator('#buildTrackResults button:disabled').textContent(),/BPM is required/);
+  await buildSearch.fill('No Fictional Match 094BC');
+  assert.match(await page.locator('#buildTrackStatus').textContent(),/^No matching tracks/);
+  assert.equal(await buildRows.count(),0);
+  await buildSearch.fill('qrvz');
+  await page.locator(`[data-build-add-track="${count}"]`).click();
+  await page.locator('#buildTracks [data-build-close]').click();
+  await page.locator('#buildGenerate').click();
+  await page.waitForFunction(id=>applicationView.screen==='editor'&&playlist.some(track=>track.id===id),String(count));
+  const before=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+
+  await nav('home');
+  await page.locator('#appBrowseMusic').click();
+  const search=page.locator('#findTrack'),titles=page.locator('#catalogue tr td:first-child strong');
+  await search.fill('q/r/v/z');
+  assert.deepEqual(await titles.allTextContents(),expected);
+  await search.fill("Night's Tide After-Hours");
+  assert.deepEqual(await titles.allTextContents(),['Synthetic Night’s Tide — After-Hours']);
+  await search.fill('SYN-849X');
+  assert.equal(await page.locator('#catalogue [data-discovery-id="SYN-849X"]').count(),1);
+  await page.locator('#editorLibraryDialog [data-editor-close]').click();
+
+  await nav('editor');
+  await page.locator('#editorAdd').click();
+  await search.fill('Q-R-V-Z');
+  assert.deepEqual(await titles.allTextContents(),expected);
+  assert.ok(await page.locator(`[data-add-track="${count}"]`).isDisabled());
+  await page.locator('#editorLibraryDialog [data-editor-close]').click();
+  const replaceable=await page.evaluate(()=>playlist.find(track=>!selectedLock(track.id)).id);
+  await page.locator(`[data-studio-select="${replaceable}"]`).click();
+  await page.locator('#editorSwap').click();
+  await page.locator('[data-swap-tab="manual"]').click();
+  await search.fill('QRVZ');
+  assert.deepEqual(await titles.allTextContents(),expected);
+  assert.ok(await page.locator(`[data-discover-track="${count}"]`).isDisabled());
+  await page.locator('#closeSwap').click();
+  assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),before);
+
+  if(count===3206){
+   await nav('home');
+   await page.locator('#appCompatibility').click();
+   await page.locator('.studio-nav a[href="#studioDirection"]').click();
+   await page.locator('#mustPlayOptions').evaluate(details=>details.open=true);
+   await page.locator('#mustPlaySearch').fill('QRVZ');
+   assert.deepEqual(await page.locator('#mustPlayResults [data-must-play-add]').evaluateAll(buttons=>buttons.map(button=>button.dataset.mustPlayAdd)),['3206','3205']);
+   assert.match(await page.locator('#mustPlayMessage').textContent(),/2 matches · 1 available/);
+   await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
+   await page.evaluate(id=>openSwapPicker(playlist.findIndex(track=>track.id===id)),replaceable);
+   await page.locator('[data-swap-tab="manual"]').click();
+   await page.locator('#swapSearch').fill('Q R V Z');
+   assert.deepEqual(await page.locator('#swapResults .track-name').allTextContents(),expected);
+   await page.locator('#closeSwap').click();
+  }
+ });
  test('platform '+engine+': real 3206-track batch, refresh/restore, dialog save, portable reopen and native recovery policy',async t=>{
   const page=await open(t,engine);await importTracks(page,alphaCatalog());await page.locator('.studio-nav a[href="#studioDirection"]').click();await page.locator('#mustPlayOptions').evaluate(e=>e.open=true);
   for(const [id,placement] of [[80,'opening'],[90,'closing']]){await page.locator('#mustPlaySearch').fill('Track '+String(id).padStart(5,'0'));await page.locator(`[data-must-play-add="${id}"]`).click();await page.locator(`select[data-must-play-id="${id}"]`).selectOption(placement);await page.locator(`input[type=checkbox][data-must-play-id="${id}"]`).check();}

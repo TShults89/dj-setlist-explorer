@@ -1,24 +1,29 @@
 // Browse-only state. No discovery control writes cfg or changes musical scores.
 let discoveryReady=false;
-let discoveryView={genre:'',availability:'all',min:'',max:'',sort:'library',reverse:false,page:0,mode:'list'};
-const discoverySearchCache=new WeakMap(),discoveryCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+let discoveryView={genre:'',availability:'all',min:'',max:'',sort:'relevance',reverse:false,page:0,mode:'list'};
+const discoveryCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 function captureDiscoveryView(){if(!discoveryReady)return null;return {...discoveryView,query:document.getElementById('findTrack').value,scroll:document.getElementById('discoverViewport').scrollTop};}
 function restoreDiscoveryView(view){if(!discoveryReady||!view)return;discoveryView={...view};document.getElementById('findTrack').value=view.query;renderBrowser();document.getElementById('discoverViewport').scrollTop=view.scroll;}
 function focusedDiscoveryMode(){
  return typeof editorExperience==='undefined'?'':editorExperience?.discoveryMode||'';
 }
 function discoveryMatches(){
- const el=id=>document.getElementById(id),query=el('findTrack').value.trim().toLowerCase(),v=discoveryView;
+ const el=id=>document.getElementById(id),query=el('findTrack').value.trim(),v=discoveryView;
  const min=v.min===''?null:Number(v.min),max=v.max===''?null:Number(v.max);
  if((min!==null&&(!Number.isFinite(min)||min<0||min>400))||(max!==null&&(!Number.isFinite(max)||max<0||max>400))||(min!==null&&max!==null&&min>max))return {tracks:[],error:'Enter BPM bounds from 0 to 400, with minimum no greater than maximum.'};
  const pool=new Set(lastPool.map(t=>String(t.id)));
  const eligibility=focusedDiscoveryMode()==='swap'?track=>swapEligibility(track,swapSlot):addEligibility;
- const tracks=library.filter(t=>{let text=discoverySearchCache.get(t);if(text===undefined){text=[t.title,t.artist,t.genre,t.key,camel(t.key),t.bpm,t.id].join(' ').toLowerCase();discoverySearchCache.set(t,text);}
- return (!query||text.includes(query))&&(!v.genre||t.genre===v.genre)&&(min===null||t.bpm>=min)&&(max===null||t.bpm<=max)&&
- (v.availability==='all'||v.availability==='eligible'&&pool.has(String(t.id))||v.availability==='excluded'&&!pool.has(String(t.id))||v.availability==='addable'&&!eligibility(t));
- });
- if(v.sort!=='library')tracks.sort((a,b)=>{let result=v.sort==='bpm'?a.bpm-b.bpm:discoveryCollator.compare(v.sort==='key'?(camel(a.key)||a.key||''):a[v.sort]||'',v.sort==='key'?(camel(b.key)||b.key||''):b[v.sort]||'');return (result||discoveryCollator.compare(String(a.id),String(b.id)))*(v.reverse?-1:1);});
- else if(v.reverse)tracks.reverse();return {tracks,error:''};
+ const candidates=query?searchLibraryTracks(query,{metadata:true}):library;
+ const tracks=candidates.filter(t=>(!v.genre||t.genre===v.genre)&&(min===null||t.bpm>=min)&&(max===null||t.bpm<=max)&&
+ (v.availability==='all'||v.availability==='eligible'&&pool.has(String(t.id))||v.availability==='excluded'&&!pool.has(String(t.id))||v.availability==='addable'&&!eligibility(t)));
+ if(v.sort==='library'&&query){
+  const order=new Map(library.map((track,index)=>[track,index]));
+  tracks.sort((a,b)=>order.get(a)-order.get(b));
+ }else if(v.sort!=='library'&&v.sort!=='relevance'){
+  tracks.sort((a,b)=>{let result=v.sort==='bpm'?a.bpm-b.bpm:discoveryCollator.compare(v.sort==='key'?(camel(a.key)||a.key||''):a[v.sort]||'',v.sort==='key'?(camel(b.key)||b.key||''):b[v.sort]||'');return result||discoveryCollator.compare(String(a.id),String(b.id));});
+ }
+ if(v.reverse&&!(query&&v.sort==='relevance'))tracks.reverse();
+ return {tracks,error:''};
 }
 function fitDiscoveryViewport(){if(!discoveryReady)return;const el=document.getElementById('discoverViewport'),panel=document.getElementById('legacyDiscovery');el.style.height=Math.max(210,Math.min(560,innerHeight-78-(el.getBoundingClientRect().top-panel.getBoundingClientRect().top)-90))+'px';}
 function renderBrowser(){
@@ -31,6 +36,7 @@ function renderBrowser(){
  genreSelect.replaceChildren(...genreValues.map(g=>{const o=document.createElement('option');o.value=g;o.textContent=g||'All genres';return o;}));genreSelect.value=v.genre;
  for(const [id,key] of [['discoverAvailability','availability'],['discoverMinBpm','min'],['discoverMaxBpm','max'],['discoverSort','sort']])el(id).value=v[key];
  el('discoverReverse').textContent=v.reverse?'↓ Descending':'↑ Ascending';
+ el('discoverReverse').disabled=v.sort==='relevance'&&!!el('findTrack').value.trim();
  const {tracks,error}=discoveryMatches(),size=v.mode==='cards'?18:50,pages=Math.max(1,Math.ceil(tracks.length/size));v.page=Math.max(0,Math.min(v.page,pages-1));const start=v.page*size,visible=tracks.slice(start,start+size),pool=new Set(lastPool.map(t=>String(t.id)));
  el('discoverError').textContent=error;el('browserStats').textContent=tracks.length?`${start+1}–${Math.min(start+size,tracks.length)} of ${tracks.length.toLocaleString()} matches · ${library.length.toLocaleString()} library entries`:'No matching tracks. Clear or adjust the browse filters.';
  el('discoverPage').value=v.page+1;el('discoverPage').max=pages;el('discoverPages').textContent='of '+pages;el('discoverPrevious').disabled=v.page===0;el('browseMore').disabled=v.page>=pages-1;
@@ -64,12 +70,13 @@ function returnDiscoveryToSet(id){
  studioSelectedId=String(id);document.body.classList.remove('studio-direction-open');document.body.classList.add('studio-editor-open');studioAfterMove(id);document.querySelectorAll('.studio-nav a').forEach(a=>{if(a.getAttribute('href')==='#studioWorkspace')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});document.getElementById('studioWorkspace').scrollIntoView({block:'start'});}
 function initializeDiscovery(){
  if(!document.getElementById('discoverViewport'))return;discoveryReady=true;const el=id=>document.getElementById(id);
+ if(!el('discoverSort').querySelector('option[value="relevance"]'))el('discoverSort').prepend(new Option('Best match','relevance'));
  const update=()=>{discoveryView.page=0;renderBrowser();el('discoverViewport').scrollTop=0;};
  document.querySelector('#legacyDiscovery a[href="#studioWorkspace"]').addEventListener('click',()=>{document.body.classList.remove('studio-editor-open','studio-direction-open');document.querySelectorAll('.studio-nav a').forEach(a=>{if(a.getAttribute('href')==='#studioWorkspace')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});});
  el('findTrack').addEventListener('input',update);window.addEventListener('resize',fitDiscoveryViewport);document.querySelector('.discover-source').addEventListener('toggle',fitDiscoveryViewport);
  for(const [id,key] of [['discoverGenre','genre'],['discoverAvailability','availability'],['discoverMinBpm','min'],['discoverMaxBpm','max'],['discoverSort','sort']])el(id).addEventListener('change',e=>{discoveryView[key]=e.target.value;update();});
  el('discoverReverse').addEventListener('click',()=>{discoveryView.reverse=!discoveryView.reverse;update();});
- el('discoverClear').addEventListener('click',()=>{discoveryView={genre:'',availability:'all',min:'',max:'',sort:'library',reverse:false,page:0,mode:discoveryView.mode};el('findTrack').value='';update();});
+ el('discoverClear').addEventListener('click',()=>{discoveryView={genre:'',availability:'all',min:'',max:'',sort:'relevance',reverse:false,page:0,mode:discoveryView.mode};el('findTrack').value='';update();});
  for(const [id,mode] of [['discoverList','list'],['discoverCards','cards']])el(id).addEventListener('click',()=>{discoveryView.mode=mode;update();});
  el('discoverPrevious').addEventListener('click',()=>{discoveryView.page--;renderBrowser();el('discoverViewport').scrollTop=0;});el('browseMore').addEventListener('click',()=>{discoveryView.page++;renderBrowser();el('discoverViewport').scrollTop=0;});
  el('discoverPage').addEventListener('change',e=>{if(e.target.checkValidity())discoveryView.page=Number(e.target.value)-1;renderBrowser();el('discoverViewport').scrollTop=0;});

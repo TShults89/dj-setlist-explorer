@@ -89,7 +89,6 @@ function initializeBuildScreen(host,onCommitted){
  `);
  const el=id=>document.getElementById(id);
  const form=el('buildSetForm');
- let catalog,trackIndex=[];
  const draft=()=>cfg.buildDraft||makeBuildDraft(activeProject?'edit':'new');
  const settings=()=>draft().settings;
  function updateDraft(action){
@@ -164,22 +163,12 @@ function initializeBuildScreen(host,onCommitted){
   el('buildUseArtist').disabled=!query||selected.has(query);
  }
  function renderTrackResults(){
-  if(catalog!==library){
-   catalog=library;
-   trackIndex=library.map(track=>({track,text:recordingText(track.title+' '+track.artist+' '+track.id)}));
-  }
-  const query=recordingText(el('buildTrackSearch').value);
-  const matches=query?trackIndex.filter(({text})=>query.split(' ').every(word=>text.includes(word))):[];
-  const s=settings(),chosen=new Set(s.mustPlay.map(entry=>entry.id));
-  const families=new Set(library.filter(track=>chosen.has(track.id)).map(recordingKey));
-  el('buildTrackStatus').textContent=query
-   ?matches.length.toLocaleString()+' matches · showing '+Math.min(matches.length,20)+' · '+chosen.size+' selected'
-   :'Search '+library.length.toLocaleString()+' library tracks · '+chosen.size+' selected';
-  el('buildTrackResults').innerHTML=matches.slice(0,20).map(({track})=>{
+  const s=settings(),{rows,message}=mustPlaySearchResults(el('buildTrackSearch').value,s.mustPlay,s);
+  el('buildTrackStatus').textContent=message;
+  el('buildTrackResults').innerHTML=rows.map(({track,reason})=>{
    const id=escapeHTML(track.id);
-   const unavailable=chosen.has(track.id)?'Selected':families.has(recordingKey(track))?'Equivalent recording selected':mustPlayEligibility(track,s);
    return `<div class="build-search-track"><span><strong>${escapeHTML(track.title)}</strong><small>${escapeHTML(track.artist)} · ${track.bpm} BPM · ID ${id}</small></span>
-    <button type="button" data-build-add-track="${id}" ${unavailable?'disabled':''}>${escapeHTML(unavailable||'Select')}</button></div>`;
+    <button type="button" data-build-add-track="${id}" ${reason?'disabled':''}>${escapeHTML(reason||'Select')}</button></div>`;
   }).join('');
  }
  function render(){

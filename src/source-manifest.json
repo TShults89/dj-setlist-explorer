@@ -26,6 +26,7 @@
     "music/energy.js",
     "planning/scoring.js",
     "planning/recordings.js",
+    "ui/track-search.js",
     "music/artists.js",
     "ui/artists.js",
     "state/identity.js",

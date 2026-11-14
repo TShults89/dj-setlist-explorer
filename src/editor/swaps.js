@@ -61,13 +61,13 @@ function rankedReplacementCandidates(slot,include=()=>true,limit=12){
 }
 function showSwapOptions(){
  if(swapSlot===null||!playlist[swapSlot])return;
- const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim().toLowerCase();
+ const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim();
  let candidates;
  if(swapTab==='suggested'){
   candidates=rankedReplacementCandidates(swapSlot,t=>['tech','house','groovy','bass','unknown'].includes(tagType(t))).map(({track:t,metric})=>({t,metric}));
  }else{
   if(!query){results.innerHTML='<div class="swap-empty">Search by song or artist to browse all '+library.length.toLocaleString()+' Rekordbox entries.</div>';return;}
-  candidates=library.filter(t=>[t.title,t.artist,t.genre,t.key,camel(t.key),String(t.bpm),String(t.id)].some(x=>String(x||'').toLowerCase().includes(query))).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));
+  candidates=searchLibraryTracks(query,{metadata:true}).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));
  }
  results.innerHTML=candidates.length?candidates.map(({t,metric})=>{
   const reason=swapReason(t,swapSlot,metric),disabled=swapEligibility(t,swapSlot);
