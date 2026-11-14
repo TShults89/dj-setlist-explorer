@@ -2,7 +2,7 @@ function cloneSessionValue(value){return JSON.parse(JSON.stringify(value));}
 function captureSession(){
  return {studioView:typeof captureStudioView==='function'?captureStudioView():null,library,libraryInfo,cfg:cloneSessionValue(cfg),playlist:[...playlist],lastPool:[...lastPool],
  autoSnapshot:Array.isArray(autoSnapshot)?[...autoSnapshot]:null,autoSnapshotFingerprint,lastFullRefresh:cloneSessionValue(lastFullRefresh),manualUndo:cloneSessionValue(manualUndo),lockUndo:cloneSessionValue(lockUndo),swapUndo:cloneSessionValue(swapUndo),moveAssist:cloneSessionValue(moveAssist),lastReflow:cloneSessionValue(lastReflow),
- selectionDiagnostics:[...selectionDiagnostics],browserLimit,currentPinSlots:new Map(currentPinSlots),undoState,libraryChangedThisSession,userImportStarted,
+ selectionDiagnostics:[...selectionDiagnostics],browserLimit,currentPinSlots:new Map(currentPinSlots),undoState,
  swapSlot,swapTab,addCandidate,dragOrigin,pointerReorder,
  ui:typeof document.querySelectorAll==='function'?Array.from(document.querySelectorAll('[id]')).map(el=>({el,
  html:!['tbody','catalogue','chart','artistChips','artistSuggestions','swapResults'].includes(el.id)&&el.querySelector('[id]')?null:el.innerHTML,value:el.value,checked:el.checked,disabled:el.disabled,hidden:el.hidden,
@@ -13,7 +13,6 @@ function restoreSession(s){
  autoSnapshot=s.autoSnapshot;autoSnapshotFingerprint=s.autoSnapshotFingerprint;lastFullRefresh=s.lastFullRefresh;
  manualUndo=s.manualUndo;lockUndo=s.lockUndo;swapUndo=s.swapUndo;moveAssist=s.moveAssist;lastReflow=s.lastReflow;
  selectionDiagnostics=s.selectionDiagnostics||[];browserLimit=s.browserLimit;currentPinSlots=s.currentPinSlots;undoState=s.undoState;
- libraryChangedThisSession=s.libraryChangedThisSession;userImportStarted=s.userImportStarted;
  swapSlot=s.swapSlot;swapTab=s.swapTab;addCandidate=s.addCandidate;dragOrigin=s.dragOrigin;pointerReorder=s.pointerReorder;
  rebuildArtistIndexes();buildProfiles();
  for(const v of s.ui){const e=v.el;if(v.html!==null&&e.innerHTML!==v.html)e.innerHTML=v.html;

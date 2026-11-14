@@ -63,7 +63,9 @@ test('clean file:// build starts empty, has all eleven controls and works withou
   assert.equal(await page.locator('#tbody tr').count(), 0);
   assert.match(await page.locator('#libraryImportOrigin').innerText(), /No library imported/);
   await importXml(page, 'local.xml', 36);
-  assert.match(await page.locator('#libraryImportMessage').innerText(), /could not store/);
+  assert.match(await page.locator('#libraryImportMessage').innerText(), /See AutoSave for browser recovery status/);
+  await page.waitForFunction(()=>autoStatusCurrent.state==='failed');
+  assert.match(await page.locator('#autoSaveStatus').innerText(), /Save Failed/);
   const path = await save(page, 'storage-denied.html');
   const reopened = await open(t, pathToFileURL(path).href, { storageDenied: true });
   assert.deepEqual(await ids(reopened), await ids(page));

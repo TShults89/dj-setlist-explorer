@@ -3,7 +3,6 @@
 // === Rekordbox XML library replacement (no changes to Rekordbox or device files) ===
 let libraryInfo={...EMBEDDED_LIBRARY_INFO},undoState=null;
 let importBusy=false;
-let libraryChangedThisSession=false, userImportStarted=false;
 function catalogFingerprint(items){
  let hash=2166136261>>>0;
  for(const t of items){
@@ -16,8 +15,6 @@ function catalogStats(items){
  return {count:items.length,apple:items.filter(t=>t.stream).length,local:items.filter(t=>!t.stream).length,fingerprint:catalogFingerprint(items)};
 }
 
-const LIBRARY_DB_NAME='dj_setlist_explorer_imported_library_v1';
-const LIBRARY_STORE='library';
 function updateLibraryImportStatus(){
  const name=libraryInfo&&libraryInfo.name?libraryInfo.name:'Embedded Rekordbox XML';
  const when=libraryInfo&&libraryInfo.importedAt?' · Imported '+new Date(libraryInfo.importedAt).toLocaleString():'';

@@ -26,7 +26,6 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false,{onHis
   document.getElementById('artistSuggestions').innerHTML='';
   updateLibraryImportStatus();updateAndRender();
   if(makeUndo)undoState=before;
-  libraryChangedThisSession=true;
   document.getElementById('undoXmlImport').disabled=!undoState;
   if(historyReset)onHistoryReset?.();
   return library;

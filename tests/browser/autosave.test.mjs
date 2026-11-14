@@ -148,7 +148,7 @@ test('autosave: leaving with pending work warns and staying allows an exact save
 
 test('autosave: unresponsive browser storage times out explicitly and cannot hang a successful XML import',async t=>{
  const page=await open(t,{unresponsive:true});assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed.*timed out/);
- await importTracks(page,makeCatalog(36));assert.equal(await page.evaluate(()=>importBusy),false);assert.equal(await page.evaluate(()=>library.length),36);assert.match(await page.locator('#libraryImportMessage').innerText(),/could not store/);
+ await importTracks(page,makeCatalog(36));assert.equal(await page.evaluate(()=>importBusy),false);assert.equal(await page.evaluate(()=>library.length),36);assert.match(await page.locator('#libraryImportMessage').innerText(),/See AutoSave for browser recovery status/);assert.doesNotMatch(await page.locator('#libraryImportMessage').innerText(),/Saved in this browser/);
  assert.equal(await page.evaluate(()=>flushAutoSave()),false);assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed.*timed out/);
  const path=await portable(page,'unresponsive-storage.html'),reopened=await open(t,{denied:true,target:pathToFileURL(path).href});assert.equal(await reopened.evaluate(()=>library.length),36);
 });
