@@ -38,12 +38,57 @@ async function open(t,{denied=false,mobile=false}={}){
  await page.goto(url);await ready(page);
  return {page,context,decisions};
 }
-async function importXml(page,count){
+async function importXml(page,count,tracks=makeCatalog(count)){
  await page.locator('[data-home-task="homeImportDialog"]').click();
- await page.locator('#homeImportDialog #newXmlFile').setInputFiles({name:'synthetic-projects.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(count)))});
- await page.waitForFunction(count=>library.length===count&&!importBusy,count);
+ const prior=await page.evaluate(()=>libraryInfo.revision);
+ await page.locator('#homeImportDialog #newXmlFile').setInputFiles({name:'synthetic-projects.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+ await page.waitForFunction(({count,prior})=>library.length===count&&!importBusy&&libraryInfo.revision!==prior,{count,prior});
  await close(page,'homeImportDialog');
 }
+
+for(const count of [3206,10000])test(`${count} tracks: opening an older project retains verified newer same-collection XML`,async t=>{
+ const {page}=await open(t);
+ await importXml(page,count);
+ await saveAs(page,'Synthetic earlier');
+ const earlier=JSON.parse(await exact(page));
+ const oldId=await page.evaluate(()=>activeProject.id);
+ await saveAs(page,'Synthetic updated');
+ await importXml(page,count+1);
+ await settled(page);
+ const revised=JSON.parse(await exact(page));
+ assert.notEqual(revised.info.revision,earlier.info.revision);
+ await openSet(page,'Synthetic earlier');
+ await active(page,'Synthetic earlier');
+ await settled(page);
+ const reopened=JSON.parse(await exact(page));
+ assert.equal(reopened.info.revision,revised.info.revision);
+ assert.equal(reopened.library.length,count+1);
+ assert.deepEqual(reopened.session,earlier.session);
+ const previous=await page.evaluate(async id=>(await readProject(id,activeProject.versions[0].id)).payload.info.revision,oldId);
+ assert.equal(previous,earlier.info.revision);
+});
+
+test('opening a project that references a removed track refuses newer XML reconciliation atomically',async t=>{
+ const {page}=await open(t);
+ await importXml(page,36);
+ const selected=(await ids(page))[0];
+ await saveAs(page,'Synthetic earlier');
+ await saveAs(page,'Synthetic updated');
+ await page.locator('#homeContinue').click();
+ await selectTrack(page,0);
+ await page.locator('#editorRemove').click();
+ await settled(page);
+ await nav(page,'home');
+ const update=makeCatalog(37).filter(track=>track.id!==selected);
+ await importXml(page,36,update);
+ await settled(page);
+ const revised=await exact(page);
+ assert.ok(await page.evaluate(id=>!library.some(track=>track.id===id),selected));
+ await openSet(page,'Synthetic earlier');
+ await page.getByText(/Could not open this set with the newer active XML/).waitFor();
+ await active(page,'Synthetic updated');
+ assert.equal(await exact(page),revised);
+});
 async function submitName(page,name){
  await page.locator('#projectName').fill(name);
  await page.locator('#projectNameForm [type=submit]').click();

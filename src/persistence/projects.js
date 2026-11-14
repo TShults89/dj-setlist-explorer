@@ -8,8 +8,8 @@ function setActiveProject(head,stamp=autosaveStamp()){
  clearTimeout(autoSaveTimer);autoSaveTimer=null;
  activeProject=head;
  autoLastSaved=null;autoStorageFailure=false;autoObservedStamp=stamp;
- autoDirty=!head&&hasProjectWork();autoRevision++;
- setAutoSaveStatus(head?'saved':'unsaved',head?'Saved':'Unsaved set');
+ autoDirty=stamp===null||!head&&hasProjectWork();autoRevision++;
+ setAutoSaveStatus(head&&!autoDirty?'saved':'unsaved',head?(autoDirty?'Unsaved':'Saved'):'Unsaved set');
  if(typeof renderStudio==='function')renderStudio();
  if(typeof homeExperience!=='undefined')homeExperience?.render();
  projectExperience?.render();
@@ -61,9 +61,18 @@ async function saveProjectAs(name,payload=payloadFromSession()){
 async function openSavedProject(id){
  if(!await protectWorkingSet())return false;
  const {head,payload}=await readProject(id);
- sessionTransaction(()=>applyPortableSession(payload,true));
- setActiveProject(head);
+ const keepActiveCatalog=!!library[0]?.collectionId&&payload.library[0]?.collectionId===collectionScope()&&
+  !!libraryInfo.revision&&!!payload.info.revision&&libraryInfo.revision!==payload.info.revision&&
+  Date.parse(libraryInfo.importedAt)>Date.parse(payload.info.importedAt);
+ try{sessionTransaction(()=>applyPortableSession(payload,!keepActiveCatalog));}
+ catch(error){
+  if(keepActiveCatalog)throw Error('Could not open this set with the newer active XML. '+error.message+' Your working set and saved projects are unchanged.');
+  throw error;
+ }
+ // The restored set now uses different catalog data from its durable head.
+ setActiveProject(head,keepActiveCatalog?null:autosaveStamp());
  projectExperience?.update(head);
+ if(keepActiveCatalog)importNotice('Opened '+head.name+' with the newer active XML. The exact running order was retained. Import Undo from the older catalog was cleared.','success');
  return true;
 }
 
