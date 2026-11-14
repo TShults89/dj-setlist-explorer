@@ -1,7 +1,16 @@
-function artistNorm(s){return String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s*\((oz|ita|uk|br|nl|es|us|au)\)\s*/gi,' ').replace(/[^a-z0-9]+/g,' ').trim()}
-function artistParts(s){return String(s||'').split(/\s*,\s*|\s+&\s+|\s+feat\.?\s+|\s+ft\.?\s+|\s+x\s+|\s+vs\.?\s+|\s+with\s+/i).map(v=>v.trim()).filter(Boolean)}
+function artistNorm(s){return String(s||'').normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1').toLowerCase().replace(/\s*\((oz|ita|uk|br|nl|es|us|au)\)\s*/gi,' ').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()}
+function artistParts(s){return String(s||'').split(/\s*[,;]\s*|\s+[&/]\s+|\s+feat\.?\s+|\s+ft\.?\s+|\s+featuring\s+|\s+x\s+|\s+vs\.?\s+|\s+with\s+/i).map(v=>v.trim()).filter(Boolean)}
 const artistCount=new Map(), artistDisplay=new Map(), artistTracks=new Map();
 let artistNames=[];
+function searchArtists(query,preferred,limit){
+ const selected=new Set(preferred.map(artistNorm));
+ const results=[[],[],[]];
+ for(const artist of artistNames){
+  if(selected.has(artist.id)||!artist.id.includes(query))continue;
+  results[artist.id===query?0:artist.id.startsWith(query)?1:2].push(artist);
+ }
+ return results.flat().slice(0,limit);
+}
 function rebuildArtistIndexes(){
  artistCount.clear();artistDisplay.clear();artistTracks.clear();
  for(const t of library){const seen=new Set();for(const part of artistParts(t.artist)){const n=artistNorm(part);if(!n||seen.has(n))continue;seen.add(n);artistCount.set(n,(artistCount.get(n)||0)+1);if(!artistDisplay.has(n))artistDisplay.set(n,part.replace(/\s*\((OZ|ITA|UK|BR|NL|ES|US|AU)\)$/i,''));if(!artistTracks.has(n))artistTracks.set(n,[]);artistTracks.get(n).push(t);}}

@@ -158,7 +158,7 @@ function initializeBuildScreen(host,onCommitted){
  function renderArtistResults(){
   const query=artistNorm(el('buildArtistSearch').value);
   const selected=new Set(settings().preferredArtists.map(artistNorm));
-  const matches=query?artistNames.filter(artist=>artist.id.includes(query)&&!selected.has(artist.id)).slice(0,20):[];
+  const matches=query?searchArtists(query,settings().preferredArtists,20):[];
   el('buildArtistResults').innerHTML=matches.map(artist=>`<button type="button" data-build-artist="${escapeHTML(artist.id)}">${escapeHTML(artist.name)} · ${artist.count} tracks</button>`).join('');
   el('buildUseArtist').disabled=!query||selected.has(query);
  }
