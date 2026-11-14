@@ -329,3 +329,52 @@ test('when browser storage is unavailable, export and reopen an editable working
  assert.equal(await page.evaluate(()=>activeProject),null);
  assert.match(await page.locator('#autoSaveStatus').innerText(),/Save Failed/);
 });
+
+test('track searches follow an updated XML and never leak overlapping IDs across saved collections',async t=>{
+ const {page}=await open(t);
+ const older=makeCatalog(36);
+ older[35].title='Q.R.V.Z';
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ const input=page.locator('#newXmlFile');
+ const upload=async (name,tracks)=>{
+  await input.setInputFiles({name,mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+  await page.waitForFunction(name=>libraryInfo.name===name&&!importBusy,name);
+ };
+ await upload('synthetic-original.xml',older);
+ await close(page,'homeImportDialog');
+ await saveAs(page,'Synthetic original');
+ const firstScope=await page.evaluate(()=>collectionScope());
+ async function browse(query,expected){
+  await page.locator('#appBrowseMusic').click();
+  await page.locator('#findTrack').fill(query);
+  assert.deepEqual(await page.locator('#catalogue tr td:first-child strong').allTextContents(),expected);
+  await close(page,'editorLibraryDialog');
+ }
+ await browse('qrvz',['Q.R.V.Z']);
+ const newer=[...older,{...older[35],id:'UPDATED-37',title:'Synthetic 夜 — After-Hours'}];
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ await upload('synthetic-updated.xml',newer);
+ await close(page,'homeImportDialog');
+ await settled(page);
+ assert.equal(await page.evaluate(()=>collectionScope()),firstScope);
+ await browse('夜 after hours',['Synthetic 夜 — After-Hours']);
+ await browse('updated-37',['Synthetic 夜 — After-Hours']);
+
+ await page.locator('#appStartNewSet').click();
+ await nav(page,'home');
+ const unrelated=makeCatalog(36).map(t=>({...t,title:'Synthetic Alternate '+t.id}));
+ unrelated[35].title='Synthetic Distant Signal';
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ await page.locator('#xmlImportMode').selectOption('new');
+ await upload('synthetic-unrelated.xml',unrelated);
+ await close(page,'homeImportDialog');
+ await saveAs(page,'Synthetic unrelated');
+ assert.notEqual(await page.evaluate(()=>collectionScope()),firstScope);
+ await browse('qrvz',[]);
+ await browse('36',['Synthetic Distant Signal']);
+ await openSet(page,'Synthetic original');
+ await active(page,'Synthetic original');
+ await nav(page,'home');
+ await browse('qrvz',['Q.R.V.Z']);
+ await browse('updated-37',['Synthetic 夜 — After-Hours']);
+});
