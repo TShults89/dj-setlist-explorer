@@ -53,7 +53,6 @@
     "state/transaction.js",
     "import/saved-state.js",
     "state/replace-library.js",
-    "persistence/browser.js",
     "persistence/snapshot.js",
     "ui/library-events.js",
     "persistence/session-codec.js",

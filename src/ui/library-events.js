@@ -26,7 +26,6 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(activeProject&&!update)throw Error('Start a new set before importing a different collection. Your named set stays saved.');
   let historyReset=false;
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update,{onHistoryReset:()=>{historyReset=true;}});
-  libraryChangedThisSession=true;
   const summary=catalogStats(library);
 
   let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks · '+summary.apple.toLocaleString()+' Apple Music refs (was '+oldApple+'). '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music entries from imported XML. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
@@ -35,16 +34,14 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(unknown)note+=' '+unknown+' tracks have missing BPM, key or title; unknown BPM stays 0, unknown key stays blank, missing title is Untitled.';
   if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
   else note+=' No Apple Music references remain in the active catalog.';
-  try{await storeCurrentLibrary();note+=' Saved in this browser.';}catch{note+=' This browser could not store it automatically.';}
-  importNotice(note+' Use Save Set to keep this work in My Saved Sets.','success');
+  importNotice(note+' See AutoSave for browser recovery status, or use Save Set or Export .djset to keep this work.','success');
  }catch(err){importNotice('Import cancelled: '+(err.message||String(err))+'. Your previous library is unchanged.','error');}
  finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose Rekordbox XML';}
 });
-document.getElementById('undoXmlImport').addEventListener('click',async()=>{
+document.getElementById('undoXmlImport').addEventListener('click',()=>{
  if(!undoState||projectBusy||importBusy)return;
  importBusy=true;
  try{undoLibraryImport();}catch(err){importBusy=false;importNotice('Undo failed; current session preserved: '+err.message,'error');return;}
- try{await storeCurrentLibrary();}catch{}
  importBusy=false;
  importNotice('Reverted to previous library ('+library.length.toLocaleString()+' entries). Exact previous session restored.','success');
 });
