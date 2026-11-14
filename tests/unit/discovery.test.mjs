@@ -25,3 +25,11 @@ test('invalid BPM bounds and empty searches fail visibly without touching the cu
  for(const min of ['300','-1','Infinity']){a.context.minimum=min;a.run('discoveryView.min=minimum;discoveryView.max="130"');assert.ok(a.run('discoveryMatches().error'));assert.equal(a.run('discoveryMatches().tracks.length'),0);}
  a.run('discoveryView.min="";document.getElementById("findTrack").value="not-in-fictional-catalog"');assert.deepEqual(plain(a.run('discoveryMatches().tracks')),[]);assert.equal(a.run('JSON.stringify({cfg,playlist})'),before);
 });
+test('automatic eligibility excludes preferred credits when direct inclusion is off',()=>{
+ const a=setup(makeCatalog(36));
+ a.run("cfg.preferredArtists=['Fictional Producer 01'];cfg.featureArtists=false;updateSelection();");
+ assert.equal(a.run('lastPool.length'),36);
+ assert.equal(a.run('discoveryView.availability="eligible";discoveryMatches().tracks.length'),34);
+ assert.deepEqual(plain(a.run('discoveryView.availability="excluded";discoveryMatches().tracks.map(t=>t.id)')),['1','19']);
+ assert.equal(a.run('discoveryView.availability="all";discoveryMatches().tracks.length'),36);
+});
