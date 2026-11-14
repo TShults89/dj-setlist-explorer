@@ -18,10 +18,16 @@ function sectionLabel(i,n){
 }
 function energyIsRated(t){return Object.hasOwn(cfg.energyRatings||{},String(t.id))}
 function setTrackEnergy(id,value){return runEditorCommand(()=>{
+ if(!library.some(track=>String(track.id)===String(id)))throw new ConstraintError('This track is no longer in the active library.');
+ const rating=value==='auto'?undefined:Number(value);
+ if(rating!==undefined&&(!Number.isInteger(rating)||rating<1||rating>10))throw new ConstraintError('Choose an energy rating from 1 to 10.');
  cfg.energyRatings=cfg.energyRatings||{};
- if(value==='auto')delete cfg.energyRatings[String(id)];
- else cfg.energyRatings[String(id)]=minMax(Number(value)||5,1,10);
- clearAutoSnapshot();updateAndRender();
+ if(cfg.energyRatings[String(id)]===rating)return;
+ pushManualUndo();
+ if(rating===undefined)delete cfg.energyRatings[String(id)];
+ else cfg.energyRatings[String(id)]=rating;
+ if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(playlist.map(track=>String(track.id)));
+ updateAndRender();
  try{writeTrackStorage('dj_energy_ratings_v1',JSON.stringify(cfg.energyRatings));}catch{}
  document.getElementById('notify').textContent='Track energy updated. Save the HTML to preserve it.';
 });}

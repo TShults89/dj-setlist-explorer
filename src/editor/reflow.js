@@ -31,7 +31,8 @@ function performReflowAroundMoved(){
  for(let i=0;i<n;i++)if(i!==index&&pinIds.has(String(prior[i].id)))slots.set(i,prior[i]);
  const otherPins=slots.size-1;
  if(otherPins && !confirm('Rebuild around “'+anchor.title+'” at #'+(index+1)+'? '+otherPins+' other pinned track(s) will stay in their current positions. Unpinned songs may be replaced or reordered. You can restore the previous set afterward.'))return;
- lastReflow={frame:selectionFrame(),history:historyFrame(),manualOrder:[...cfg.manualOrder],pins:pinSnapshot(),locks:lockSnapshot(),lockUndo:lockUndo.map(x=>({locks:x.locks.map(v=>({...v})),pins:x.pins.map(v=>({...v}))})),manualUndo:cloneSessionValue(manualUndo),swapUndo:swapUndo.map(x=>({...cloneSessionValue(x),pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}))};
+ const frame=selectionFrame();
+ lastReflow={frame,history:historyFrame(),manualOrder:[...frame.playlist],pins:pinSnapshot(),locks:lockSnapshot(),lockUndo:lockUndo.map(x=>({locks:x.locks.map(v=>({...v})),pins:x.pins.map(v=>({...v}))})),manualUndo:cloneSessionValue(manualUndo),swapUndo:swapUndo.map(x=>({...cloneSessionValue(x),pins:x.pins.map(p=>({...p})),locks:(x.locks||[]).map(p=>({...p})),manualOrder:Array.isArray(x.manualOrder)?[...x.manualOrder]:null}))};
  const output=new Array(n).fill(null),usedIds=new Set(),usedNames=new Set();
  for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(recordingKey(t));}
  const previousIds=new Set(prior.map(t=>String(t.id)));

@@ -62,7 +62,9 @@ test('stage4: explicit XML update/new modes, import Undo, identity verification 
 });
 test('stage4: duplicate legacy editors retired after parity, Studio pointer/keyboard editing preserves context on laptop/mobile',async t=>{
  for(const width of [1440,1050,390]){const page=await open(t,{width});await importTracks(page);assert.equal(await page.locator('#legacyEditor [data-swap-slot],#legacyEditor [data-lock-track],#legacyEditor [data-move-index],#legacyEditor [data-energy-track]').count(),0);assert.equal(await page.locator('.studio-nav a[href="#legacyEditor"]').count(),0);
-  const id=await page.evaluate(()=>playlist[3].id);await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioPosition').selectOption('5');await page.locator('#studioLock').selectOption('keep');await page.locator('#studioRating').selectOption('8');assert.equal(await page.evaluate(()=>studioSelectedId),id);await page.locator('#undoOrder').click();assert.equal(await page.evaluate(()=>playlist[3].id),id);
+  const id=await page.evaluate(()=>playlist[3].id);await page.locator(`[data-studio-select="${id}"]`).click();await page.locator('#studioPosition').selectOption('5');await page.locator('#studioLock').selectOption('keep');await page.locator('#studioRating').selectOption('8');assert.equal(await page.evaluate(()=>studioSelectedId),id);
+  await page.locator('#undoOrder').click();assert.equal(await page.evaluate(()=>playlist[5].id),id);assert.equal(await page.evaluate(id=>cfg.energyRatings[id],id),undefined);
+  await page.locator('#undoOrder').click();assert.equal(await page.evaluate(()=>playlist[3].id),id);
   await page.keyboard.press('Escape');if(width<1201)assert.ok(!(await page.evaluate(()=>document.body.classList.contains('studio-editor-open'))));assert.ok(await page.locator(`[data-studio-select="${id}"]`).evaluate(e=>e===document.activeElement));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
 });
