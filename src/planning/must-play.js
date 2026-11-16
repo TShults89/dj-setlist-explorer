@@ -15,9 +15,9 @@ function validateMustPlay(list){
 function mustPlayRequests(){
  return validateMustPlay(cfg.mustPlay||[]).map(v=>({id:v.id,mustPlay:true,placement:v.placement,mode:v.locked?'position':'keep',position:mustPlayHome(v),...(v.locked?(['opening','closing'].includes(v.placement)?{endpoint:v.placement}:{slot:v.slot}):{})}));
 }
-function validateMustPlayFrame(settings,ids,items){
+function validateMustPlayFrame(settings,ids,items,index=null){
  const entries=validateMustPlay(settings.mustPlay||[]);if(!entries.length)return;
- const byId=new Map(items.map(t=>[String(t.id),t])),families=new Set();
+ const byId=index||collectionTrackIndex(items),families=new Set();
  for(const entry of entries){
   const track=byId.get(entry.id),index=ids.indexOf(entry.id);
   if(!track||index<0)throw Error('Saved Must-Play song '+entry.id+' is missing from the running order.');

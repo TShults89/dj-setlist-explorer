@@ -1,7 +1,7 @@
 document.getElementById('newXmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
  const mode=document.getElementById('xmlImportMode')?.value||'review';
- if(projectBusy||importBusy){importNotice('Another import is still running. Retry when it finishes.','error');return;}
+ if(projectBusy||importBusy||autoRecovering||refreshBusy){importNotice('Finish the current library, project, recovery or refresh operation before importing.','error');return;}
  importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
  btn.style.pointerEvents='none';btn.textContent='Reading XML…';
@@ -39,7 +39,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
  finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose Rekordbox XML';}
 });
 document.getElementById('undoXmlImport').addEventListener('click',()=>{
- if(!undoState||projectBusy||importBusy)return;
+ if(!undoState||projectBusy||importBusy||autoRecovering||refreshBusy)return;
  importBusy=true;
  try{undoLibraryImport();}catch(err){importBusy=false;importNotice('Undo failed; current session preserved: '+err.message,'error');return;}
  importBusy=false;
@@ -48,7 +48,7 @@ document.getElementById('undoXmlImport').addEventListener('click',()=>{
 // Uploaded HTML is parsed inertly. Application code from it is never executed.
 document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];e.target.value='';if(!file)return;
- if(projectBusy||importBusy){importNotice('Another import is running. Retry when it finishes.','error');return;}
+ if(projectBusy||importBusy||autoRecovering||refreshBusy){importNotice('Finish the current library, project, recovery or refresh operation before restoring.','error');return;}
  importBusy=true;
  try{
   if(file.size>45000000)throw Error('HTML exceeds 45 MB.');

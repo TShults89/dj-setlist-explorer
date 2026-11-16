@@ -17,7 +17,7 @@ function inspectData(value,depth=0,budget={n:0}){
   inspectData(v,depth+1,budget);
  }
 }
-function validateFrame(frame,items){
+function validateFrame(frame,items,index=collectionTrackIndex(items)){
  if(!frame||!frame.cfg||!Array.isArray(frame.playlist))throw Error('Invalid saved session frame.');
  const c=frame.cfg;
  validateSavedControls({...c,savedPlaylist:frame.playlist});
@@ -25,11 +25,11 @@ function validateFrame(frame,items){
  // Versioned frames must be complete, unlike legacy partial controls.
  for(const k of Object.keys(cfg))if(!['mustPlay','mustPlayDraft','setName','buildDraft'].includes(k)&&!Object.hasOwn(c,k))throw Error('Incomplete saved setting: '+k);
  if(c.manualOrder!==null&&JSON.stringify(c.manualOrder)!==JSON.stringify(frame.playlist))throw Error('Saved manual order and selected tracks disagree.');
- reconcileReferences(items,items,{...c,savedPlaylist:frame.playlist});
- validateMustPlayFrame(c,frame.playlist,items);
+ reconcileReferences(items,items,{...c,savedPlaylist:frame.playlist},index);
+ validateMustPlayFrame(c,frame.playlist,items,index);
  if(c.buildDraft&&c.buildDraft.collection!==collectionScope(items))throw Error('Saved Build draft collection mismatch.');
 }
-function historyReferences(history,items){
+function historyReferences(history,items,index=collectionTrackIndex(items)){
  if(!history||typeof history!=='object'||Array.isArray(history))throw Error('Invalid editing history.');
  for(const k of ['manualUndo','lockUndo','swapUndo'])if(!Array.isArray(history[k])||history[k].length>60)throw Error('Invalid undo history.');
  for(const entry of history.manualUndo)if(entry!==null&&!Array.isArray(entry)&&(!entry||typeof entry!=='object'||!entry.frame))throw Error('Invalid manual undo entry.');
@@ -40,8 +40,8 @@ function historyReferences(history,items){
  const ids=new Set();
  const walk=(v,key='')=>{
   if(v==null)return;
-  if(key==='history'){for(const id of historyReferences(v,items))ids.add(id);return;}
-  if(key==='frame'){validateFrame(v,items);v.playlist.forEach(id=>ids.add(id));reconcileReferences(items,items,{...v.cfg,savedPlaylist:v.playlist});}
+  if(key==='history'){for(const id of historyReferences(v,items,index))ids.add(id);return;}
+  if(key==='frame'){validateFrame(v,items,index);v.playlist.forEach(id=>ids.add(id));}
   if(['manualOrder','playlist','refreshAvoid'].includes(key)&&Array.isArray(v))for(const id of v){if(typeof id!=='string')throw Error('Invalid history track reference.');ids.add(id);}
   if(key==='refreshHistory'){if(!Array.isArray(v))throw Error('Invalid history.');v.flat().forEach(id=>ids.add(id));}
   if(key==='energyRatings'&&v&&typeof v==='object')Object.keys(v).forEach(id=>ids.add(id));
@@ -52,7 +52,7 @@ function historyReferences(history,items){
   }
  };
  walk(history);
- reconcileReferences(items,items,{savedPlaylist:[...ids]});
+ reconcileReferences(items,items,{savedPlaylist:[...ids]},index);
  return [...ids];
 }
 function validateSessionPayload(value,allowUndo=true){
@@ -66,8 +66,9 @@ function validateSessionPayload(value,allowUndo=true){
  if(value.session===null&&value.bootstrap!==true)throw Error('Missing saved session.');
  if(value.session!==null){
   if(!value.session)throw Error('Missing saved session.');
-  validateFrame(value.session.frame,value.library);
-  historyReferences(value.session.history,value.library);
+  const index=collectionTrackIndex(value.library);
+  validateFrame(value.session.frame,value.library,index);
+  historyReferences(value.session.history,value.library,index);
  }
  if(value.importUndo!=null){if(!allowUndo)throw Error('Nested import undo is unsupported.');validateSessionPayload(value.importUndo,false);}
  return value;
@@ -126,6 +127,7 @@ function applyPortableSession(payload,replaceCatalog=false){
  updateLibraryImportStatus();renderMoveAssist();
 }
 function undoManualEdit(){
+ if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing edits.');
  if(!manualUndo.length)return;
  sessionTransaction(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
@@ -135,6 +137,7 @@ function undoManualEdit(){
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 function undoSwapEdit(){
+ if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing a swap.');
  if(!swapUndo.length)return;
  sessionTransaction(()=>{const entry=swapUndo.pop();if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();

@@ -2,8 +2,13 @@ const AUTO_SAVE_DELAY=650;
 let autoSaveReady=false,autoObserveTimer=null,autoSaveTimer=null,autoSaving=null,autoRecovering=false;
 let autoUndoReference=null,autoUndoToken=0;
 let autoObservedStamp=null,autoDirty=false,autoRevision=0,autoLastSaved=null,autoStorageFailure=false;
+let recoveryListRevision=0;
 let autoStatusCurrent={state:'ready',message:'AutoSave starting…'};
-function autosaveStamp(){if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}return JSON.stringify([cfg,playlist.map(t=>String(t.id)),historyFrame(),libraryInfo,library.length,autoUndoToken,currentExclusions()]);}
+function autosaveStamp(){
+ if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}
+ return JSON.stringify([cfg,playlist.map(t=>String(t.id)),{manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist},
+  libraryInfo,library.length,autoUndoToken,currentExclusions()]);
+}
 function setAutoSaveStatus(state,message){
  autoStatusCurrent={state,message};
  const el=document.getElementById('autoSaveStatus');if(!el)return;
@@ -40,7 +45,8 @@ async function flushAutoSave(force=false,kind='automatic'){
    const payload=payloadFromSession();validateSessionPayload(payload);
    const saved=activeProject?await saveActiveProjectRevision(payload,kind):await storeRecoveryPayload(payload);
    autoLastSaved=saved;autoStorageFailure=false;
-   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved',(activeProject?'Saved · ':'All Changes Saved · ')+new Date(saved.savedAt).toLocaleTimeString());}
+   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved',(activeProject?'Saved · ':'All Changes Saved · ')+new Date(saved.savedAt).toLocaleTimeString()+(saved.cleanupPending?' · Older checkpoint cleanup pending':''));
+   }
    else{requestAutoSave();setAutoSaveStatus('saving','Saving…');}
    return true;
   }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);return false;}
@@ -48,17 +54,20 @@ async function flushAutoSave(force=false,kind='automatic'){
  })();return autoSaving;
 }
 async function refreshRecoveryChoices(){
+ const revision=++recoveryListRevision,active=library;
  document.body.dataset.recoveryReady='false';
  const select=document.getElementById('recoveryChoices'),notice=document.getElementById('recoveryNotice');
  try{
-  const {valid,invalid,pending}=await listRecoveryCheckpoints();
+  const {valid,invalid,pending}=await listRecoveryCheckpoints({summaries:true,active});
+  if(revision!==recoveryListRevision)return [];
+  if(active!==library)return refreshRecoveryChoices();
   select.replaceChildren();let firstCompatible=null;
   // Same-file checkpoints come first; other visible files remain explicit choices.
-  valid.sort((a,b)=>(Number(b.record.workspace===recoveryWorkspace())-Number(a.record.workspace===recoveryWorkspace()))||(Number(b.payload.library.length>0)-Number(a.payload.library.length>0))||b.record.id-a.record.id);
-  for(const {record,payload} of valid){
-   const match=recoveryCompatibility(payload),option=document.createElement('option');option.value=record.id;option.disabled=!match.compatible;
+  valid.sort((a,b)=>(Number(b.record.workspace===recoveryWorkspace())-Number(a.record.workspace===recoveryWorkspace()))||(Number(b.count>0)-Number(a.count>0))||b.record.id-a.record.id);
+  for(const {record,name,count,match} of valid){
+   const option=document.createElement('option');option.value=record.id;option.disabled=!match.compatible;
    let file;try{file=decodeURIComponent(record.workspace.split('/').pop()||'HTML');}catch{file='HTML';}
-   option.textContent=new Date(record.savedAt).toLocaleString()+' · '+payload.info.name+' · '+payload.library.length.toLocaleString()+' tracks · '+file+' · '+record.reason+(match.compatible?'':' · '+match.reason);
+   option.textContent=new Date(record.savedAt).toLocaleString()+' · '+name+' · '+count.toLocaleString()+' tracks · '+file+' · '+record.reason+(match.compatible?'':' · '+match.reason);
    select.append(option);if(firstCompatible===null&&match.compatible)firstCompatible=record.id;
   }
   if(firstCompatible!==null)select.value=firstCompatible;
@@ -69,6 +78,7 @@ async function refreshRecoveryChoices(){
   notice.textContent=(valid.length?(firstCompatible!==null?'Recovery is available. Resume only when you want to replace the current working set; an opened saved HTML is never replaced automatically.':'Checkpoints exist, but none match the active collection. Its library and current set are unchanged.'):'No verified recovery checkpoints are visible to this file.')+(invalid?' '+invalid+' corrupted/incompatible checkpoint(s) ignored.':'')+(pending?' '+pending+' interrupted, unverified save(s) ignored.':'');
   return valid;
  }catch(error){
+  if(revision!==recoveryListRevision)return [];
   select.replaceChildren();
   document.getElementById('resumeLastSession').disabled=true;
   document.getElementById('autoRecoveryPanel').hidden=true;
@@ -76,7 +86,7 @@ async function refreshRecoveryChoices(){
   if(!activeProject){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Recovery storage unavailable: '+error.message);}
   notice.textContent='Recovery storage is unavailable. Use Save session for a downloadable HTML backup.';
   return [];
- }finally{document.body.dataset.recoveryReady='true';}
+ }finally{if(revision===recoveryListRevision)document.body.dataset.recoveryReady='true';}
 }
 async function resumeRecoveryCheckpoint(){
  if(projectBusy||autoRecovering||autoSaveBusy())return;

@@ -32,6 +32,35 @@ async function saved(page){await page.evaluate(()=>flushAutoSave());await page.w
 async function choose(page,id){await page.locator('#refreshRecoveryChoices').click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');await page.locator('#recoveryChoices').selectOption(String(id));await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>!autoRecovering&&!autoDirty&&!autoSaving);}
 async function portable(page,name){const event=page.waitForEvent('download');await page.locator('#saveUpdatedHtml').click();const path=join(temp,name);await(await event).saveAs(path);return path;}
 
+test('autosave: final read-back failure retains all older verified checkpoints',async t=>{
+ const page=await open(t);
+ await importTracks(page,makeCatalog(80));
+ await saved(page);
+ const earlier=await page.evaluate(async()=>{
+  for(let i=0;i<4;i++)await storeRecoveryPayload(payloadFromSession());
+  return (await listRecoveryCheckpoints()).valid.map(entry=>entry.record.id);
+ });
+ assert.equal(earlier.length,5);
+ await page.evaluate(()=>{window.verifyRead=readRecoveryRecord;window.verifyReads=0;
+  readRecoveryRecord=async id=>{
+   const record=await verifyRead(id);
+   if(++verifyReads===2)return {...record,text:'{corrupted final read'};
+   return record;
+  };
+ });
+ await page.locator('#reroll').click();
+ assert.equal(await page.evaluate(()=>flushAutoSave()),false);
+ assert.match(await page.locator('#autoSaveStatus').textContent(),/Save Failed/);
+ const preserved=await page.evaluate(async()=>{
+  readRecoveryRecord=verifyRead;
+  const data=await listRecoveryCheckpoints({summaries:true});
+  const assertRecoverySummary=data.valid.map(entry=>!('payload' in entry)&&!('text' in entry.record));
+  return {ids:data.valid.map(entry=>entry.record.id),compact:assertRecoverySummary.every(Boolean)};
+ });
+ assert.equal(preserved.compact,true);
+ for(const id of earlier)assert.ok(preserved.ids.includes(id));
+});
+
 test('autosave: real debounced changes, reload, close/reopen and exact 3206-track recovery including histories',async t=>{
  const page=await open(t);await importTracks(page);await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
  await page.locator('#studioProfile').selectOption('build');await page.locator('#studioProfile').selectOption('two');

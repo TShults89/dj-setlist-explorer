@@ -54,26 +54,56 @@ async function performStoreRecovery(payload,reason){
   const get=store.get(id);get.onsuccess=()=>{
    const candidate=get.result;if(!candidate||candidate.text!==text||candidate.group!==group)return abort(Error('Recovery checkpoint changed before verification.'));
    store.put({...candidate,verified:true});
-   const scan=store.index('group').getAll(group);scan.onsuccess=()=>{
-    const rows=scan.result.sort((a,b)=>b.id-a.id),verified=rows.filter(r=>r.verified===true),keep=new Set(verified.slice(0,RECOVERY_LIMIT).map(r=>r.id));
-    // Another tab can be verifying its own staged record. Keep fresh stages;
-    // only clean abandoned ones after the bounded operations have expired.
-    for(const row of rows)if(row.verified===true?!keep.has(row.id):row.savedAt<Date.now()-60000)store.delete(row.id);
-    done(id);
-   };
+   done(id);
   };
  });
  const final=await readRecoveryRecord(id);await validateRecoveryRecord(final);
  if(final.text!==text)throw Error('Recovery checkpoint could not be verified after commit.');
- return {id,digest:sealed.integrity,savedAt:final.savedAt};
+ // Read-back must succeed before any older known-good checkpoints are removed.
+ // Cleanup cannot invalidate a checkpoint whose durable contents just passed.
+ let cleanupPending=false;
+ try{
+  await recoveryTransaction('readwrite',(store,done)=>{
+   let verified=0;
+   const scan=store.index('group').openCursor(group,'prev');
+   scan.onsuccess=()=>{
+    const cursor=scan.result;
+    if(!cursor){done();return;}
+    const row=cursor.value;
+    if(row.verified===true?++verified>RECOVERY_LIMIT:row.savedAt<Date.now()-60000)cursor.delete();
+    cursor.continue();
+   };
+  });
+ }catch{cleanupPending=true;}
+ return {id,digest:sealed.integrity,savedAt:final.savedAt,cleanupPending};
 }
-async function listRecoveryCheckpoints(){
- const rows=await recoveryTransaction('readonly',(store,done)=>{const r=store.getAll();r.onsuccess=()=>done(r.result);});
+// Validate a bounded batch at a time. The recovery chooser keeps compact
+// metadata; choosing Resume always reads and verifies the selected row again.
+async function listRecoveryCheckpoints({summaries=false,active=library}={}){
  const valid=[];let invalid=0,pending=0;
- for(const record of rows.sort((a,b)=>(Number(b?.id)||0)-(Number(a?.id)||0))){
-  if(!record||typeof record!=='object'){invalid++;continue;}
-  if(record.verified!==true){pending++;continue;}
-  try{valid.push(await validateRecoveryRecord(record));}catch{invalid++;}
+ let upper=null;
+ while(true){
+  const rows=await recoveryTransaction('readonly',(store,done)=>{
+   const batch=[],req=store.openCursor(upper===null?null:IDBKeyRange.upperBound(upper,true),'prev');
+   req.onsuccess=()=>{
+    const cursor=req.result;
+    if(!cursor){done(batch);return;}
+    batch.push({key:cursor.primaryKey,record:cursor.value});
+    if(batch.length===4)done(batch);else cursor.continue();
+   };
+  });
+  if(!rows.length)break;
+  upper=rows[rows.length-1].key;
+  for(const {record} of rows){
+   if(!record||typeof record!=='object'){invalid++;continue;}
+   if(record.verified!==true){pending++;continue;}
+   try{
+    const entry=await validateRecoveryRecord(record);
+    valid.push(summaries?{record:{id:record.id,workspace:record.workspace,savedAt:record.savedAt,reason:record.reason},
+     name:entry.payload.info.name,count:entry.payload.library.length,match:recoveryCompatibility(entry.payload,active)}:entry);
+   }catch{invalid++;}
+  }
+  if(rows.length<4)break;
  }
  return {valid,invalid,pending};
 }
