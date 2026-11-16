@@ -99,16 +99,23 @@ async function resumeRecoveryCheckpoint(){
   const {payload}=await validateRecoveryRecord(await readRecoveryRecord(id)),match=recoveryCompatibility(payload);
   if(originalStamp!==autosaveStamp())throw Error('Working changes arrived during recovery. Retry after reviewing the current set.');
   if(!match.compatible)throw Error(match.reason);
-  // Protect current work before a deliberate restore. Failure keeps both the
-  // current in-memory session and every older verified checkpoint unchanged.
-  if(library.length||autoDirty||autosaveStamp()!==autoObservedStamp){try{await storeRecoveryPayload(payloadFromSession(),'before-recovery');}catch(error){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Could not protect current work before recovery: '+error.message);throw error;}}
-  if(originalStamp!==autosaveStamp())throw Error('Working changes arrived during recovery. Retry after reviewing the current set.');
-  importBusy=true;
-  sessionTransaction(()=>{
-   const identicalCatalog=canonicalCatalog(payload.library)===canonicalCatalog(library);
-   applyPortableSession(payload,match.replaceCatalog);
-   if(!match.replaceCatalog&&identicalCatalog){undoState=payload.importUndo?{portable:cloneSessionValue(payload.importUndo)}:null;document.getElementById('undoXmlImport').disabled=!undoState;}
-  });
+  const restore=()=>{
+   if(originalStamp!==autosaveStamp())throw Error('Working changes arrived during recovery. Retry after reviewing the current set.');
+   importBusy=true;
+   sessionTransaction(()=>{
+    const identicalCatalog=canonicalCatalog(payload.library)===canonicalCatalog(library);
+    applyPortableSession(payload,match.replaceCatalog);
+    if(!match.replaceCatalog&&identicalCatalog){undoState=payload.importUndo?{portable:cloneSessionValue(payload.importUndo)}:null;document.getElementById('undoXmlImport').disabled=!undoState;}
+   });
+  };
+  if(library.length||autoDirty||autosaveStamp()!==autoObservedStamp){
+   let restoring=false;
+   try{await storeRecoveryPayload(payloadFromSession(),'before-recovery',()=>{restoring=true;restore();});}
+   catch(error){
+    if(!restoring){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Could not protect current work before recovery: '+error.message);}
+    throw error;
+   }
+  }else restore();
   autoObservedStamp=autosaveStamp();autoDirty=true;autoRevision++;
   document.getElementById('recoveryNotice').textContent='Session resumed explicitly with exact order, settings and editing history. '+(match.replaceCatalog?'Checkpoint library restored.':'Active XML retained.');
   document.dispatchEvent(new Event('dj-session-recovered'));
