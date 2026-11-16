@@ -2,6 +2,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
  const mode=document.getElementById('xmlImportMode')?.value||'review';
  if(projectBusy||importBusy||autoRecovering||refreshBusy){importNotice('Finish the current library, project, recovery or refresh operation before importing.','error');return;}
+ const originalStamp=autosaveStamp();
  importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
  btn.style.pointerEvents='none';btn.textContent='Reading XML…';
@@ -19,6 +20,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const removed=library.filter(t=>!newIds.has(t.id)).length;
   const oldApple=catalogStats(library).apple;
   const revision=await catalogRevision(next);
+  if(originalStamp!==autosaveStamp())throw Error('Working changes arrived while reading the XML. Review the current draft and retry');
   const priorById=new Map(library.map(t=>[t.id,t]));
   const matches=next.filter(t=>priorById.has(t.id)&&sameRecording(priorById.get(t.id),t)).length;
   if(mode==='update'&&!matches)throw Error('No corroborated TrackIDs match the active collection. Choose New collection for an unrelated library.');
@@ -49,6 +51,7 @@ document.getElementById('undoXmlImport').addEventListener('click',()=>{
 document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];e.target.value='';if(!file)return;
  if(projectBusy||importBusy||autoRecovering||refreshBusy){importNotice('Finish the current library, project, recovery or refresh operation before restoring.','error');return;}
+ const originalStamp=autosaveStamp();
  importBusy=true;
  try{
   if(file.size>45000000)throw Error('HTML exceeds 45 MB.');
@@ -56,6 +59,7 @@ document.getElementById('oldHtmlFile').addEventListener('change',async e=>{
   const modern=doc.querySelectorAll('script#sessionData').length>0;
   const modernData=modern?readPayloadElement(doc):null;
   if(modernData)await verifySessionIntegrity(modernData);
+  if(originalStamp!==autosaveStamp())throw Error('Working changes arrived while reading the saved session. Review the current draft and retry');
   if(activeProject&&!confirm('Restore this HTML session into “'+activeProject.name+'”? The previous saved version remains in Version history.'))return;
   sessionTransaction(()=>{if(modern){const data=modernData;if(!data?.session)throw Error('This file has no saved session.');applyPortableSession(data,false);}else restoreLegacyHtml(raw);});
   importNotice('Exact session restored from '+file.name+' WITHOUT changing your active library. Legacy files cannot supply histories they never recorded.','success');
