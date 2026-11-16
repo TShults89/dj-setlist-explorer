@@ -69,7 +69,8 @@ function notThisTime(track,cycle){
  if(!byScope.has(scope))byScope.set(scope,new Set());
  byScope.get(scope).add(recordingKey(track));
 }
-function finishRecommendationCycle(cycle){recommendationSkips[cycle].delete(collectionScope());}
+function finishRecommendationCycle(cycle){const skips=recommendationSkips[cycle];if(skips.size)skips.delete(collectionScope());}
+function clearRecommendationCycles(){for(const skips of Object.values(recommendationSkips))skips.clear();}
 
 function resolveExclusionTracks(entries){
  const exact=new Map(),byId=new Map(library.map(track=>[String(track.id),track]));
@@ -78,7 +79,7 @@ function resolveExclusionTracks(entries){
  for(const entry of entries){
   if(entry.mode!=='track')continue;
   const original=byId.get(entry.key);
-  if(original&&sameRecording(original,entry)){exact.set(entry.key,entry);continue;}
+  if(original&&sameRecording(original,entry)){exact.set(entry,entry.key);continue;}
   // A missing/reassigned ID can follow a unique exact metadata match. When
   // uncorroborated the rule stays visible without masking an unrelated song.
   if(!byIdentity){
@@ -89,14 +90,14 @@ function resolveExclusionTracks(entries){
    }
   }
   const match=byIdentity.get(identity(entry));
-  if(match)exact.set(String(match.id),entry);
+  if(match)exact.set(entry,String(match.id));
  }
  return exact;
 }
 function exclusionMatcher(cycle='next'){
  const entries=currentExclusions()?.entries||[],skips=recommendationSkips[cycle],skip=skips.size?skips.get(collectionScope()):null;
  if(!entries.length&&!skip?.size)return null;
- const exact=entries.some(entry=>entry.mode==='track')?resolveExclusionTracks(entries):new Map();
+ const exact=new Set(entries.some(entry=>entry.mode==='track')?resolveExclusionTracks(entries).values():[]);
  const families=new Set(entries.filter(entry=>entry.mode==='recording').map(entry=>entry.key));
  return track=>exact.has(String(track.id))||families.has(recordingKey(track))||Boolean(skip?.has(recordingKey(track)));
 }

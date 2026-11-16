@@ -64,15 +64,23 @@ async function openSavedProject(id){
  const keepActiveCatalog=!!library[0]?.collectionId&&payload.library[0]?.collectionId===collectionScope()&&
   !!libraryInfo.revision&&!!payload.info.revision&&libraryInfo.revision!==payload.info.revision&&
   Date.parse(libraryInfo.importedAt)>Date.parse(payload.info.importedAt);
- try{sessionTransaction(()=>applyPortableSession(payload,!keepActiveCatalog));}
+ const newer=keepActiveCatalog?null:await findNewerProjectCatalog(payload,id);
+ const useNewer=!!newer&&confirm('A newer verified XML for this collection is saved in “'+newer.head.name+'”. Use that catalog while retaining this set’s exact selections? Cancel opens the set with its stored catalog.');
+ try{sessionTransaction(()=>{
+  if(useNewer){
+   if(newer.payload.library[0].collectionId!==collectionScope())clearRecommendationCycles();
+   library=cloneSessionValue(newer.payload.library);libraryInfo=cloneSessionValue(newer.payload.info);
+  }
+  applyPortableSession(payload,!keepActiveCatalog&&!useNewer);
+ });}
  catch(error){
-  if(keepActiveCatalog)throw Error('Could not open this set with the newer active XML. '+error.message+' Your working set and saved projects are unchanged.');
+  if(keepActiveCatalog||useNewer)throw Error('Could not open this set with the newer '+(useNewer?'saved':'active')+' XML. '+error.message+' Your working set and saved projects are unchanged.');
   throw error;
  }
  // The restored set now uses different catalog data from its durable head.
- setActiveProject(head,keepActiveCatalog?null:autosaveStamp());
+ setActiveProject(head,keepActiveCatalog||useNewer?null:autosaveStamp());
  projectExperience?.update(head);
- if(keepActiveCatalog)importNotice('Opened '+head.name+' with the newer active XML. The exact running order was retained. Import Undo from the older catalog was cleared.','success');
+ if(keepActiveCatalog||useNewer)importNotice('Opened '+head.name+' with the newer '+(useNewer?'saved':'active')+' XML. The exact running order was retained. Import Undo from the older catalog was cleared.','success');
  return true;
 }
 

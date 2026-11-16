@@ -37,3 +37,11 @@ test('unknown keys and Unicode metadata use existing guidance unchanged',()=>{
  assert.match(a.run('data.rows[1].transition'),/Unknown key/);
  assert.equal(a.run('data.rows[1].track.title'),a.run('playlist[1].title'));
 });
+
+test('planned durations disclose short or missing metadata without implying cue-level play time',()=>{
+ const a=setup();
+ assert.match(a.run('plannedDurationNote([{seconds:120},{seconds:60}],60)'),/evenly spaced planning estimates.*3:00 at original speed.*60 min plan/);
+ assert.match(a.run('plannedDurationNote([{seconds:0}],60)'),/durations are missing/);
+ assert.doesNotMatch(a.run('plannedDurationNote([{seconds:4000}],60)'),/selected files total/);
+ assert.equal(a.run('plannedDurationNote([],60)'),'');
+});

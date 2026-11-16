@@ -31,7 +31,7 @@ Each disposition applies to the verified baseline unless a later change is expli
 | AUD-21 | High | Earlier strict rotation introduced an 11 BPM jump with only 70 eligible tracks. #35 reduced it to 1 BPM in the reproduction. | Both sizes and all browser engines. Exclusions require a fresh regression for constrained pools. |
 | AUD-22 | High | Dotted acronyms returned broad false positives. #21 fixed shared ranking and #36 tests catalog switching. | Exact dotted search and case/spacing variants, XML update isolation. |
 
-## Outstanding stabilization work
+## Stabilization findings under review
 
 | ID | Severity | Evidence | Correction and verification |
 |---|---|---|---|
@@ -44,6 +44,20 @@ Each disposition applies to the verified baseline unless a later change is expli
 | STAB-07 | Medium | #22 protects newer active XML. A clean instance has no durable canonical latest-catalog pointer across saved projects. | Verify project isolation and determine safe same-collection freshness inference. Never use ambiguous TrackID overlap or silently replace a portable catalog. |
 | STAB-08 | Medium | Artist genre proxy and taxonomy mismatch was identified in original A10. Compound matching remains metadata-based. | Test absent artist genre proxy, especially Groovy, and both automatic and manual contract. Preserve original named-key, frozen orders and explicit sound influence semantics. |
 | STAB-09 | High | Durable before-recovery protection must also handle in-flight work and older rows. Storage unavailable, quota, corrupt imports and stale cached state require per-operation evidence. | Audit with async failure injection and explicit recovery checkpoints. Hard process termination and browser storage eviction can occur before durable commit; retain verified prior revisions and keep portable export available. |
+
+| ID | Proposed disposition | Review evidence |
+|---|---|---|
+| STAB-01 | Collection-scoped permanent TrackID and recording rules, disposable recommendation-cycle rules, explicit manual overrides, and reversible Home management. | [#38](https://github.com/TShults89/dj-setlist-explorer/pull/38) adds planner tests for editions, remixes, protects and capacity. Later stacked tests exercise keyboard workflow, named project switching, `.djset` and restoration. Details in [Recommendation exclusions](RECOMMENDATION_EXCLUSIONS.md). |
+| STAB-02 | Failed editor, refresh and session paints reverse DOM and model changes in place. | [#37](https://github.com/TShults89/dj-setlist-explorer/pull/37) includes a real control retaining its original node, listener, focus and durable checkpoint during injected render failure. Existing sparse Refresh and failed XML/restore checks exercise the same transaction boundary. |
+| STAB-03 | Recovery listing retains only summaries. Explicit recovery revalidates the selected full checkpoint. Promotion verifies the final read-back before pruning. | [#39](https://github.com/TShults89/dj-setlist-explorer/pull/39) covers interrupted promotion, final read-back corruption, quota, a real IndexedDB abort, and five retained checkpoints. |
+| STAB-04 | Catalog reference validation shares an index, portable payloads avoid unnecessary view capture, and recovery scanning is bounded. | [Benchmark results](STABILIZATION_BENCHMARK.md) include 3,206 and 10,000 tracks, 41 named projects, 10 versions, 17 recovery checkpoints, deep histories, `.djset`, and portable HTML. The retained-heap figures describe the recovery chooser after garbage collection. |
+| STAB-05 | Insights reports when known track durations cannot reach the set target and identifies incomplete duration metadata. | Unit coverage checks short and incomplete sets. Planned times remain mix-interval estimates. Actual playing time still depends on overlap, cues, tempo, and the DJ’s choices. |
+| STAB-06 | Keyboard users can reach exclusion controls through the existing dialogs. The custom picker trap recognizes disclosure summaries and editable text areas. | The three-engine mobile test opens the editor and a disclosure using keyboard focus, wraps in Swap, closes with Escape, and refreshes. Existing platform tests cover selection, movement, and focus restoration. A screen reader and native Safari review remain owner-environment checks. |
+| STAB-07 | A fresh window can offer an explicitly chosen, newer verified catalog from another project with the same collection identity. | Browser tests exercise original catalog, accepted newer XML, exact order, and incompatible-track rollback. Version History still restores the version’s own catalog. |
+| STAB-08 | Missing-artist manual genre proxies now use the actual catalog taxonomy, including Deep, Afro and Funky under Groovy. | Tests exercise proxy families as well as the existing independent sound and actual song controls. Recognizing aliases that share no credit metadata requires a user-supplied mapping or richer source data. |
+| STAB-09 | Recovery verifies that the working session stayed stable across storage awaits. HTML export captures a coherent view and payload before hashing. | Browser coverage delays a real storage read while the user edits a Build draft, retains both the old checkpoint and new work, and later saves the draft. Dialog-save, failed project-write and older checkpoint coverage remains in the suite. A browser can still clear local storage or exit before a new write commits. |
+
+The review dispositions apply to the stacked branches. An item becomes independently verified after its PR is reviewed and the final merged main passes the full suite. Audible transition quality and owner-specific library metadata still require owner acceptance. Custody of downloaded backups remains with the user.
 
 ## Original technical audit and roadmap reconciliation
 

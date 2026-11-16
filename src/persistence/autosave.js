@@ -92,14 +92,17 @@ async function resumeRecoveryCheckpoint(){
  if(projectBusy||autoRecovering||autoSaveBusy())return;
  if(activeProject){document.getElementById('recoveryNotice').textContent='Start a new set before resuming an untitled checkpoint. Your named set stays in My Saved Sets.';return;}
  const id=Number(document.getElementById('recoveryChoices').value);if(!Number.isInteger(id)||id<1)return;
+ const originalStamp=autosaveStamp();
  autoRecovering=true;document.getElementById('resumeLastSession').disabled=true;
  try{
   if(autoSaving)await autoSaving;
   const {payload}=await validateRecoveryRecord(await readRecoveryRecord(id)),match=recoveryCompatibility(payload);
+  if(originalStamp!==autosaveStamp())throw Error('Working changes arrived during recovery. Retry after reviewing the current set.');
   if(!match.compatible)throw Error(match.reason);
   // Protect current work before a deliberate restore. Failure keeps both the
   // current in-memory session and every older verified checkpoint unchanged.
   if(library.length||autoDirty||autosaveStamp()!==autoObservedStamp){try{await storeRecoveryPayload(payloadFromSession(),'before-recovery');}catch(error){autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · Could not protect current work before recovery: '+error.message);throw error;}}
+  if(originalStamp!==autosaveStamp())throw Error('Working changes arrived during recovery. Retry after reviewing the current set.');
   importBusy=true;
   sessionTransaction(()=>{
    const identicalCatalog=canonicalCatalog(payload.library)===canonicalCatalog(library);
@@ -112,6 +115,7 @@ async function resumeRecoveryCheckpoint(){
  }catch(error){document.getElementById('recoveryNotice').textContent='Recovery failed: '+error.message+' Current session unchanged.';}
  finally{importBusy=false;autoRecovering=false;document.getElementById('resumeLastSession').disabled=false;}
  if(autoDirty)await flushAutoSave();
+ else requestAutoSave();
 }
 function initializeAutoSave(){
  if(autoSaveReady)return;autoSaveReady=true;autoObservedStamp=autosaveStamp();

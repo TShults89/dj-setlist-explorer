@@ -24,7 +24,7 @@ function suggestMoveNeighbors(){if(!moveAssist)return;moveAssist.show=true;rende
 function reflowAroundMoved(){
  let rebuilt=false;
  const changed=runEditorCommand(()=>{rebuilt=performReflowAroundMoved();});
- if(changed&&rebuilt)finishRecommendationCycle('next');
+ if(changed&&rebuilt){finishRecommendationCycle('next');finishRecommendationCycle('neighbor');}
  return changed;
 }
 function performReflowAroundMoved(){
@@ -41,7 +41,10 @@ function performReflowAroundMoved(){
  const output=new Array(n).fill(null),usedIds=new Set(),usedNames=new Set();
  for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(recordingKey(t));}
  const previousIds=new Set(prior.map(t=>String(t.id)));
- buildProfiles();const pool=filterRecommendationPool(),excluded=exclusionMatcher();
+ buildProfiles();
+ const skipNext=exclusionMatcher(),skipNeighbor=exclusionMatcher('neighbor');
+ const excluded=track=>skipNext?.(track)||skipNeighbor?.(track);
+ const pool=filterPool().filter(track=>!excluded(track));
  const anchorP=index/Math.max(1,n-1),anchorBpmOffset=anchor.bpm-desiredBpm(anchorP),anchorEnergyOffset=energyGuess(anchor)-desiredEnergy(anchorP);
  const order=Array.from({length:n},(_,i)=>i).filter(i=>!slots.has(i)).sort((a,b)=>Math.abs(a-index)-Math.abs(b-index)||a-b);
  for(const i of order){
@@ -65,7 +68,7 @@ function performReflowAroundMoved(){
    score+=hash(t.id,i,cfg.variation)*3;
    if(score>best){best=score;chosen=t;}
   }
-  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(recordingKey(t))&&!excluded?.(t));}
+  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(recordingKey(t))&&!excluded(t));}
   if(chosen){output[i]=chosen;usedIds.add(String(chosen.id));usedNames.add(recordingKey(chosen));}
  }
  const rebuilt=output.filter(Boolean);if(rebuilt.length!==n)throw new ConstraintError('Not enough eligible songs to rebuild all positions. Review library filters or recommendation exclusions.');

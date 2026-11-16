@@ -43,7 +43,7 @@ function initializeExclusionManagement(root){
  let selected=new Set(),visible=[];
  function render(){
   const entries=currentExclusions()?.entries||[],query=search.value.trim().toLowerCase();
-  const resolved=new Set(resolveExclusionTracks(entries).values());
+  const resolved=resolveExclusionTracks(entries);
   const families=new Set(entries.some(e=>e.mode==='recording')?library.map(recordingKey):[]);
   visible=entries.filter(e=>[e.title,e.artist,e.mode==='recording'?'recording family':'exact track'].some(s=>s.toLowerCase().includes(query)));
   list.replaceChildren(...visible.map((entry,index)=>{

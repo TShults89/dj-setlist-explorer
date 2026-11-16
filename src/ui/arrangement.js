@@ -39,6 +39,7 @@ function initializeStudioArrangement(){
  });
  el('studioAnchorSelected').addEventListener('click',()=>{
   const index=playlist.findIndex(t=>String(t.id)===studioSelectedId);if(index<0)return;
+  finishRecommendationCycle('neighbor');
   moveAssist={id:String(studioSelectedId),index,show:false};el('moveAssistNotice').textContent='Anchor tools are ready. The set is unchanged until you choose a replacement or rebuild.';
   renderMoveAssist();renderStudioArrangement();
  });

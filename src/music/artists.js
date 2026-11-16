@@ -23,6 +23,7 @@ function rebuildArtistIndexes(){
 }
 rebuildArtistIndexes();
 const genreChoices={tech:'Tech House / Minimal',house:'House / Melodic',groovy:'Deep / Afro / Groovy House',bass:'Bass / UK Garage',dance:'Dance / Electro'};
+const genreProxyFamilies={tech:['tech'],house:['house','melodic'],groovy:['deep','afro','funky'],bass:['bass','garage'],dance:['electronic','electro']};
 // A small manually labeled, genre-level fallback where the user's preferred artist is absent from the XML.
 const optionalFallback={'fictional producer 01':'tech','fictional producer 02':'tech','fictional producer 03':'tech','fictional producer 04':'tech','fictional producer 05':'tech','fictional producer 06':'tech'};
 const soundProfiles=[],preferredDirectIds=new Set();
@@ -31,7 +32,10 @@ function buildProfiles(){soundProfiles.length=0;preferredDirectIds.clear();for(c
  const genres={},families={},labels={},bpms=[];
  for(const t of direct){const family=genreFamily(t);if(family!=='unknown'&&family!=='outside')families[family]=(families[family]||0)+1;const k=tagType(t);const weight=['tech','house','groovy','bass'].includes(k)?1:.5;genres[k]=(genres[k]||0)+weight;bpms.push(t.bpm);const l=String(t.label||'').toLowerCase().trim();if(l&&l!=='unknown'&&l!=='none')labels[l]=(labels[l]||0)+weight;}
  let manual=Object.prototype.hasOwnProperty.call(cfg.manualStyles,norm)?cfg.manualStyles[norm]:(optionalFallback[norm]||'');
- if(!direct.length&&manual){genres[manual]=1;families[manual]=1;}
+ if(!direct.length&&manual){
+  genres[manual]=1;
+  for(const family of genreProxyFamilies[manual]||[])families[family]=1;
+ }
  const count=Object.values(genres).reduce((a,b)=>a+b,0);
  for(const k of Object.keys(genres))genres[k]/=count||1;const famN=Object.values(families).reduce((a,b)=>a+b,0);for(const k of Object.keys(families))families[k]/=famN||1;
  const center=bpms.length?bpms.sort((a,b)=>a-b)[Math.floor(bpms.length/2)]:null;
