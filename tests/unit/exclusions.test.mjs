@@ -65,3 +65,19 @@ test('portable rules load in a clean collection and cannot resurrect cleared loc
  assert.equal(a.run('exclusionMatcher()(library[6])'),true);
  assert.throws(()=>a.run("validateExclusions({...exported.exclusions,scope:'synthetic-other'},library)"),/collection identity/);
 });
+test('quota failures keep successive rule edits and a newer recovery copy supersedes stale local rules',()=>{
+ const a=setup();
+ a.run("setRecommendationExclusion(library[6],'track');globalThis.oldPayload=payloadFromSession()");
+ a.context.localStorage.setItem=()=>{throw Error('synthetic quota');};
+ assert.equal(a.run("setRecommendationExclusion(library[10],'track')"),false);
+ assert.equal(a.run("setRecommendationExclusion(library[15],'track')"),false);
+ assert.equal(a.run('currentExclusions().entries.length'),3);
+ a.run('globalThis.newPayload=payloadFromSession();exclusionCopies.clear();exclusionCache.clear()');
+ assert.equal(a.run('currentExclusions().entries.length'),1);
+ a.run('adoptPortableExclusions(newPayload);adoptPortableExclusions(oldPayload)');
+ assert.equal(a.run('currentExclusions().entries.length'),3);
+ assert.equal(a.run('saveExclusionEntries([])'),false);
+ a.run('adoptPortableExclusions(newPayload);exclusionCache.clear()');
+ assert.equal(a.run('currentExclusions().entries.length'),0);
+ assert.throws(()=>a.run('validateExclusions({...newPayload.exclusions,updatedAt:-1},library)'),/Invalid recommendation exclusions/);
+});
