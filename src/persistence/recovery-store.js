@@ -108,9 +108,11 @@ async function performStoreRecovery(payload,reason){
  const final=await readRecoveryRecord(id);await validateRecoveryRecord(final);
  if(final.text!==text)throw Error('Recovery checkpoint could not be verified after commit.');
  // Read-back must succeed before any older known-good checkpoints are removed.
- // Cleanup cannot invalidate a checkpoint whose durable contents just passed.
  let cleanupPending=false;
  try{await pruneRecoveryCheckpoints(final);}catch{cleanupPending=true;}
+ // Newer saves in another tab can retire this checkpoint during cleanup.
+ // Confirm the same validated record before promising that work is recoverable.
+ if(!sameRecoveryRecord(await readRecoveryRecord(id),final))throw Error('Recovery checkpoint changed or expired during save. Retry the save.');
  return {id,digest:sealed.integrity,savedAt:final.savedAt,cleanupPending};
 }
 // Validate a bounded batch at a time. The recovery chooser keeps compact
