@@ -349,6 +349,34 @@ test('partial editor rendering retains the focused node, its listener and exact 
  assert.match(await page.locator('#libraryImportMessage').textContent(),/Previous session retained/);
 });
 
+for(const [input,action] of [['newXmlFile','XML import'],['oldHtmlFile','HTML restore']]){
+ test('delayed '+action+' preserves a Build draft entered while the selected file is read',async t=>{
+  const page=await open(t);const initial=await ids(page);
+  const file=input==='newXmlFile'?fixture('local.xml'):await save(page,'browse-and-edit-session.html');
+  await page.evaluate(()=>{
+   const read=File.prototype.text;
+   File.prototype.text=async function(){
+    File.prototype.text=read;window.allowUploadRead=null;
+    await new Promise(resolve=>{window.allowUploadRead=resolve;});
+    return read.call(this);
+   };
+  });
+  await page.locator('#'+input).setInputFiles(file);
+  await page.waitForFunction(()=>importBusy&&window.allowUploadRead);
+  await page.locator('#applicationCompatNotice button').click();
+  await page.locator('.application-nav [data-application-screen="build"]').click();
+  const name='Synthetic draft while reading '+input;
+  await page.locator('#buildSetName').fill(name);
+  const current=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+  await page.evaluate(()=>window.allowUploadRead());await page.waitForFunction(()=>!importBusy);
+  assert.match(await page.locator('#libraryImportMessage').textContent(),/Working changes arrived/);
+  assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),current);
+  assert.deepEqual(await ids(page),initial);
+  assert.equal(await page.locator('#buildSetName').inputValue(),name);
+  assert.equal(await page.evaluate(()=>flushAutoSave()),true);
+ });
+}
+
 test('suggestion dismissal is temporary, family rejection is portable, and Home can restore it',async t=>{
  const page=await open(t);
  await importReplacementFixture(page);
