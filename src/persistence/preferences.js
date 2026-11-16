@@ -22,11 +22,13 @@ async function importPreferenceFile(file,stateStamp,apply,showStatus){
  if(!file)return;
  const request=++preferenceImportRequest;
  try{
-  const session=cfg,draft=cfg.buildDraft,project=activeProject?.id,scope=collectionScope(),stamp=stateStamp(),revision=sessionPreferenceRevision;
+  const session=cfg,draft=cfg.buildDraft,catalog=library,stamp=stateStamp();
+  const preferenceRevision=sessionPreferenceRevision,draftRevision=buildDraftRevision,projectRevision=activeProjectRevision;
   const text=await file.text();
   if(request!==preferenceImportRequest)return;
-  if(session!==cfg||draft!==cfg.buildDraft||project!==activeProject?.id||scope!==collectionScope()||
-     revision!==sessionPreferenceRevision||stamp!==stateStamp()||projectBusy||autoRecovering||autoSaveBusy()){
+  if(session!==cfg||draft!==cfg.buildDraft||catalog!==library||projectRevision!==activeProjectRevision||
+     preferenceRevision!==sessionPreferenceRevision||draftRevision!==buildDraftRevision||
+     stamp!==stateStamp()||projectBusy||autoRecovering||autoSaveBusy()){
    showStatus('Preference import cancelled because the draft or session changed. Retry the import.');
    return;
   }
