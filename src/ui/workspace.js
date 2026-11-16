@@ -10,9 +10,9 @@ function captureStudioView(){
  inspectorScroll:document.getElementById('studioInspector').scrollTop,arrangementOpen:document.getElementById('studioArrangement').open,setToolsOpen:document.getElementById('studioSetTools').open,
  discovery:typeof captureDiscoveryView==='function'?captureDiscoveryView():null,focus:active?.id||null,trackFocus:active?.dataset.studioSelect||null,lockFocus:active?.dataset.studioLock||null};
 }
-function restoreStudioView(view,focus=true){
+function restoreStudioView(view,focus=true,paint=true){
  if(!studioReady||!view)return;
- studioSelectedId=view.id;studioSelectedIndex=view.index;if(typeof restoreDiscoveryView==='function')restoreDiscoveryView(view.discovery);
+ studioSelectedId=view.id;studioSelectedIndex=view.index;if(typeof restoreDiscoveryView==='function')restoreDiscoveryView(view.discovery,paint);
  for(const [name,value] of [['studio-editor-open',view.editor],['studio-direction-open',view.direction],['studio-energy-closed',view.collapsed]])document.body.classList.toggle(name,!!value);
  for(const [id,key] of [['studioArrangement','arrangementOpen'],['studioSetTools','setToolsOpen']])if(view[key]!=null)document.getElementById(id).open=view[key];
  document.getElementById('studioInspector').scrollTop=view.inspectorScroll||0;

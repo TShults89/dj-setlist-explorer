@@ -316,6 +316,39 @@ test('actual render failure rolls back XML and saved-state operations, including
  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist})),before);
 });
 
+test('partial editor rendering retains the focused node, its listener and exact durable state',async t=>{
+ const page=await open(t);
+ await importXml(page,'local.xml',36);
+ const before=await page.evaluate(async()=>{
+  await flushAutoSave();
+  const row=document.querySelector('#studioTracks tr');
+  const button=row.querySelector('[data-studio-select]');
+  button.focus();
+  let calls=0;
+  button.addEventListener('click',()=>calls++);
+  window.rollbackProbe={row,button,calls:()=>calls,render,checkpoint:autoLastSaved.id};
+  render=()=>{
+   rollbackProbe.render();
+   row.innerHTML='<td>Interrupted paint</td>';
+   throw Error('synthetic partial editor paint');
+  };
+  return JSON.stringify(payloadFromSession());
+ });
+ assert.equal(await page.evaluate(()=>changeSettings(()=>{cfg.variation+=1;})),false);
+ assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),before);
+ const probe=await page.evaluate(async()=>{
+  const {row,button,calls,render:original,checkpoint}=rollbackProbe;
+  render=original;
+  const sameNode=row.querySelector('[data-studio-select]')===button;
+  const focused=document.activeElement===button;
+  button.dispatchEvent(new Event('click'));
+  await flushAutoSave();
+  return {sameNode,focused,calls:calls(),sameCheckpoint:autoLastSaved.id===checkpoint};
+ });
+ assert.deepEqual(probe,{sameNode:true,focused:true,calls:1,sameCheckpoint:true});
+ assert.match(await page.locator('#libraryImportMessage').textContent(),/Previous session retained/);
+});
+
 const exactSession = page => page.evaluate(()=>JSON.stringify({cfg,ids:playlist.map(t=>t.id),manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist}));
 test('versioned data is inert and exact across three generations; executable script stays unchanged',async t=>{
  let page=await open(t);await importXml(page,'local.xml',36);

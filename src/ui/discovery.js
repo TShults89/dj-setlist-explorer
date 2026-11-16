@@ -3,7 +3,7 @@ let discoveryReady=false;
 let discoveryView={genre:'',availability:'all',min:'',max:'',sort:'relevance',reverse:false,page:0,mode:'list'};
 const discoveryCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 function captureDiscoveryView(){if(!discoveryReady)return null;return {...discoveryView,query:document.getElementById('findTrack').value,scroll:document.getElementById('discoverViewport').scrollTop};}
-function restoreDiscoveryView(view){if(!discoveryReady||!view)return;discoveryView={...view};document.getElementById('findTrack').value=view.query;renderBrowser();document.getElementById('discoverViewport').scrollTop=view.scroll;}
+function restoreDiscoveryView(view,paint=true){if(!discoveryReady||!view)return;discoveryView={...view};document.getElementById('findTrack').value=view.query;if(paint)renderBrowser();document.getElementById('discoverViewport').scrollTop=view.scroll;}
 function focusedDiscoveryMode(){
  return typeof editorExperience==='undefined'?'':editorExperience?.discoveryMode||'';
 }
