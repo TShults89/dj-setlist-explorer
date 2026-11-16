@@ -38,6 +38,54 @@ async function validateRecoveryRecord(record,staged=false){
  if(!payload.session||record.scope!==await recoveryStoreScope(payload.library)||record.group!==recoveryGroup(record.workspace,record.scope))throw Error('Recovery checkpoint collection mismatch.');
  return {record,payload};
 }
+function sameRecoveryRecord(current,checked){
+ return !!current&&['id','schema','workspace','scope','group','verified','savedAt','text'].every(key=>current[key]===checked[key]);
+}
+async function pruneRecoveryCheckpoints(final){
+ const {group}=final;
+ const keys=await recoveryTransaction('readonly',(store,done)=>{
+  const request=store.index('group').getAllKeys(group);
+  request.onsuccess=()=>done(request.result);
+ });
+ const retained=[];
+ // Web Crypto runs outside the write transaction. Keep at most five exact
+ // stored records so deletion can confirm them, without their decoded payloads.
+ for(let index=keys.length-1;index>0;index--){
+  if(retained.length+index<RECOVERY_LIMIT)break; // Leave a key eligible for deletion.
+  const row=await readRecoveryRecord(keys[index]);
+  if(row?.group!==group||row.verified!==true)continue;
+  if(!sameRecoveryRecord(row,final)){
+   try{await validateRecoveryRecord(row);}catch{continue;}
+  }
+  retained.push(row);
+  if(retained.length===RECOVERY_LIMIT)break;
+ }
+ const cutoff=retained.length===RECOVERY_LIMIT?retained.at(-1).id:0;
+ const expiredBefore=Date.now()-60000;
+ await recoveryTransaction('readwrite',(store,done,abort)=>{
+  function prune(){
+   const scan=store.index('group').openCursor(group,'prev');
+   scan.onsuccess=()=>{
+    const cursor=scan.result;
+    if(!cursor){done();return;}
+    const row=cursor.value;
+    if(row.verified===true?cursor.primaryKey<cutoff:row.savedAt<expiredBefore)cursor.delete();
+    cursor.continue();
+   };
+  }
+  if(!cutoff){prune();return;}
+  // Another tab could have changed a retained row since validation. Recheck all
+  // five in the same write transaction as deletion, which excludes other writers.
+  let confirmed=0;
+  for(const checked of retained){
+   const request=store.get(checked.id);
+   request.onsuccess=()=>{
+    if(!sameRecoveryRecord(request.result,checked))return abort(Error('Recovery checkpoints changed before cleanup.'));
+    if(++confirmed===retained.length)prune();
+   };
+  }
+ });
+}
 function storeRecoveryPayload(payload,reason='automatic'){
  const work=recoveryWriteQueue.then(()=>performStoreRecovery(payload,reason));recoveryWriteQueue=work.catch(()=>{});return work;
 }
@@ -62,19 +110,7 @@ async function performStoreRecovery(payload,reason){
  // Read-back must succeed before any older known-good checkpoints are removed.
  // Cleanup cannot invalidate a checkpoint whose durable contents just passed.
  let cleanupPending=false;
- try{
-  await recoveryTransaction('readwrite',(store,done)=>{
-   let verified=0;
-   const scan=store.index('group').openCursor(group,'prev');
-   scan.onsuccess=()=>{
-    const cursor=scan.result;
-    if(!cursor){done();return;}
-    const row=cursor.value;
-    if(row.verified===true?++verified>RECOVERY_LIMIT:row.savedAt<Date.now()-60000)cursor.delete();
-    cursor.continue();
-   };
-  });
- }catch{cleanupPending=true;}
+ try{await pruneRecoveryCheckpoints(final);}catch{cleanupPending=true;}
  return {id,digest:sealed.integrity,savedAt:final.savedAt,cleanupPending};
 }
 // Validate a bounded batch at a time. The recovery chooser keeps compact

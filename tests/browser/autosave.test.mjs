@@ -61,6 +61,77 @@ test('autosave: final read-back failure retains all older verified checkpoints',
  for(const id of earlier)assert.ok(preserved.ids.includes(id));
 });
 
+for(const count of [1,4])test(`autosave: ${count} corrupt newer checkpoint(s) cannot displace an intact older version`,async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));await saved(page);
+ const records=await page.evaluate(async count=>{
+  const payload=payloadFromSession();
+  for(let version=1;version<=5;version++){
+   payload.session.frame.cfg.setName='Synthetic earlier set '+version;
+   await storeRecoveryPayload(payload);
+  }
+  const {valid}=await listRecoveryCheckpoints();
+  const intact=valid.slice(count).map(entry=>entry.record.id),oldest=intact.at(-1);
+  for(const {record} of valid.slice(0,count)){
+   const damaged=JSON.parse(record.text);
+   damaged.session.frame.cfg.setName='Synthetic corruption with stale checksum';
+   await recoveryTransaction('readwrite',(store,done)=>{store.put({...record,text:JSON.stringify(damaged)});done();});
+  }
+  const {id:unused,...stage}=valid[0].record;
+  const pending=await recoveryTransaction('readwrite',(store,done)=>{
+   const expired=store.add({...stage,verified:false,savedAt:Date.now()-120000});
+   const fresh=store.add({...stage,verified:false,savedAt:Date.now()});
+   fresh.onsuccess=()=>done({expired:expired.result,fresh:fresh.result});
+  });
+  const before=await listRecoveryCheckpoints();
+  payload.session.frame.cfg.setName='Synthetic newest set';
+  const saved=await storeRecoveryPayload(payload);
+  const after=await listRecoveryCheckpoints();
+  return {intact,oldest,before:before.valid.map(entry=>entry.record.id),invalid:before.invalid,
+   healthy:after.valid.map(entry=>entry.record.id),newest:saved.id,
+   expiredRemoved:!await readRecoveryRecord(pending.expired),freshRetained:!!await readRecoveryRecord(pending.fresh)};
+ },count);
+ assert.deepEqual(records.before,records.intact);
+ assert.equal(records.invalid,count);
+ assert.deepEqual(records.healthy,[records.newest,...records.intact]);
+ assert.equal(records.expiredRemoved,true);
+ assert.equal(records.freshRetained,true);
+ const reopened=await open(t,{context:page.context()});
+ await choose(reopened,records.oldest);
+ assert.equal(await reopened.evaluate(()=>cfg.setName),'Synthetic earlier set 1');
+});
+
+test('autosave: cleanup cancels when a concurrent tab changes a checkpoint in the validated retention set',async t=>{
+ const first=await open(t);await importTracks(first,makeCatalog(60));await saved(first);
+ const previous=await first.evaluate(async()=>{
+  for(let i=0;i<4;i++)await storeRecoveryPayload(payloadFromSession());
+  const {valid}=await listRecoveryCheckpoints();
+  return valid.map(entry=>entry.record.id);
+ });
+ assert.equal(previous.length,5);
+ const second=await open(t,{context:first.context()});
+ await first.evaluate(()=>{
+  const transaction=recoveryTransaction;
+  let writes=0;
+  recoveryTransaction=async(mode,action)=>{
+   if(mode==='readwrite'&&++writes===3)await new Promise(resolve=>{window.finishPruning=resolve;});
+   return transaction(mode,action);
+  };
+  window.checkpointSave=storeRecoveryPayload(payloadFromSession());
+ });
+ await first.waitForFunction(()=>typeof window.finishPruning==='function');
+ await second.evaluate(async id=>{
+  const row=await readRecoveryRecord(id);
+  await recoveryTransaction('readwrite',(store,done)=>{store.put({...row,text:'{intervening corruption'});done();});
+ },previous[0]);
+ const checkpoint=await first.evaluate(()=>{window.finishPruning();return window.checkpointSave;});
+ assert.equal(checkpoint.cleanupPending,true);
+ const statuses=await first.evaluate(async()=>{
+  const {valid,invalid}=await listRecoveryCheckpoints();
+  return {ids:valid.map(entry=>entry.record.id),invalid};
+ });
+ assert.deepEqual(statuses,{ids:[checkpoint.id,...previous.slice(1)],invalid:1});
+});
+
 test('autosave: real debounced changes, reload, close/reopen and exact 3206-track recovery including histories',async t=>{
  const page=await open(t);await importTracks(page);await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
  await page.locator('#studioProfile').selectOption('build');await page.locator('#studioProfile').selectOption('two');
