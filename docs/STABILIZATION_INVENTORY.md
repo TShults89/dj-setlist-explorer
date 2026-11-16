@@ -1,0 +1,68 @@
+# Stabilization inventory
+
+Baseline `d596c075dad766bd9efd9819222bba6f2d045d36`, verified tree `08a5bc830782962b71cddcf48c780b784f65424c`. The merged review passed 129 Node, 131 Chromium, 13 Firefox, 13 WebKit and 3 standalone smoke cases. [Issue #1](https://github.com/TShults89/dj-setlist-explorer/issues/1) stays open pending independent review and owner acceptance. The historical audit maps the Clean Alpha, Studio 2 RC1, four-screen migration, and #21 search hotfix.
+
+## Regression audit
+
+Each disposition applies to the verified baseline unless a later change is explicitly linked. Severity describes the original finding.
+
+| ID | Severity | Evidence and disposition | Resolution or remaining verification |
+|---|---|---|---|
+| AUD-01 | High | Older project could replace a newer verified active XML. Fixed by #22 for same-collection active XML. | Saved-project tests at both catalog sizes prove exact reconciliation and rollback on changed IDs. Cross-file catalog freshness is tracked under STAB-07. |
+| AUD-02 | High | Fifteen Refresh operations overflowed codec depth. #23 now validates before success and retains eight prior refresh states. | Cross-browser sixteen-refresh portable save/reopen and exact restore tests. |
+| AUD-03 | High | Preferred artists remained absent at 77% and 100%. #24 targets one eligible credited song per artist. #35 bounds recency cost and explains unavailable placements. | Cross-browser 77% and 100% and independent Node affinity tests. Coverage and musical compatibility both need review on the owner's library. |
+| AUD-04 | High | Anchored rebuild threw on an automatic set. Fixed by #25. | Browser anchored rebuild before a manual move and exact restore. |
+| AUD-05 | High | Energy rating regenerated the running order and bypassed Undo. Fixed by #25. | Browser rating keeps order and Undo restores both values and selection. |
+| AUD-06 | Medium | F-sharp converted to the wrong Camelot key. Fixed by #26. | Named and Unicode key checks, all frozen musical orders. |
+| AUD-07 | Medium | Unicode and compound credits were omitted. #27 normalizes recognized credits, #24 uses them for inclusion. | Unicode, accents and compound credits in artist lookup and generation. Unrecognized aliases remain STAB-08. |
+| AUD-08 | Medium | The Build checkbox implied automatic genre coverage it did not change. #30 removed the ineffective Build control and explained Sound / Style. | Browser checks visible control set and saved legacy controls. Manual eligibility is tracked below. |
+| AUD-09 | Medium | 0% turns off similarity score while Follow Preferred DJs still applies an independent genre direction. #24/#30 explain the two controls. | Test 0/50/77/100 and Follow Preferred DJs separately. Review genre proxy mismatch under STAB-08. |
+| AUD-10 | Medium | Build accepted tempo targets outside supported interval. #30 validates 110–150 BPM while allowing old snapshots to reopen. | Boundary and failed rebuild tests. |
+| AUD-11 | Medium | Same-collection update dropped every Undo frame. #28 retains corroborated histories and explains rejected histories. | XML update, protected references and exact Import Undo. |
+| AUD-12 | Medium | Legacy catalog-cache write falsely implied saved work. #31 removed it and reports durable checkpoint status separately. | Import text and storage denied browser case. |
+| AUD-13 | Medium | Insights headline omitted key warnings and misrepresented direct credits. #29 counts warning cards and #24/#27 reports actual credit. | Compare visible warnings and test unmet inclusion. |
+| AUD-14 | Medium | Browse falsely described some tracks as automatically eligible. #34 fixed the label. Manual Add and Swap intentionally allow wider choices, but exclusions must stay manual-eligible. | Verify both eligibility contracts and visible feedback through STAB-01. |
+| AUD-15 | Medium | Rejected editor operations reported success or dismissed Add. #33 restored accurate error feedback and slot availability. | Browser blocked placement, no-op and focused picker checks. |
+| AUD-16 | Medium | CSV metadata could be interpreted as a formula. #32 neutralizes it in download and Copy. | Existing spreadsheet-text export tests. |
+| AUD-17 | High | Rollback resets inner HTML, replacing event-bound descendants and dropping actual focus. | STAB-02 covers failed partial paints and asynchronous workflow boundaries. |
+| AUD-18 | Medium | #31 removed obsolete cache. Recovery enumeration reads every full payload; history validation rebuilds indexes repeatedly. | STAB-03 and STAB-04 require measured large-history improvements. |
+| AUD-19 | High | Generate and Re-roll could repeat the same families. #35 shares bounded session rotation. | Both catalog sizes, protected slots, exact Undo and clear history. |
+| AUD-20 | Medium | Reopening a suggestion list gives the same candidates. Stable ranking is useful, but there is no rejection control. | STAB-01 implements temporary, track and family exclusion. |
+| AUD-21 | High | Earlier strict rotation introduced an 11 BPM jump with only 70 eligible tracks. #35 reduced it to 1 BPM in the reproduction. | Both sizes and all browser engines. Exclusions require a fresh regression for constrained pools. |
+| AUD-22 | High | Dotted acronyms returned broad false positives. #21 fixed shared ranking and #36 tests catalog switching. | Exact dotted search and case/spacing variants, XML update isolation. |
+
+## Outstanding stabilization work
+
+| ID | Severity | Evidence | Correction and verification |
+|---|---|---|---|
+| STAB-01 | High | Owner requires persistent track/family rejection and a single-cycle rejection. The planner, automatic alternatives and neighbor picks have no shared rejection contract. | Collection-scoped storage and portable isolation, explicit protection and manual overrides, management UI. Test alternate editions, distinct remixes, reused IDs, XML update, restart, Undo, sparse pool and all automatic paths. |
+| STAB-02 | High | `captureSession` holds markup by ID and `restoreSession` rewrites descendants. Async project import/restore can stage an in-memory change before durable write; conflict and paint failures need isolated tests. | Reproduce real focus/node/listener loss and failed persistence. Restore exact state, view, focus and actionable error. Test mid-render and post-render import, restore, editor, refresh, re-roll and rebuild failures under AutoSave. |
+| STAB-03 | High | Checkpoint enumeration keeps decoded catalogs for every group. Promotion prunes by verification flag even if a previously verified row has since been corrupted. | Stream bounded reads, distinguish staged/corrupt rows, reverify on resume, preserve the last known-good checkpoint on failed or corrupted writes. Stress many workspaces and reloads. |
+| STAB-04 | Medium | Deep histories trigger repeated collection-index creation and session serialization, and capture walks live DOM even for a pure portable payload. | Benchmark 3,206/10,000 tracks, versions, repeated refresh/edit/switch, .djset and HTML reopen with latency and heap measurements. Reuse validation indexes and remove unnecessary UI capture without changing limits. |
+| STAB-05 | Medium | Planned timestamps are arithmetic. XML lacks usable cue spans/audio and actual run time can be shorter than the requested target. | Label planning times and surface insufficient duration when metadata proves it. Audio/cue analysis belongs to a separate product scope. Test short tracks and all export surfaces. |
+| STAB-06 | Medium | Four-screen dialogs include native and legacy custom surfaces. Focus trapping, zoom and assistive labeling were not fully covered. | Test focus and Escape in all active dialogs, keyboard reorder, status announcements and high zoom. Native Safari/macOS release smoke requires the owner's environment. |
+| STAB-07 | Medium | #22 protects newer active XML. A clean instance has no durable canonical latest-catalog pointer across saved projects. | Verify project isolation and determine safe same-collection freshness inference. Never use ambiguous TrackID overlap or silently replace a portable catalog. |
+| STAB-08 | Medium | Artist genre proxy and taxonomy mismatch was identified in original A10. Compound matching remains metadata-based. | Test absent artist genre proxy, especially Groovy, and both automatic and manual contract. Preserve original named-key, frozen orders and explicit sound influence semantics. |
+| STAB-09 | High | Durable before-recovery protection must also handle in-flight work and older rows. Storage unavailable, quota, corrupt imports and stale cached state require per-operation evidence. | Audit with async failure injection and explicit recovery checkpoints. Hard process termination and browser storage eviction can occur before durable commit; retain verified prior revisions and keep portable export available. |
+
+## Original technical audit and roadmap reconciliation
+
+| Item | Evidence-based disposition |
+|---|---|
+| A01, A02 | Sanitized app, two deterministic offline builds and inert versioned JSON with legacy adapter. Privacy scanner and multi-generation standalone reopen tests verify. |
+| A03, A06, A07 | Atomic model-state rollback, exact Undo, corrupted payload and schema checks exist. DOM focus and interrupted operations remain STAB-02/STAB-09. |
+| A04, A05, A08 | Capacity checks, collection UUID, reference reconciliation and Unicode recording families are implemented. Sparse, changed-ID and distinct remix cases exercise them. |
+| A09, A11 | Manual ratings override estimates, 11 profiles are tested, Insights shows estimated vs target. Audible shape, vocal overlap and cue spans cannot be inferred from current metadata. Duration labeling remains STAB-05. Owner listening is acceptance evidence still to collect. |
+| A10 | #24, #27 and #30 clarified inclusion/similarity/style; unverified proxy and measurement are STAB-08. |
+| A12, A13, A14 | Validated XML, isolated source paths, escaped metadata/JSON, CSV neutralization, collection revision SHA-256 and reopened artifact validation are implemented. Source files and external Rekordbox state cannot be independently checked from XML alone. |
+| A15, A16 | Verified IndexedDB and v1 portable session with explicit restore, saved zero influence and transient DOM sanitation. Remaining interruption and recovery paths are tracked. |
+| A17, A18 | Non-numeric hash, feasible pool and bounded novelty implemented. 11 baselines and large synthetic catalogs covered. Performance remains STAB-03/04 and expanded genre coverage is a separate feature. |
+| A19 | Keyboard/editor/browser coverage exists. Remaining focus and zoom cases are STAB-06. |
+| A20 | Multiple named sets, .djset and local exports implemented. Rekordbox XML/M3U export, playable file links, actual audio playback and automatic waveform/cue analysis are separate products or enhancements. The roadmap item to validate Rekordbox-friendly export remains release/feature scope and does not assert a shipping export is broken. |
+| Roadmap foundation/reliability | Sanitized code, archived private build under owner control, synthetic variants, XML validation, saved migration, exact locks, set editing and browser matrices exist. Issue #1 remains open for owner acceptance. |
+| Roadmap intelligence | Findings have unit and synthetic measures. Hand-curated and real-catalog listening comparison depends on owner acceptance. STAB-05, STAB-08 and the exact browser fixture comparisons are current work. |
+| Roadmap tester edition | Guided local import, source/eligible counts, portable named sets and local review build exist. Distribution remains paused and the current automatic suite does not substitute for owner acceptance. |
+
+## Reproduction and review
+
+Run `npm run check`, `npm run test:browser`, and `DJ_TEST_ENGINES=firefox,webkit node --test --test-concurrency=1 tests/browser/platform.test.mjs`. Use only synthetic catalogs. Keep all original golden fixtures. Review data integrity fixes first, then exclusions, then measured performance and each remaining finding. Never count an open item as resolved until its evidence and tests are recorded.

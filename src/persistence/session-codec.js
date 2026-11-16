@@ -3,7 +3,7 @@ const SESSION_VERSION=1;
 function selectionFrame(){return {cfg:cloneSessionValue(cfg),playlist:playlist.map(t=>String(t.id))};}
 function historyFrame(){return cloneSessionValue({manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist});}
 function payloadFromSession(s=null,includeUndo=true){
- const source=s||captureSession();
+ const source=s||{library,libraryInfo,cfg,playlist,manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist,undoState};
  return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(source.library),info:cloneSessionValue(source.libraryInfo),
  session:{frame:{cfg:cloneSessionValue(source.cfg),playlist:source.playlist.map(t=>String(t.id))},history:cloneSessionValue({manualUndo:source.manualUndo,lockUndo:source.lockUndo,swapUndo:source.swapUndo,lastFullRefresh:source.lastFullRefresh,lastReflow:source.lastReflow,moveAssist:source.moveAssist})},
  importUndo:includeUndo&&source.undoState?(source.undoState.portable||payloadFromSession(source.undoState,false)):null};

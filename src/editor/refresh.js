@@ -8,7 +8,7 @@ function refreshEntireSet(){
  if(!playlist.length){showRefreshStatus('Nothing to refresh yet. Import a library or generate a set first.','warning');return;}
  const before=playlist.map(t=>String(t.id)),protectedIds=new Set(protectedRequests().map(l=>String(l.id)));
  if(before.every(id=>protectedIds.has(id))){showRefreshStatus('All '+before.length+' songs are protected. Unlock a song before refreshing. Your set has not changed.','warning');return;}
- const rollback=captureSession(),fingerprint=JSON.stringify(cfg);
+ const fingerprint=JSON.stringify(cfg);
  const old={frame:selectionFrame(),history:historyFrame()};
  let oldest=old;
  for(let i=1;i<REFRESH_RESTORE_LIMIT&&oldest.history.lastFullRefresh;i++)oldest=oldest.history.lastFullRefresh;
@@ -24,6 +24,7 @@ function refreshEntireSet(){
    if(JSON.stringify(cfg)!==fingerprint||pointerReorder||dragOrigin!==null||JSON.stringify(playlist.map(t=>String(t.id)))!==JSON.stringify(before)){
     showRefreshStatus('Settings or edits changed while refresh was pending. Refresh cancelled; your newer edits were kept.','warning');return;
    }
+   applySessionChange(rollback=>{
    lastFullRefresh=old;moveAssist=null;lastReflow=null;cfg.manualOrder=null;clearAutoSnapshot();
    rememberSelectionForRotation(rollback.playlist);cfg.variation++;
    manualUndo=[];lockUndo=[];swapUndo=[];
@@ -36,7 +37,8 @@ function refreshEntireSet(){
    showRefreshStatus(['Refreshed: '+count+' changed selections.',...notes,'Restore Previous Set undoes this refresh.'].join(' ')+
     (expired?' The oldest refresh restore expired. The last '+REFRESH_RESTORE_LIMIT+' remain available.':''),count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
-  }catch(err){restoreSession(rollback);showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
+   });
+  }catch(err){showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
   finally{refreshBusy=false;for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
  },25);
 }
