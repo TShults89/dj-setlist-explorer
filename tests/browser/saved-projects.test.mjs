@@ -89,6 +89,71 @@ test('opening a project that references a removed track refuses newer XML reconc
  await active(page,'Synthetic updated');
  assert.equal(await exact(page),revised);
 });
+
+test('a fresh window offers a newer durable same-collection XML and keeps the choice explicit',async t=>{
+ const {page,decisions}=await open(t);
+ await importXml(page,80);
+ await saveAs(page,'Synthetic earlier');
+ const older=JSON.parse(await exact(page));
+ await saveAs(page,'Synthetic newer');
+ await importXml(page,81);
+ await settled(page);
+ const fresh=JSON.parse(await exact(page));
+ await page.reload();await ready(page);
+ assert.equal(await page.evaluate(()=>library.length),0);
+ const prompts=[];
+ function record(dialog){if(dialog.type()==='confirm'&&!prompts.includes(dialog.message()))prompts.push(dialog.message());}
+ page.on('dialog',record);
+ await openSet(page,'Synthetic earlier');
+ await active(page,'Synthetic earlier');
+ assert.deepEqual(JSON.parse(await exact(page)).session,older.session);
+ assert.equal(await page.evaluate(()=>library.length),80);
+ assert.match(prompts.at(-1),/newer verified XML.*Synthetic newer/);
+ await page.reload();await ready(page);
+ decisions.push(true);
+ await openSet(page,'Synthetic earlier');
+ await active(page,'Synthetic earlier');
+ await settled(page);
+ const reopened=JSON.parse(await exact(page));
+ assert.equal(reopened.info.revision,fresh.info.revision);
+ assert.equal(reopened.library.length,81);
+ assert.deepEqual(reopened.session,older.session);
+});
+
+test('collection rules survive projects, restart and an editable portable project',async t=>{
+ const {page}=await open(t);
+ await importXml(page,80);
+ await saveAs(page,'Synthetic starting project');
+ const original=await ids(page);
+ await saveAs(page,'Synthetic alternate project');
+ await nav(page,'editor');
+ const track=page.locator('[data-studio-select]').first();
+ const id=await track.getAttribute('data-studio-select');
+ await track.click();
+ await page.locator('#editorTrackMore').click();
+ await page.locator('#editorExclusionActions summary').click();
+ await page.locator('#editorExclusionActions [data-exclusion-mode="track"]').click();
+ assert.match(await page.locator('#editorTrackNotice').textContent(),/exact track will be skipped/);
+ await page.keyboard.press('Escape');
+ await nav(page,'home');
+ await openSet(page,'Synthetic starting project');
+ await active(page,'Synthetic starting project');
+ assert.deepEqual(await ids(page),original);
+ const excluded=p=>p.evaluate(id=>exclusionMatcher()?.(library.find(track=>track.id===id)),id);
+ assert.equal(await excluded(page),true);
+
+ await page.reload();await ready(page);
+ await openSet(page,'Synthetic starting project');
+ await active(page,'Synthetic starting project');
+ assert.equal(await excluded(page),true);
+ await nav(page,'home');
+ const exported=await download(t,page,'#projectExport','synthetic-exclusions.djset');
+ const {page:portable}=await open(t);
+ await portable.locator('#projectFile').setInputFiles(exported);
+ await active(portable,'Synthetic starting project');
+ assert.equal(await excluded(portable),true);
+ assert.deepEqual(await ids(portable),original);
+});
 async function submitName(page,name){
  await page.locator('#projectName').fill(name);
  await page.locator('#projectNameForm [type=submit]').click();

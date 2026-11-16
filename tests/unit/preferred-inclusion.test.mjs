@@ -72,3 +72,13 @@ test('compound credits cover both artists, and BPM-less or filtered credits are 
  assert.match(app.run("result.diagnostics.join(' ')"),/Fictional Cinder \(no credited recordings pass the current generation filters\)/);
  assert.equal(app.run("result.diagnostics.some(text=>text.includes('Fictional Beacon'))"),false);
 });
+
+test('groovy and dance reference proxies guide their actual genre families without enabling direct inclusion',()=>{
+ const a=setup();
+ a.run("cfg.preferredArtists=['Synthetic absent artist'];cfg.featureArtists=false;cfg.influence=0;cfg.style='auto';cfg.manualStyles={'synthetic absent artist':'groovy'};buildProfiles()");
+ assert.ok(a.run("artistGenreAffinity({genre:'Deep House'})>artistGenreAffinity({genre:'Tech House'})"));
+ assert.ok(a.run("artistGenreAffinity({genre:'Afro House'})>artistGenreAffinity({genre:'UK Garage'})"));
+ assert.equal(a.run("preferenceImpact(library[10])"),0);
+ a.run("cfg.manualStyles={'synthetic absent artist':'dance'};buildProfiles()");
+ assert.ok(a.run("artistGenreAffinity({genre:'Electro House'})>artistGenreAffinity({genre:'Tech House'})"));
+});

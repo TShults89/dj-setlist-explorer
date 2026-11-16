@@ -45,7 +45,9 @@ function validateProjectHead(head){
  const hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
  const version=v=>v&&validId(v.id)&&hash(v.integrity)&&Array.isArray(v.catalogs)&&v.catalogs.length>=1&&v.catalogs.length<=2&&v.catalogs.every(hash)&&
   Number.isFinite(v.savedAt)&&v.savedAt>=0&&v.savedAt<=8640000000000000&&Number.isFinite(v.duration)&&Number.isInteger(v.tracks)&&v.tracks>=0&&v.tracks<=120&&
-  ['automatic','saved','checkpoint','before restore'].includes(v.kind);
+  ['automatic','saved','checkpoint','before restore'].includes(v.kind)&&
+  (v.collection==null||typeof v.collection.scope==='string'&&/^[a-zA-Z0-9-]{1,128}$/.test(v.collection.scope)&&
+   Number.isFinite(v.collection.importedAt)&&/^v1-sha256-[a-f0-9]{64}$/.test(v.collection.revision));
  if(!head||head.schema!==1||!validId(head.id)||!validId(head.token)||projectName(head.name)!==head.name||
     !version(head.current)||!Array.isArray(head.versions)||head.versions.length>PROJECT_AUTOMATIC_LIMIT+PROJECT_EXPLICIT_LIMIT||!head.versions.every(version)||
     !Number.isFinite(head.modifiedAt)||head.modifiedAt<0||head.modifiedAt>8640000000000000||
@@ -83,6 +85,41 @@ async function readProject(id,versionId=null){
  return {...result,payload:await unpackProjectRevision(result.record,result.catalogs,result.summary)};
 }
 
+async function findNewerProjectCatalog(payload,excludedProject){
+ const scope=payload.library[0]?.collectionId,oldDate=Date.parse(payload.info.importedAt);
+ if(!scope||!payload.info.revision||!Number.isFinite(oldDate))return null;
+ const {projects}=await listProjects();
+ const candidates=[];
+ for(const head of projects){
+  if(head.id===excludedProject)continue;
+  for(const summary of [head.current,...head.versions]){
+   if(summary.savedAt<oldDate)continue;
+   let collection=summary.collection;
+   if(collection===undefined&&summary===head.current){
+    // Older IndexedDB heads have no collection hint. Inspect just their
+    // packed session info; full catalog verification is deferred until chosen.
+    try{
+     const packed=await projectTransaction('readonly',(stores,done)=>{
+      const r=stores.revisions.get(summary.id);r.onsuccess=()=>done(r.result);
+     });
+     const info=JSON.parse(packed.text).info;
+     collection={scope:info.collectionId,importedAt:Date.parse(info.importedAt),revision:info.revision};
+    }catch{continue;}
+   }
+   if(collection?.scope===scope&&collection.revision!==payload.info.revision&&collection.importedAt>oldDate)
+    candidates.push({head,summary,importedAt:collection.importedAt});
+  }
+ }
+ for(const {head,summary,importedAt} of candidates.sort((a,b)=>b.importedAt-a.importedAt)){
+  try{
+   const {payload:other}=await readProject(head.id,summary===head.current?null:summary.id);
+   if(other.library[0]?.collectionId===scope&&other.info.revision!==payload.info.revision&&Date.parse(other.info.importedAt)===importedAt&&
+      await catalogRevision(other.library)===other.info.revision)return {head,payload:other};
+  }catch{}
+ }
+ return null;
+}
+
 function pruneProjectCatalogs(stores){
  const heads=stores.projects.getAll();
  heads.onsuccess=()=>{
@@ -110,7 +147,7 @@ function changeProjectHead(expected,mutate){
  });
 }
 function writeProjectRevision(prepared,expected,name,{kind='automatic',restoring=false}={}){
- const time=Date.now(),next={id:projectId(),integrity:prepared.integrity,catalogs:[...prepared.catalogs.keys()],savedAt:time,kind,duration:prepared.duration,tracks:prepared.tracks};
+ const time=Date.now(),next={id:projectId(),integrity:prepared.integrity,catalogs:[...prepared.catalogs.keys()],savedAt:time,kind,duration:prepared.duration,tracks:prepared.tracks,collection:prepared.collection??null};
  return changeProjectHead(expected,(stores,existing,abort)=>{
   const previous=existing?[{...existing.current,kind:restoring?'before restore':existing.current.kind},...existing.versions]:[];
   let automatic=0,explicit=0;

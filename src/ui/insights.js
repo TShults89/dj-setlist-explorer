@@ -1,4 +1,11 @@
 // Read-only views of the existing metadata rules. No planning or scoring writes.
+function plannedDurationNote(tracks=playlist,duration=cfg.duration){
+ if(!tracks.length)return '';
+ const planning='Timeline starts are evenly spaced planning estimates. Cue points, playback tempo and overlap affect performance time.';
+ if(tracks.some(track=>!Number.isFinite(track.seconds)||track.seconds<=0))return planning+' Some track durations are missing.';
+ const nativeSeconds=tracks.reduce((seconds,track)=>seconds+track.seconds,0);
+ return nativeSeconds<duration*60?planning+' The selected files total '+stamp(nativeSeconds/60)+' at original speed, before cue points or overlap, for a '+duration+' min plan.':planning;
+}
 function setInsightData(){
  const n=playlist.length,rows=playlist.map((track,index)=>{
   const position=index/Math.max(1,n-1),previous=playlist[index-1];
@@ -27,6 +34,7 @@ function renderMusicalInsights(){
  const preview=warnings.map(w=>w.message).concat(keyReviews.map(row=>'Tracks '+row.index+'→'+(row.index+1)+': '+row.transition));
  el('flowCheck').innerHTML='<strong>Set progression check: '+(total?total+' potential issue'+(total===1?'':'s'):'No major metadata warnings')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Musical energy is estimated until you rate/audition tracks.</div>'+(total?'<div class="profile-warn">'+preview.slice(0,5).map(escapeHTML).join(' · ')+(total>5?' · …':'')+'</div>':'');
  el('studioInsightSummary').textContent=rows.length?rows.length+' selected tracks · '+rated+' manually rated · '+rows.filter(r=>r.previous&&match(r.previous.key,r.track.key)).length+'/'+Math.max(0,rows.length-1)+' compatible adjacent keys':'Import a library and build a set to see musical insights.';
+ el('studioDurationNote').textContent=plannedDurationNote();
  const byId=new Map(rows.map(row=>[String(row.track.id),row]));
  // Key guidance already appears in the per-track ledger. Surface the same
  // classifications here without adding new progression rules or thresholds.

@@ -1,17 +1,19 @@
 // Data lives in one inert JSON element. Saving never rewrites executable code.
 function currentSetBackupPayload(){
- const payload=payloadFromSession(null,false);
- payload.session.history={manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null};
- return payload;
+ const exclusions=currentExclusions();
+ return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(library),info:cloneSessionValue(libraryInfo),
+  session:{frame:selectionFrame(),history:{manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null}},importUndo:null,
+  ...(exclusions?{exclusions:cloneSessionValue(exclusions)}:{})};
 }
 async function downloadUpdatedHtml(options={}){
  try{
-  if(refreshBusy||importBusy||pointerReorder||dragOrigin!==null)throw Error('Finish the active operation before saving.');
+  if(refreshBusy||importBusy||projectBusy||autoRecovering||pointerReorder||dragOrigin!==null)throw Error('Finish the active operation before saving.');
   const currentOnly=options.currentOnly===true,stamp=typeof autosaveStamp==='function'?autosaveStamp():null;
+  // Capture UI and data in the same turn. Hashing yields to browser events.
+  const copy=document.documentElement.cloneNode(true),data=copy.querySelector('script#sessionData');
   const payload=await sealSessionPayload(currentOnly?currentSetBackupPayload():payloadFromSession()),text=encodeSessionPayload(payload);
   // Exercise the decoder before creating a download.
   parseSessionPayload(text);
-  const copy=document.documentElement.cloneNode(true),data=copy.querySelector('script#sessionData');
   if(!data)throw Error('Session data element is missing.');
   data.textContent=text;
   copy.querySelectorAll('[data-project-runtime]').forEach(node=>node.remove());
@@ -25,7 +27,7 @@ async function downloadUpdatedHtml(options={}){
   const html='<!doctype html>\n'+copy.outerHTML;
   if(new TextEncoder().encode(html).length>45000000)throw Error('Complete HTML snapshot exceeds 45 MB.');
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  const link=document.createElement('a');link.href=url;link.download='DJ_Setlist_Explorer_Library_'+catalogFingerprint(library)+'.html';document.body.appendChild(link);link.click();link.remove();
+  const link=document.createElement('a');link.href=url;link.download='DJ_Setlist_Explorer_Library_'+catalogFingerprint(payload.library)+'.html';document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
   if(typeof recordPortableBackup==='function')recordPortableBackup(stamp,currentOnly);
   if(!currentOnly)await cacheSession(payload);

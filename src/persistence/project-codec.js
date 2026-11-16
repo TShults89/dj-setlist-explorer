@@ -61,7 +61,10 @@ async function packProjectRevision(payload){
   return {...part,library:key,importUndo:part.importUndo?await pack(part.importUndo):null};
  }
  const text=JSON.stringify(await pack(payload));
- return {text,integrity:await shaProjectData(text),catalogs,duration:payload.session.frame.cfg.duration,tracks:payload.session.frame.playlist.length};
+ const scope=payload.library[0]?.collectionId;
+ const importedAt=Date.parse(payload.info.importedAt);
+ const collection=scope&&Number.isFinite(importedAt)&&/^v1-sha256-[a-f0-9]{64}$/.test(payload.info.revision)?{scope,importedAt,revision:payload.info.revision}:null;
+ return {text,integrity:await shaProjectData(text),catalogs,duration:payload.session.frame.cfg.duration,tracks:payload.session.frame.playlist.length,collection};
 }
 async function unpackProjectRevision(record,catalogs,summary){
  if(!record||typeof record.text!=='string'||record.text.length>PROJECT_LIMIT||await shaProjectData(record.text)!==summary.integrity)throw Error('Project version failed its integrity check.');

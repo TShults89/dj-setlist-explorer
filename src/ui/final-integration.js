@@ -22,7 +22,7 @@ function initializeFinalIntegration(){
  document.addEventListener('keydown',event=>{
   if(event.key!=='Tab')return;
   const dialog=[el('swapBackdrop'),el('addBackdrop')].find(e=>!e.hidden);if(!dialog)return;
-  const focusable=[...dialog.querySelectorAll('button,input,select,a[href],[tabindex]')].filter(e=>!e.disabled&&e.tabIndex>=0&&e.getClientRects().length);
+  const focusable=[...dialog.querySelectorAll('button,input,select,textarea,summary,a[href],[tabindex]')].filter(e=>!e.disabled&&e.tabIndex>=0&&e.getClientRects().length);
   if(!focusable.length)return;
   const first=focusable[0],last=focusable.at(-1),active=document.activeElement;
   if(!dialog.contains(active)||(event.shiftKey&&active===first)||(!event.shiftKey&&active===last)){event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});}

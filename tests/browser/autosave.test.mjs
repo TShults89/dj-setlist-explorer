@@ -93,6 +93,33 @@ test('autosave: five verified timestamped checkpoints preserve an older accident
  const metadata=await page.evaluate(async()=>{const {valid}=await listRecoveryCheckpoints();return valid.map(v=>({id:v.record.id,time:v.record.savedAt,scope:v.record.scope}));});assert.equal(metadata.length,5);assert.equal(new Set(metadata.map(r=>r.id)).size,5);assert.ok(metadata.every(r=>Number.isFinite(r.time)&&r.time>0));
 });
 
+test('autosave: recovery delayed by storage never replaces a newer edit and saves it afterward',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(60));const first=await saved(page),firstState=await exact(page);
+ await page.locator('#reroll').click();await saved(page);
+ await page.locator('#refreshRecoveryChoices').click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await page.locator('#recoveryChoices').selectOption(String(first));
+ await page.evaluate(()=>{
+  const read=readRecoveryRecord;
+  readRecoveryRecord=async id=>{
+   readRecoveryRecord=read;
+   await new Promise(resolve=>{window.finishRecoveryRead=resolve;});
+   return read(id);
+  };
+ });
+ await page.locator('#resumeLastSession').click();await page.waitForFunction(()=>autoRecovering&&window.finishRecoveryRead);
+ await page.locator('#applicationCompatNotice [data-application-screen="editor"]').click();
+ await page.locator('.application-nav [data-application-screen="build"]').click();
+ await page.locator('#buildSetName').fill('Synthetic draft entered during recovery');
+ const wanted=await exact(page);assert.equal(JSON.parse(wanted).session.frame.cfg.buildDraft.settings.setName,'Synthetic draft entered during recovery');
+ await page.evaluate(()=>window.finishRecoveryRead());await page.waitForFunction(()=>!autoRecovering);
+ assert.match(await page.locator('#recoveryNotice').textContent(),/Working changes arrived during recovery/);
+ assert.equal(await exact(page),wanted);await saved(page);
+ const checkpoints=await page.evaluate(async()=>{
+  const {valid}=await listRecoveryCheckpoints();return Object.fromEntries(valid.map(({record,payload})=>{delete payload.integrity;return [record.id,JSON.stringify(payload)];}));
+ });
+ assert.equal(checkpoints[first],firstState);assert.ok(Object.values(checkpoints).includes(wanted));
+});
+
 test('autosave: opened saved HTML stays exact until explicit resume; recovery metadata is not embedded',async t=>{
  const page=await open(t);await importTracks(page,makeCatalog(60));await saved(page);const old=await exact(page),file=await portable(page,'opened-snapshot.html');
  await page.locator('#reroll').click();const latest=await exact(page),id=await saved(page);

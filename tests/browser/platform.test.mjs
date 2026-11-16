@@ -25,6 +25,32 @@ async function importTracks(page,tracks){await page.locator('#newXmlFile').setIn
 async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));if(await page.locator('#projectSave').isVisible()){await page.locator('.application-nav [data-application-screen="home"]').click();await page.locator('[data-home-task="homeBackupsDialog"]').click();}const event=page.waitForEvent('download');const button=await page.locator('#saveUpdatedHtml').isVisible()?page.locator('#saveUpdatedHtml'):page.locator('#homeBackupsDialog [data-save-session]');await button.click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
 for(const engine of engines){
  if(!types[engine])throw Error('Unknown requested browser '+engine);
+ test('platform '+engine+': exclusion controls are keyboard accessible and a refresh consumes the temporary rule',async t=>{
+  const page=await open(t,engine,390,false);
+  await importTracks(page,alphaCatalog());
+  await page.locator('#homeContinue').click();
+  const selected=page.locator('[data-studio-select]').nth(5);
+  const id=await selected.getAttribute('data-studio-select');
+  const family=await page.evaluate(id=>recordingKey(library.find(track=>track.id===id)),id);
+  await selected.click();
+  await page.locator('#editorTrackMore').click();
+  await page.locator('#editorExclusionActions summary').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#editorExclusionActions [data-exclusion-mode="once"]').focus();
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#editorTrackNotice').textContent(),/next successful automatic rebuild/);
+  await page.keyboard.press('Escape');
+  await page.locator('#editorSwap').click();
+  await page.locator('#closeSwap').focus();
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await page.locator('#swapBackdrop [data-save-session]').evaluate(node=>document.activeElement===node));
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('#closeSwap').evaluate(node=>document.activeElement===node));
+  await page.keyboard.press('Escape');
+  await page.locator('#refreshOrder').click();
+  await page.waitForFunction(()=>!refreshBusy);
+  assert.ok(await page.evaluate(family=>playlist.every(track=>recordingKey(track)!==family)&&!recommendationSkips.next.size,family));
+ });
  test('platform '+engine+': consecutive refreshes remain portable and retain the latest exact restore',async t=>{
   const page=await open(t,engine,1050,false);
   await importTracks(page,makeCatalog(180));

@@ -112,7 +112,10 @@ function applyPortableSession(payload,replaceCatalog=false){
   }
   if(payload.library[0]?.collectionId&&collectionScope(payload.library)!==collectionScope()&&!confirm('This session belongs to a different collection. Restore corroborated settings and tracks WITHOUT replacing your active library?'))throw Error('Cross-collection restore cancelled.');
  }
- if(replaceCatalog){library=cloneSessionValue(payload.library);libraryInfo=cloneSessionValue(payload.info);}
+ if(replaceCatalog){
+  if(Object.values(recommendationSkips).some(scopes=>scopes.size)&&collectionScope(payload.library)!==collectionScope())clearRecommendationCycles();
+  library=cloneSessionValue(payload.library);libraryInfo=cloneSessionValue(payload.info);
+ }
  adoptPortableExclusions(payload);
  if(payload.session){
   const h=cloneSessionValue(payload.session.history);
