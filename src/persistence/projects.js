@@ -1,11 +1,13 @@
 // A named project owns the active working session only after an explicit open or save.
 let activeProject=null,projectBusy=false,projectExperience=null;
+let activeProjectRevision=0;
 const hasProjectWork=()=>!!(library.length||playlist.length||cfg.buildDraft);
 const workingProjectName=()=>activeProject?.name||(cfg.buildDraft?.mode==='new'?cfg.buildDraft.settings.setName:cfg.setName)||'Untitled set';
 
 function setActiveProject(head,stamp=autosaveStamp()){
  clearTimeout(autoObserveTimer);autoObserveTimer=null;
  clearTimeout(autoSaveTimer);autoSaveTimer=null;
+ if(activeProject?.id!==head?.id)activeProjectRevision++;
  activeProject=head;
  autoLastSaved=null;autoStorageFailure=false;autoObservedStamp=stamp;
  autoDirty=stamp===null||!head&&hasProjectWork();autoRevision++;

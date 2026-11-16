@@ -1,6 +1,9 @@
 const PREF_KEY='offline_dj_set_preferred_artists_v1';
-let preferenceImportRequest=0;
-function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles}))}catch{persistenceNotice('Artist preferences could not be saved in this browser. Save HTML to retain them.');}}
+let preferenceImportRequest=0,sessionPreferenceRevision=0;
+function savePrefs(){
+ sessionPreferenceRevision++;
+ try{localStorage.setItem(PREF_KEY,JSON.stringify({artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles}))}catch{persistenceNotice('Artist preferences could not be saved in this browser. Save HTML to retain them.');}
+}
 function loadPrefs(){
  try{
   const raw=EMBEDDED_PREFS||JSON.parse(localStorage.getItem(PREF_KEY)||'null');if(!raw)return;
@@ -19,10 +22,12 @@ async function importPreferenceFile(file,stateStamp,apply,showStatus){
  if(!file)return;
  const request=++preferenceImportRequest;
  try{
-  const session=cfg,draft=cfg.buildDraft,project=activeProject?.id,scope=collectionScope(),stamp=stateStamp();
+  const session=cfg,draft=cfg.buildDraft,catalog=library,stamp=stateStamp();
+  const preferenceRevision=sessionPreferenceRevision,draftRevision=buildDraftRevision,projectRevision=activeProjectRevision;
   const text=await file.text();
   if(request!==preferenceImportRequest)return;
-  if(session!==cfg||draft!==cfg.buildDraft||project!==activeProject?.id||scope!==collectionScope()||
+  if(session!==cfg||draft!==cfg.buildDraft||catalog!==library||projectRevision!==activeProjectRevision||
+     preferenceRevision!==sessionPreferenceRevision||draftRevision!==buildDraftRevision||
      stamp!==stateStamp()||projectBusy||autoRecovering||autoSaveBusy()){
    showStatus('Preference import cancelled because the draft or session changed. Retry the import.');
    return;

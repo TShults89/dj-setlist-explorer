@@ -46,11 +46,122 @@ const committed=page=>page.evaluate(()=>{
  return JSON.stringify({frame,history:historyFrame()});
 });
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+test('start and discard the first draft invalidates an older Build import',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await nav(page,'build');await openDialog(page,'buildArtists');
+ await delayPreferenceFiles(page);
+ const original=await exact(page),file='synthetic-before-discard.json';
+ assert.equal(await page.evaluate(()=>Object.hasOwn(cfg,'buildDraft')),false);
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await done(page,'buildArtists');await nav(page,'home');
+ await page.locator('#appStartNewSet').click();
+ assert.equal(await page.evaluate(()=>cfg.buildDraft.mode),'new');
+ await page.locator('#buildDiscard').click();
+ assert.equal(await exact(page),original);
+ await openDialog(page,'buildArtists');
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ const status=page.locator('#buildArtistStatus');
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('buildArtistStatus').textContent));
+ await assertDraftCheckpoint(page,await exact(page));
+ assert.match(await status.textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),original);
+});
+
+test('Build edit and revert invalidates a pending Compatibility import',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#appStartNewSet').click();
+ await nav(page,'home');await page.locator('#appCompatibility').click();
+ await page.locator('#studioArtistOptions summary').click();await delayPreferenceFiles(page);
+ const original=await exact(page),file='synthetic-before-build-edit.json';
+ await selectPreferenceFile(page,'#importArtistPrefs',file,'Fictional file artist');
+ await page.locator('#applicationCompatNotice [data-application-screen="editor"]').click();
+ await nav(page,'build');await openDialog(page,'buildArtists');
+ await page.locator('#buildArtistSearch').fill('Fictional newer choice');
+ await page.locator('#buildArtistSearch').press('Enter');
+ assert.notEqual(await exact(page),original);
+ await page.locator('#buildClearArtists').click();
+ assert.equal(await exact(page),original);
+ await done(page,'buildArtists');await nav(page,'home');await page.locator('#appCompatibility').click();
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('notify').textContent));
+ assert.match(await page.locator('#notify').textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),original);
+});
+
+test('opening and leaving a project invalidates an older Build import',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.evaluate(()=>window.confirm=()=>true);
+ await page.locator('#appStartNewSet').click();await openDialog(page,'buildArtists');
+ await delayPreferenceFiles(page);
+ const original=await exact(page),file='synthetic-before-project.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await done(page,'buildArtists');await nav(page,'home');
+ await page.locator('#projectSaveAs').click();
+ await page.locator('#projectName').fill('Synthetic temporary project');
+ await page.locator('#projectNameForm [type=submit]').click();
+ await page.waitForFunction(()=>activeProject?.name==='Synthetic temporary project'&&!projectBusy);
+ await page.getByRole('button',{name:'Manage Synthetic temporary project',exact:true}).click();
+ await page.locator('#projectDelete').click();
+ await page.waitForFunction(()=>!activeProject&&!projectBusy);
+ assert.equal(await exact(page),original);
+ await nav(page,'build');await openDialog(page,'buildArtists');
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('buildArtistStatus').textContent));
+ assert.match(await page.locator('#buildArtistStatus').textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),original);
+});
+
+test('same-collection catalog update invalidates an older Build import',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#appStartNewSet').click();await openDialog(page,'buildArtists');
+ await delayPreferenceFiles(page);
+ const scope=await page.evaluate(()=>collectionScope()),file='synthetic-before-catalog-update.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await done(page,'buildArtists');await nav(page,'home');
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ await page.locator('#xmlImportMode').selectOption('update');
+ await importTracks(page,makeCatalog(81));
+ await page.locator('#homeImportDialog [data-editor-close]').click();
+ assert.equal(await page.evaluate(()=>collectionScope()),scope);
+ const wanted=await exact(page);
+ await nav(page,'build');await openDialog(page,'buildArtists');
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('buildArtistStatus').textContent));
+ assert.match(await page.locator('#buildArtistStatus').textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),wanted);
+});
+
+test('a named AutoSave revision still allows a pending Build import with zero influence',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#projectSaveAs').click();
+ await page.locator('#projectName').fill('Synthetic continuing project');
+ await page.locator('#projectNameForm [type=submit]').click();
+ await page.waitForFunction(()=>activeProject?.name==='Synthetic continuing project'&&!projectBusy);
+ await nav(page,'build');await openDialog(page,'buildArtists');await delayPreferenceFiles(page);
+ const file='synthetic-during-checkpoint.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ assert.equal(await page.evaluate(async()=>{
+  const before=activeProject;
+  autoDirty=true;
+  if(!await flushAutoSave(false,'checkpoint'))return false;
+  return activeProject!==before&&activeProject.id===before.id;
+ }),true);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.getByText('Preferences loaded into the draft.',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[cfg.buildDraft.settings.preferredArtists,cfg.buildDraft.settings.influence]),[['Fictional file artist'],0]);
+ assert.equal(await page.evaluate(()=>flushAutoSave()),true);
+ const stored=await page.evaluate(async()=>{
+  const {payload}=await readProject(activeProject.id);
+  return [payload.session.frame.cfg.buildDraft.settings.preferredArtists,payload.session.frame.cfg.buildDraft.settings.influence];
+ });
+ assert.deepEqual(stored,[['Fictional file artist'],0]);
+});
 async function delayPreferenceFiles(page){
  await page.evaluate(()=>{
   const read=File.prototype.text;
   window.preferenceReads={};
   File.prototype.text=function(){
+   if(!this.name.endsWith('.json'))return read.call(this);
    return new Promise(resolve=>{
     window.preferenceReads[this.name]=()=>{
      const text=read.call(this);
@@ -127,6 +238,66 @@ test('Build ignores a superseded preference selection and applies the latest fil
  await page.evaluate(name=>window.preferenceReads[name](),'synthetic-latest.json');
  await page.getByText('Preferences loaded into the draft.').waitFor();
  assert.deepEqual(await page.evaluate(()=>cfg.buildDraft.settings.preferredArtists),['Fictional latest file']);
+});
+
+for(const surface of ['Build','Compatibility'])test(surface+' cancels a delayed preference import after an edit and explicit revert',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ const buildSurface=surface==='Build';
+ if(buildSurface){
+  await page.locator('#appStartNewSet').click();
+  await openDialog(page,'buildArtists');
+ }else{
+  await page.locator('#appCompatibility').click();
+  await page.locator('#studioArtistOptions summary').click();
+ }
+ await delayPreferenceFiles(page);
+ const original=await exact(page),file='synthetic-preferences-before-revert.json';
+ await selectPreferenceFile(page,buildSurface?'#buildPreferenceFile':'#importArtistPrefs',file,'Fictional file artist');
+ if(buildSurface){
+  await page.locator('#buildArtistSearch').fill('Fictional newer choice');
+  await page.locator('#buildArtistSearch').press('Enter');
+ }else{
+  await page.locator('#artistSearch').fill('Fictional newer choice');
+  await page.locator('#artistAdd').click();
+ }
+ assert.notEqual(await exact(page),original);
+ await page.locator(buildSurface?'#buildClearArtists':'#clearArtists').click();
+ assert.equal(await exact(page),original);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ const status=buildSurface?'#buildArtistStatus':'#notify';
+ await page.waitForFunction(selector=>/cancelled|Preferences loaded/.test(document.querySelector(selector).textContent),status);
+ assert.match(await page.locator(status).textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),original);
+ await assertDraftCheckpoint(page,original);
+});
+
+for(const replacement of ['project','collection'])test('Build cancels a delayed preference import after a '+replacement+' switch',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ if(replacement==='project'){
+  await page.evaluate(async()=>{
+   await withProjectAction(()=>saveProjectAs('Synthetic other project'));
+   await withProjectAction(()=>saveProjectAs('Synthetic original project'));
+  });
+  await nav(page,'editor');await page.locator('#studioConfigure').click();
+ }else await page.locator('#appStartNewSet').click();
+ await openDialog(page,'buildArtists');await delayPreferenceFiles(page);
+ const file='synthetic-preferences-before-switch.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await done(page,'buildArtists');await nav(page,'home');
+ if(replacement==='project'){
+  await page.getByRole('button',{name:'Open Synthetic other project',exact:true}).click();
+  await page.waitForFunction(()=>activeProject?.name==='Synthetic other project'&&!projectBusy);
+ }else{
+  await page.locator('[data-home-task="homeImportDialog"]').click();
+  await page.locator('#xmlImportMode').selectOption('new');
+  await importTracks(page,makeCatalog(81));
+  await page.locator('#homeImportDialog [data-editor-close]').click();
+ }
+ const wanted=await exact(page);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>document.getElementById('buildArtistStatus').textContent.includes('cancelled'));
+ assert.match(await page.locator('#buildArtistStatus').textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),wanted);
 });
 
 test('Build artist picker puts an exact name before popular longer names and selects Unicode credits',async t=>{

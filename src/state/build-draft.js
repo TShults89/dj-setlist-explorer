@@ -5,6 +5,7 @@ const BUILD_FIELDS=[
  'allowStreams','allowSamples','discovery','preferredArtists','influence',
  'featureArtists','manualStyles','mustPlay'
 ];
+let buildDraftRevision=0;
 function buildSettings(source){
  const settings=Object.fromEntries(BUILD_FIELDS.map(key=>[key,cloneSessionValue(source[key]??DEFAULT_SETTINGS[key])]));
  return {...settings,setName:source.setName||'Untitled set'};
@@ -40,6 +41,7 @@ function validateBuildDraft(draft){
 function setBuildDraft(draft){
  if(draft===null)delete cfg.buildDraft;
  else cfg.buildDraft=draft;
+ buildDraftRevision++;
  requestAutoSave();
 }
 function commitBuildDraft(draft){
