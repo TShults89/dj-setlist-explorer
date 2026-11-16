@@ -1,0 +1,53 @@
+name: Verify exact owner acceptance build
+on:
+  push:
+    branches: [verify/owner-acceptance-e1f70b4]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact merged source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e1f70b4bdaae643a2c2bd264e600b1d30b3013f0
+          path: source
+          persist-credentials: false
+      - name: Check out isolated verification harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: verification
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: source/.nvmrc
+      - name: Build and check exact merged source
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = "e1f70b4bdaae643a2c2bd264e600b1d30b3013f0"
+          test -z "$(git status --porcelain)"
+          npm ci --ignore-scripts
+          npm run check
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Verify frozen failures and exact offline deliverables
+        working-directory: source
+        run: |
+          set -e
+          set -o pipefail
+          node --test --test-concurrency=1 --test-name-pattern='corrupt newer|retires the in-flight protection|applies before another tab|in-place artist edit|explicit revert|discards? the first draft|pending Compatibility import|older Build import|named AutoSave revision' tests/browser/autosave.test.mjs tests/browser/build-screen.test.mjs
+          mkdir -p ../owner
+          cp dist/dj-setlist-explorer.html ../owner/DJ_Setlist_Explorer_Clean_Alpha_e1f70b4.html
+          (cd ../owner && sha256sum DJ_Setlist_Explorer_Clean_Alpha_e1f70b4.html > DJ_Setlist_Explorer_Clean_Alpha_e1f70b4.sha256)
+          sha256sum dist/dj-setlist-explorer-demo.html
+          node ../verification/verification/owner-acceptance.mjs | tee ../owner/verification-evidence.txt
+          (cd ../owner && sha256sum -c DJ_Setlist_Explorer_Clean_Alpha_e1f70b4.sha256)
+          test -z "$(git status --porcelain)"
+      - name: Attach Clean HTML and evidence to the private workflow run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: DJ_Setlist_Explorer_Clean_Alpha_e1f70b4
+          path: owner/
+          retention-days: 30
+          if-no-files-found: error

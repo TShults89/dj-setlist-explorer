@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
+import {chromium,firefox,webkit} from '../../source/node_modules/playwright/index.mjs';
+import {makeCatalog,toXml} from '../../source/tests/helpers/synthetic.mjs';
+
+const html=resolve('../owner/DJ_Setlist_Explorer_Clean_Alpha_e1f70b4.html');
+const url=pathToFileURL(html).href;
+const digest=async()=>createHash('sha256').update(await readFile(html)).digest('hex');
+const sha=await digest();
+const scratch=await mkdtemp(join(tmpdir(),'dj-owner-'));
+const ready=page=>page.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');
+const payload=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+const order=page=>page.evaluate(()=>playlist.map(track=>track.id));
+const nav=(page,screen)=>page.locator('.application-nav [data-application-screen="'+screen+'"]').click();
+
+async function contextFor(browser,engine){
+ const context=await browser.newContext({offline:engine!=='WebKit',proxy:{server:'http://127.0.0.1:9'},acceptDownloads:true,viewport:{width:1050,height:800}});
+ context.setDefaultTimeout(20000);
+ const requests=[],errors=[];
+ await context.route(/^https?:\/\//,route=>{requests.push(route.request().url());return route.abort();});
+ context.on('page',page=>{
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',dialog=>dialog.accept());
+ });
+ return {context,requests,errors};
+}
+async function importXml(page,size){
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-acceptance.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(makeCatalog(size)))});
+ await page.waitForFunction(count=>library.length===count&&!importBusy,size);
+}
+async function open(context,target=url){
+ const page=await context.newPage();
+ await page.goto(target);await ready(page);return page;
+}
+async function smoke(browser,engine){
+ const {context,requests,errors}=await contextFor(browser,engine);
+ try{
+  const page=await open(context);
+  assert.equal(await page.locator('#sessionData').textContent(),'null');
+  assert.deepEqual(await page.evaluate(()=>[library.length,playlist.length]),[0,0]);
+  assert.equal(await page.locator('#studioProfile option').count(),11);
+  await page.locator('[data-home-task="homeImportDialog"]').click();
+  await importXml(page,3206);
+  await page.locator('#homeImportDialog [data-editor-close]').click();
+  await page.locator('#homeContinue').click();
+  const before=await order(page),excluded=before[5];
+  await page.locator('[data-studio-select="'+excluded+'"]').click();
+  await page.locator('#editorTrackMore').click();
+  await page.locator('#editorExclusionActions summary').click();
+  await page.locator('#editorExclusionActions [data-exclusion-mode="track"]').click();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await order(page),before);
+  await page.locator('#refreshOrder').click();
+  await page.waitForFunction(()=>!refreshBusy);
+  assert.ok(!(await order(page)).includes(excluded));
+  await page.locator('#editorMore').click();
+  await page.locator('[data-editor-command="restoreFullSet"]').click();
+  assert.deepEqual(await order(page),before);
+  assert.deepEqual(await page.evaluate(()=>currentExclusions().entries.map(item=>item.key)),[excluded]);
+  const expected=await payload(page);
+  await page.evaluate(()=>flushAutoSave());
+  await page.waitForFunction(()=>!autoSaving&&!autoDirty&&autoLastSaved);
+  await nav(page,'home');
+  await page.locator('[data-home-task="homeBackupsDialog"]').click();
+  const file=page.waitForEvent('download');
+  await page.locator('#homeBackupsDialog [data-save-session]').click();
+  const portable=join(scratch,engine+'-synthetic-portable.html');
+  await (await file).saveAs(portable);
+  const reopened=await open(context,pathToFileURL(portable).href);
+  assert.equal(await payload(reopened),expected);
+  await reopened.close();
+  await page.reload();await ready(page);
+  assert.equal(await page.evaluate(()=>library.length),0);
+  await page.locator('#homeOpenRecovery').click();
+  await page.locator('#resumeLastSession').click();
+  await page.waitForFunction(()=>!autoRecovering&&applicationView.screen==='editor');
+  assert.equal(await payload(page),expected);
+  assert.deepEqual(requests,[]);
+  assert.deepEqual(errors,[]);
+  assert.equal(await digest(),sha);
+  console.log(JSON.stringify({type:'smoke',engine,version:browser.version(),sha256:sha,appHttpRequests:0,cleanStart:true,xmlTracks:3206,exactRestore:true}));
+ }finally{await context.close();}
+}
+async function benchmark(browser,size){
+ const {context,requests,errors}=await contextFor(browser,'Chromium');
+ try{
+  const page=await open(context),cdp=await context.newCDPSession(page);
+  const heap=async()=>{await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Runtime.getHeapUsage')).usedSize;};
+  await page.locator('#appCompatibility').click();await importXml(page,size);
+  await page.evaluate(async()=>{if(autoSaving)await autoSaving;autoSaveReady=false;});
+  const workload=await page.evaluate(async()=>{
+   const started=performance.now();
+   for(let i=0;i<8;i++){refreshEntireSet();while(refreshBusy)await new Promise(resolve=>setTimeout(resolve,10));}
+   const refreshMs=performance.now()-started;
+   const rerollStarted=performance.now();
+   for(let i=0;i<15;i++)document.getElementById('reroll').click();
+   const rerollMs=performance.now()-rerollStarted;
+   const undoStarted=performance.now();
+   for(let i=0;i<8;i++)undoManualEdit();
+   const undoMs=performance.now()-undoStarted;
+   const session=payloadFromSession();
+   const text=await encodeProjectFile('Synthetic benchmark',session);
+   await decodeProjectFile(text);
+   const prepared=await packProjectRevision(session);
+   for(let i=0;i<40;i++)await writeProjectRevision(prepared,{id:projectId(),token:null},'Synthetic Set '+i,{kind:'saved'});
+   let head=await writeProjectRevision(prepared,{id:projectId(),token:null},'Synthetic History',{kind:'saved'});
+   for(let i=0;i<10;i++)head=await writeProjectRevision(prepared,head,head.name,{kind:'checkpoint'});
+   const projects=(await listProjects()).projects;
+   for(const row of projects.slice(0,8)){
+    const {payload}=await readProject(row.id);
+    if(payload.session.frame.playlist.join()!==session.session.frame.playlist.join())throw Error('Project changed track order');
+    sessionTransaction(()=>applyPortableSession(payload,true));
+   }
+   for(const version of head.versions.slice(0,3))await readProject(head.id,version.id);
+   const checkpoint=await storeRecoveryPayload(session),row=await readRecoveryRecord(checkpoint.id);
+   await recoveryTransaction('readwrite',(store,done)=>{
+    for(let i=0;i<16;i++){
+     const workspace='synthetic file '+i,{id,...copy}=row;
+     store.add({...copy,workspace,group:recoveryGroup(workspace,row.scope)});
+    }
+    done();
+   });
+   return {refreshMs,rerollMs,undoMs,projects:projects.length,versions:head.versions.length,checkpointId:checkpoint.id};
+  });
+  const beforeHeap=await heap();
+  const listing=await page.evaluate(async()=>{
+   const started=performance.now();
+   window.benchmarkListed=await listRecoveryCheckpoints({summaries:true});
+   return {listMs:performance.now()-started,records:window.benchmarkListed.valid.length};
+  });
+  const retainedHeap=await heap()-beforeHeap;
+  await page.evaluate(()=>{delete window.benchmarkListed;});
+  const expected=await payload(page),download=page.waitForEvent('download'),portableStarted=performance.now();
+  await page.locator('#saveUpdatedHtml').click();
+  const backup=join(scratch,'synthetic-benchmark-'+size+'.html');
+  await (await download).saveAs(backup);
+  const reopened=await open(context,pathToFileURL(backup).href);
+  assert.equal(await payload(reopened),expected);
+  const portableSaveReopenMs=performance.now()-portableStarted;
+  const resumed=await open(context);
+  await resumed.locator('#homeOpenRecovery').click();
+  await resumed.locator('#recoveryChoices').selectOption(String(workload.checkpointId));
+  await resumed.locator('#resumeLastSession').click();
+  await resumed.waitForFunction(()=>!autoRecovering&&!autoSaving&&!autoDirty&&applicationView.screen==='editor');
+  assert.equal(await payload(resumed),expected);
+  await resumed.evaluate(()=>{autoSaveReady=false;document.getElementById('reroll').click();});
+  assert.notEqual(await payload(resumed),expected);
+  await resumed.evaluate(async id=>{
+   await refreshRecoveryChoices();
+   document.getElementById('recoveryChoices').value=String(id);
+  },workload.checkpointId);
+  const protectedStarted=performance.now();
+  await resumed.evaluate(()=>resumeRecoveryCheckpoint());
+  const protectedResumeMs=performance.now()-protectedStarted;
+  assert.equal(await payload(resumed),expected);
+  await resumed.close();await reopened.close();
+  const retention=await page.evaluate(async()=>{
+   const payload=payloadFromSession(),saves=[];
+   for(let i=0;i<7;i++){
+    const started=performance.now(),saved=await storeRecoveryPayload(payload);
+    if(saved.cleanupPending)throw Error('Checkpoint cleanup unexpectedly deferred');
+    saves.push(performance.now()-started);
+   }
+   const {valid}=await listRecoveryCheckpoints({summaries:true,active:[]});
+   return {saturatedSaveMs:saves.slice(-3),retained:valid.filter(({record})=>record.workspace===recoveryWorkspace()).length};
+  });
+  assert.equal(workload.projects,41);
+  assert.equal(workload.versions,10);
+  assert.equal(listing.records,17);
+  assert.equal(retention.retained,5);
+  assert.deepEqual(requests,[]);
+  assert.deepEqual(errors,[]);
+  assert.equal(await digest(),sha);
+  console.log(JSON.stringify({type:'benchmark',size,...workload,...listing,retainedHeap,portableSaveReopenMs,protectedResumeMs,...retention,exactRecovery:true,appHttpRequests:0}));
+ }finally{await context.close();}
+}
+try{
+ for(const [name,driver] of [['Chromium',chromium],['Firefox',firefox],['WebKit',webkit]]){
+  const browser=await driver.launch();
+  try{await smoke(browser,name);if(name==='Chromium')for(const size of [3206,10000])await benchmark(browser,size);}
+  finally{await browser.close();}
+ }
+}finally{await rm(scratch,{recursive:true,force:true});}
