@@ -120,6 +120,26 @@ test('autosave: recovery delayed by storage never replaces a newer edit and save
  assert.equal(checkpoints[first],firstState);assert.ok(Object.values(checkpoints).includes(wanted));
 });
 
+test('autosave: verified recovery keeps newer exclusions after local rule storage hits quota',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(60));
+ assert.equal(await page.evaluate(()=>setRecommendationExclusion(library[3],'track')),true);
+ await saved(page);
+ const latest=await page.evaluate(()=>{
+  const store=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key.startsWith(EXCLUSION_KEY))throw new DOMException('synthetic local quota','QuotaExceededError');
+   return store.call(this,key,value);
+  };
+  return [setRecommendationExclusion(library[7],'track'),setRecommendationExclusion(library[12],'track'),currentExclusions().entries.length];
+ });
+ assert.deepEqual(latest,[false,false,3]);
+ const checkpoint=await saved(page),wanted=await exact(page);
+ await page.reload();await page.locator('#appCompatibility').click();await page.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await choose(page,checkpoint);
+ assert.equal(await exact(page),wanted);
+ assert.equal(await page.evaluate(()=>currentExclusions().entries.length),3);
+});
+
 test('autosave: opened saved HTML stays exact until explicit resume; recovery metadata is not embedded',async t=>{
  const page=await open(t);await importTracks(page,makeCatalog(60));await saved(page);const old=await exact(page),file=await portable(page,'opened-snapshot.html');
  await page.locator('#reroll').click();const latest=await exact(page),id=await saved(page);

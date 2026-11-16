@@ -1,13 +1,17 @@
-// Collection rules travel in portable data. The browser copy wins once the
-// listener has saved or cleared rules locally, even when undo opens old frames.
+// Collection rules travel in portable data. A newer saved list, including an
+// explicit clear, wins over stale copies in browser storage or old set frames.
 const EXCLUSION_KEY='dj_setlist_exclusions_v1:';
+const EXCLUSION_CLOCK_LIMIT=8640000000000000;
 const exclusionCopies=new Map(),exclusionCache=new Map();
 const recommendationSkips={next:new Map(),swap:new Map(),neighbor:new Map()};
 const exclusionKey=entry=>JSON.stringify([entry.mode,entry.key]);
+const exclusionTime=value=>value?.updatedAt??0;
 
 function validateExclusions(value,items){
  if(!value||value.version!==1||!items[0]?.collectionId||value.scope!==items[0].collectionId||
-    !Array.isArray(value.entries)||value.entries.length>10000)throw Error('Invalid recommendation exclusions or collection identity.');
+    !Array.isArray(value.entries)||value.entries.length>10000||
+    (Object.hasOwn(value,'updatedAt')&&(!Number.isSafeInteger(value.updatedAt)||value.updatedAt<1||value.updatedAt>EXCLUSION_CLOCK_LIMIT)))
+  throw Error('Invalid recommendation exclusions or collection identity.');
  const keys=new Set();
  for(const entry of value.entries){
   if(!entry||!['track','recording'].includes(entry.mode)||typeof entry.key!=='string'||!entry.key||
@@ -30,14 +34,16 @@ function currentExclusions(items=library){
   const raw=localStorage.getItem(EXCLUSION_KEY+scope);
   if(raw!==null)local=validateExclusions(JSON.parse(raw),items);
  }catch{}
- const value=local||exclusionCopies.get(scope)||null;
+ const portable=exclusionCopies.get(scope);
+ const value=exclusionTime(portable)>exclusionTime(local)?portable:local||portable||null;
  exclusionCache.set(scope,value);
  return value;
 }
 function adoptPortableExclusions(payload){
  if(!payload.exclusions||payload.library[0]?.collectionId!==library[0]?.collectionId)return;
  const {scope}=payload.exclusions;
- if(!currentExclusions()) {
+ const current=currentExclusions();
+ if(!current||exclusionTime(payload.exclusions)>exclusionTime(current)){
   exclusionCopies.set(scope,cloneSessionValue(payload.exclusions));
   exclusionCache.delete(scope);
  }
@@ -45,7 +51,8 @@ function adoptPortableExclusions(payload){
 function saveExclusionEntries(entries){
  const scope=library[0]?.collectionId;
  if(!scope)throw Error('Import a verified Rekordbox collection to save permanent exclusions.');
- const value=validateExclusions({version:1,scope,entries},library);
+ const updatedAt=Math.min(EXCLUSION_CLOCK_LIMIT,Math.max(Date.now(),exclusionTime(currentExclusions())+1));
+ const value=validateExclusions({version:1,scope,updatedAt,entries},library);
  exclusionCopies.set(scope,value);
  exclusionCache.set(scope,value);
  let stored=false;
