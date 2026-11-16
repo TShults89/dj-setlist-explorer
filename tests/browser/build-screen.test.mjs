@@ -46,6 +46,88 @@ const committed=page=>page.evaluate(()=>{
  return JSON.stringify({frame,history:historyFrame()});
 });
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+async function delayPreferenceFiles(page){
+ await page.evaluate(()=>{
+  const read=File.prototype.text;
+  window.preferenceReads={};
+  File.prototype.text=function(){
+   return new Promise(resolve=>{
+    window.preferenceReads[this.name]=()=>{
+     const text=read.call(this);
+     resolve(text);
+     return text;
+    };
+   });
+  };
+ });
+}
+async function selectPreferenceFile(page,input,name,artist){
+ await page.locator(input).setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify({preferredArtists:[artist],influence:0,featurePreferredArtists:false}))});
+ await page.waitForFunction(name=>typeof window.preferenceReads[name]==='function',name);
+}
+async function assertDraftCheckpoint(page,wanted){
+ await page.evaluate(()=>flushAutoSave());
+ await page.waitForFunction(()=>autoLastSaved&&!autoDirty&&!autoSaving);
+ const saved=await page.evaluate(async()=>{
+  const {payload}=await validateRecoveryRecord(await readRecoveryRecord(autoLastSaved.id));
+  delete payload.integrity;
+  return JSON.stringify(payload);
+ });
+ assert.equal(saved,wanted);
+}
+
+test('Build preference import cancels after an in-place artist edit and AutoSave retains the newer draft',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#appStartNewSet').click();
+ await openDialog(page,'buildArtists');
+ await delayPreferenceFiles(page);
+ const file='synthetic-build-preferences.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await page.locator('#buildArtistSearch').fill('Fictional newer choice');
+ await page.locator('#buildArtistSearch').press('Enter');
+ const wanted=await exact(page);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ const status=page.locator('#buildArtistStatus');
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('buildArtistStatus').textContent));
+ assert.equal(await exact(page),wanted);
+ assert.match(await status.textContent(),/cancelled.*Retry/i);
+ await assertDraftCheckpoint(page,wanted);
+});
+
+test('Compatibility preference import cancels after a newer edit and can be retried',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#appCompatibility').click();
+ await page.locator('#studioArtistOptions summary').click();
+ await delayPreferenceFiles(page);
+ const file='synthetic-compatibility-preferences.json';
+ await selectPreferenceFile(page,'#importArtistPrefs',file,'Fictional file artist');
+ await page.locator('#artistSearch').fill('Fictional newer choice');
+ await page.locator('#artistAdd').click();
+ const wanted=await exact(page);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>/cancelled|Preferences loaded/.test(document.getElementById('notify').textContent));
+ assert.equal(await exact(page),wanted);
+ assert.match(await page.locator('#notify').textContent(),/cancelled.*Retry/i);
+ await assertDraftCheckpoint(page,wanted);
+ await selectPreferenceFile(page,'#importArtistPrefs',file,'Fictional file artist');
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.getByText('Preferences loaded.',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[cfg.preferredArtists,cfg.influence,cfg.featureArtists]),[['Fictional file artist'],0,false]);
+});
+
+test('Build ignores a superseded preference selection and applies the latest file',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ await page.locator('#appStartNewSet').click();
+ await openDialog(page,'buildArtists');
+ await delayPreferenceFiles(page);
+ await selectPreferenceFile(page,'#buildPreferenceFile','synthetic-first.json','Fictional first file');
+ await selectPreferenceFile(page,'#buildPreferenceFile','synthetic-latest.json','Fictional latest file');
+ await page.evaluate(name=>window.preferenceReads[name](),'synthetic-first.json');
+ assert.deepEqual(await page.evaluate(()=>cfg.buildDraft.settings.preferredArtists),[]);
+ await page.evaluate(name=>window.preferenceReads[name](),'synthetic-latest.json');
+ await page.getByText('Preferences loaded into the draft.').waitFor();
+ assert.deepEqual(await page.evaluate(()=>cfg.buildDraft.settings.preferredArtists),['Fictional latest file']);
+});
 
 test('Build artist picker puts an exact name before popular longer names and selects Unicode credits',async t=>{
  const page=await open(t,1050,800);

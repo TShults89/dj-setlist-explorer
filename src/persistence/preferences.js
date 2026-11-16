@@ -1,4 +1,5 @@
 const PREF_KEY='offline_dj_set_preferred_artists_v1';
+let preferenceImportRequest=0;
 function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify({artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles}))}catch{persistenceNotice('Artist preferences could not be saved in this browser. Save HTML to retain them.');}}
 function loadPrefs(){
  try{
@@ -14,13 +15,27 @@ function parsePreferenceFile(text){
  validateSavedPrefs(prefs);
  return {preferredArtists:prefs.artists,influence:prefs.influence,featureArtists:prefs.feature,manualStyles:prefs.manualStyles};
 }
-function loadPreferenceFile(file){
+async function importPreferenceFile(file,stateStamp,apply,showStatus){
  if(!file)return;
- const reader=new FileReader();reader.onload=()=>{
-  try{
-   const prefs=parsePreferenceFile(reader.result);
-   sessionTransaction(()=>{Object.assign(cfg,prefs);syncSessionControls();updateAndRender();});
-   savePrefs();document.querySelector('#notify').textContent='Preferences loaded.';
-  }catch(err){document.querySelector('#notify').textContent='Could not load preferences: '+err.message+'. Current preferences unchanged.';}
- };reader.onerror=()=>{document.querySelector('#notify').textContent='Could not read preferences file.';};reader.readAsText(file);
+ const request=++preferenceImportRequest;
+ try{
+  const session=cfg,draft=cfg.buildDraft,project=activeProject?.id,scope=collectionScope(),stamp=stateStamp();
+  const text=await file.text();
+  if(request!==preferenceImportRequest)return;
+  if(session!==cfg||draft!==cfg.buildDraft||project!==activeProject?.id||scope!==collectionScope()||
+     stamp!==stateStamp()||projectBusy||autoRecovering||autoSaveBusy()){
+   showStatus('Preference import cancelled because the draft or session changed. Retry the import.');
+   return;
+  }
+  apply(parsePreferenceFile(text));
+ }catch(error){
+  if(request===preferenceImportRequest)showStatus('Could not load preferences: '+error.message+'. Current preferences unchanged.');
+ }
+}
+function loadPreferenceFile(file){
+ const showStatus=message=>{document.getElementById('notify').textContent=message;};
+ return importPreferenceFile(file,autosaveStamp,prefs=>{
+  sessionTransaction(()=>{Object.assign(cfg,prefs);syncSessionControls();updateAndRender();});
+  savePrefs();showStatus('Preferences loaded.');
+ },showStatus);
 }
