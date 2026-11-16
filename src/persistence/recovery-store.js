@@ -86,10 +86,10 @@ async function pruneRecoveryCheckpoints(final){
   }
  });
 }
-function storeRecoveryPayload(payload,reason='automatic'){
- const work=recoveryWriteQueue.then(()=>performStoreRecovery(payload,reason));recoveryWriteQueue=work.catch(()=>{});return work;
+function storeRecoveryPayload(payload,reason='automatic',onProtected){
+ const work=recoveryWriteQueue.then(()=>performStoreRecovery(payload,reason,onProtected));recoveryWriteQueue=work.catch(()=>{});return work;
 }
-async function performStoreRecovery(payload,reason){
+async function performStoreRecovery(payload,reason,onProtected){
  const sealed=await sealSessionPayload(payload),text=encodeSessionPayload(sealed);await verifySessionIntegrity(parseSessionPayload(text));
  const workspace=recoveryWorkspace(),scope=await recoveryStoreScope(sealed.library),group=recoveryGroup(workspace,scope);
  const record={schema:1,workspace,scope,group,savedAt:Date.now(),reason,text,verified:false};
@@ -108,9 +108,25 @@ async function performStoreRecovery(payload,reason){
  const final=await readRecoveryRecord(id);await validateRecoveryRecord(final);
  if(final.text!==text)throw Error('Recovery checkpoint could not be verified after commit.');
  // Read-back must succeed before any older known-good checkpoints are removed.
- // Cleanup cannot invalidate a checkpoint whose durable contents just passed.
  let cleanupPending=false;
  try{await pruneRecoveryCheckpoints(final);}catch{cleanupPending=true;}
+ let restored=false;
+ try{
+  await recoveryTransaction('readonly',(store,done,abort)=>{
+   const request=store.get(id);
+   request.onsuccess=()=>{
+    try{
+     if(!sameRecoveryRecord(request.result,final))throw Error('Recovery checkpoint changed or expired during save. Retry the save.');
+     // Resume swaps synchronously while this transaction still excludes pruning.
+     if(onProtected){onProtected();restored=true;}
+     done();
+    }catch(error){abort(error);}
+   };
+  });
+ }catch(error){
+  // A later read-only abort cannot undo a completed in-memory Resume.
+  if(!restored)throw error;
+ }
  return {id,digest:sealed.integrity,savedAt:final.savedAt,cleanupPending};
 }
 // Validate a bounded batch at a time. The recovery chooser keeps compact

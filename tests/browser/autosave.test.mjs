@@ -132,6 +132,91 @@ test('autosave: cleanup cancels when a concurrent tab changes a checkpoint in th
  assert.deepEqual(statuses,{ids:[checkpoint.id,...previous.slice(1)],invalid:1});
 });
 
+test('autosave: Resume preserves working edits if another tab retires the in-flight protection checkpoint',async t=>{
+ const first=await open(t);await importTracks(first,makeCatalog(60));const older=await saved(first);
+ const second=await open(t,{context:first.context()});
+ await first.evaluate(()=>{
+  autoSaveReady=false; // Keep the new working edits only in this tab until Resume protects them.
+  const prune=pruneRecoveryCheckpoints;
+  pruneRecoveryCheckpoints=async checkpoint=>{
+   if(checkpoint.reason==='before-recovery'){
+    window.protectionId=checkpoint.id;
+    await new Promise(resolve=>{window.finishProtection=resolve;});
+   }
+   return prune(checkpoint);
+  };
+ });
+ await first.locator('#reroll').click();
+ const working=await exact(first);
+ await first.locator('#refreshRecoveryChoices').click();
+ await first.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await first.locator('#recoveryChoices').selectOption(String(older));
+ await first.locator('#resumeLastSession').click();
+ await first.waitForFunction(()=>typeof window.finishProtection==='function');
+ const protectionId=await first.evaluate(()=>window.protectionId);
+ const retired=await second.evaluate(async ({older,protectionId})=>{
+  const {payload}=await validateRecoveryRecord(await readRecoveryRecord(older));
+  for(let update=1;update<=RECOVERY_LIMIT;update++){
+   payload.session.frame.cfg.setName='Synthetic concurrent save '+update;
+   await storeRecoveryPayload(payload);
+  }
+  return (await readRecoveryRecord(protectionId))===undefined;
+ },{older,protectionId});
+ assert.equal(retired,true);
+ await first.evaluate(()=>window.finishProtection());
+ await first.waitForFunction(()=>!autoRecovering);
+ assert.match(await first.locator('#recoveryNotice').textContent(),/Recovery failed:.*checkpoint.*changed or expired/i);
+ assert.equal(await exact(first),working);
+});
+
+test('autosave: Resume applies before another tab can prune the checkpoint after the final read',async t=>{
+ const first=await open(t);await importTracks(first,makeCatalog(60));const older=await saved(first);
+ const wanted=await exact(first),second=await open(t,{context:first.context()});
+ await first.evaluate(()=>{
+  autoSaveReady=false;
+  const transaction=recoveryTransaction,prune=pruneRecoveryCheckpoints;
+  let confirmNextRead=false;
+  pruneRecoveryCheckpoints=async checkpoint=>{
+   await prune(checkpoint);
+   if(checkpoint.reason==='before-recovery'){
+    window.protectionId=checkpoint.id;
+    confirmNextRead=true;
+   }
+  };
+  recoveryTransaction=async(mode,action)=>{
+   const result=await transaction(mode,action);
+   if(confirmNextRead&&mode==='readonly'){
+    confirmNextRead=false;
+    await new Promise(resolve=>{window.finishProtectionRead=resolve;});
+   }
+   return result;
+  };
+ });
+ await first.locator('#reroll').click();
+ assert.notEqual(await exact(first),wanted);
+ await first.locator('#refreshRecoveryChoices').click();
+ await first.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ await first.locator('#recoveryChoices').selectOption(String(older));
+ await first.locator('#resumeLastSession').click();
+ await first.waitForFunction(()=>typeof window.finishProtectionRead==='function');
+ const stateAtReadCompletion=await exact(first);
+ const protectionId=await first.evaluate(()=>window.protectionId);
+ const retired=await second.evaluate(async ({older,protectionId})=>{
+  const {payload}=await validateRecoveryRecord(await readRecoveryRecord(older));
+  for(let update=1;update<=RECOVERY_LIMIT;update++){
+   payload.session.frame.cfg.setName='Synthetic post-confirmation save '+update;
+   await storeRecoveryPayload(payload);
+  }
+  return (await readRecoveryRecord(protectionId))===undefined;
+ },{older,protectionId});
+ await first.evaluate(()=>window.finishProtectionRead());
+ await first.waitForFunction(()=>!autoRecovering);
+ assert.equal(retired,true);
+ assert.equal(stateAtReadCompletion===wanted,true,'Resume must replace the session while the final IndexedDB read transaction still protects it.');
+ assert.equal(await exact(first),wanted);
+ assert.match(await first.locator('#recoveryNotice').textContent(),/Session resumed explicitly/);
+});
+
 test('autosave: real debounced changes, reload, close/reopen and exact 3206-track recovery including histories',async t=>{
  const page=await open(t);await importTracks(page);await page.locator('.studio-nav a[href="#studioWorkspace"]').click();
  await page.locator('#studioProfile').selectOption('build');await page.locator('#studioProfile').selectOption('two');
