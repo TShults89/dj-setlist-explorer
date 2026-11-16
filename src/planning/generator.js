@@ -1,4 +1,7 @@
-function planGeneratedSet(){buildProfiles();const pool=filterPool();const requested=minMax(Math.round(cfg.duration/cfg.interval),7,70);const capacity=generationCapacity(pool,requested),count=capacity.count;const out=[];const used=new Set(),names=new Set();let recent=[];
+function planGeneratedSet(){buildProfiles();const eligible=filterPool(),excluded=exclusionMatcher(),pool=excluded?eligible.filter(t=>!excluded(t)):eligible;const requested=minMax(Math.round(cfg.duration/cfg.interval),7,70);let capacity;
+ try{capacity=generationCapacity(pool,requested);}catch(error){if(pool.length!==eligible.length)error.message+=' Recommendation exclusions narrow this pool. Review excluded tracks in My Music.';throw error;}
+ if(!capacity.count&&eligible.length&&pool.length!==eligible.length)throw new ConstraintError('Recommendation exclusions removed every eligible track. Review excluded tracks in My Music or choose a Must-Play track.');
+ const count=capacity.count,out=[],used=new Set(),names=new Set();let recent=[];
  const pins=resolvedPinSlots(count,pool);
  const recency=recordingRecency();
  for(let i=0;i<count;i++){
@@ -28,7 +31,8 @@ function planGeneratedSet(){buildProfiles();const pool=filterPool();const reques
  smoothUnprotectedOrder(out,pins);
  const repeated=out.filter((track,index)=>!pins.slots.has(index)&&recency.has(recordingKey(track))).length;
  assertProtectedSet(out,capacity.requests,requested);assertRecordingSet(out);
- return {tracks:out,pool,pins:pins.slots,diagnostics:[...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused; '+pins.slots.size+' protected.'+(repeated?' Repeats may help maintain musical fit, satisfy preferred-artist inclusion or fill a limited pool.':'')]:[]),...(missingArtists.length?['Could not include a distinct eligible track for '+missingArtists.join('; ')+'.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[])]};
+ const exclusionNote=exclusionFeedback(excluded,eligible,pool,[...pins.slots.values()].map(pin=>pin.track));
+ return {tracks:out,pool:eligible,pins:pins.slots,diagnostics:[...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused; '+pins.slots.size+' protected.'+(repeated?' Repeats may help maintain musical fit, satisfy preferred-artist inclusion or fill a limited pool.':'')]:[]),...(missingArtists.length?['Could not include a distinct eligible track for '+missingArtists.join('; ')+'.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[]),...(exclusionNote?[exclusionNote]:[])]};
 }
 
 // Compatibility entrypoint for command callers; no rendering or playlist mutation.

@@ -20,7 +20,8 @@ document.querySelector('#reroll').addEventListener('click',()=>{
   cfg.variation++;
  });
  if(changed){
-  const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include'));
+  finishRecommendationCycle('next');
+  const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include')||message.startsWith('Recommendation exclusions'));
   if(notes.length)document.getElementById('notify').textContent=notes.join(' ');
  }
 });

@@ -3,7 +3,7 @@ let autoSaveReady=false,autoObserveTimer=null,autoSaveTimer=null,autoSaving=null
 let autoUndoReference=null,autoUndoToken=0;
 let autoObservedStamp=null,autoDirty=false,autoRevision=0,autoLastSaved=null,autoStorageFailure=false;
 let autoStatusCurrent={state:'ready',message:'AutoSave starting…'};
-function autosaveStamp(){if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}return JSON.stringify([cfg,playlist.map(t=>String(t.id)),historyFrame(),libraryInfo,library.length,autoUndoToken]);}
+function autosaveStamp(){if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}return JSON.stringify([cfg,playlist.map(t=>String(t.id)),historyFrame(),libraryInfo,library.length,autoUndoToken,currentExclusions()]);}
 function setAutoSaveStatus(state,message){
  autoStatusCurrent={state,message};
  const el=document.getElementById('autoSaveStatus');if(!el)return;

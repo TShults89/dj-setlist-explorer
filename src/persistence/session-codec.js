@@ -6,7 +6,8 @@ function payloadFromSession(s=null,includeUndo=true){
  const source=s||{library,libraryInfo,cfg,playlist,manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist,undoState};
  return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(source.library),info:cloneSessionValue(source.libraryInfo),
  session:{frame:{cfg:cloneSessionValue(source.cfg),playlist:source.playlist.map(t=>String(t.id))},history:cloneSessionValue({manualUndo:source.manualUndo,lockUndo:source.lockUndo,swapUndo:source.swapUndo,lastFullRefresh:source.lastFullRefresh,lastReflow:source.lastReflow,moveAssist:source.moveAssist})},
- importUndo:includeUndo&&source.undoState?(source.undoState.portable||payloadFromSession(source.undoState,false)):null};
+ importUndo:includeUndo&&source.undoState?(source.undoState.portable||payloadFromSession(source.undoState,false)):null,
+ ...(currentExclusions(source.library)?{exclusions:cloneSessionValue(currentExclusions(source.library))}:{})};
 }
 function inspectData(value,depth=0,budget={n:0}){
  if(depth>32||++budget.n>5000000)throw Error('Saved session is too complex.');
@@ -58,6 +59,7 @@ function validateSessionPayload(value,allowUndo=true){
  inspectData(value);
  if(!value||value.format!==SESSION_FORMAT||value.version!==SESSION_VERSION)throw Error('Unsupported saved session format or version.');
  if(!Array.isArray(value.library))throw Error('Invalid saved catalog.');
+ if(value.exclusions!==undefined)validateExclusions(value.exclusions,value.library);
  if(value.library.length)validateCatalog(value.library);
  if(!value.info||typeof value.info.name!=='string'||value.info.name.length>4096)throw Error('Invalid saved source information.');
  if(value.info.collectionId&&value.library.some(t=>t.collectionId!==value.info.collectionId))throw Error('Saved collection identity mismatch.');
@@ -110,6 +112,7 @@ function applyPortableSession(payload,replaceCatalog=false){
   if(payload.library[0]?.collectionId&&collectionScope(payload.library)!==collectionScope()&&!confirm('This session belongs to a different collection. Restore corroborated settings and tracks WITHOUT replacing your active library?'))throw Error('Cross-collection restore cancelled.');
  }
  if(replaceCatalog){library=cloneSessionValue(payload.library);libraryInfo=cloneSessionValue(payload.info);}
+ adoptPortableExclusions(payload);
  if(payload.session){
   const h=cloneSessionValue(payload.session.history);
   manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;

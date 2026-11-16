@@ -1,0 +1,119 @@
+// Collection rules travel in portable data. The browser copy wins once the
+// listener has saved or cleared rules locally, even when undo opens old frames.
+const EXCLUSION_KEY='dj_setlist_exclusions_v1:';
+const exclusionCopies=new Map(),exclusionCache=new Map();
+const recommendationSkips={next:new Map(),swap:new Map(),neighbor:new Map()};
+const exclusionKey=entry=>JSON.stringify([entry.mode,entry.key]);
+
+function validateExclusions(value,items){
+ if(!value||value.version!==1||!items[0]?.collectionId||value.scope!==items[0].collectionId||
+    !Array.isArray(value.entries)||value.entries.length>10000)throw Error('Invalid recommendation exclusions or collection identity.');
+ const keys=new Set();
+ for(const entry of value.entries){
+  if(!entry||!['track','recording'].includes(entry.mode)||typeof entry.key!=='string'||!entry.key||
+    entry.key.length>(entry.mode==='track'?128:32768)||typeof entry.title!=='string'||entry.title.length>4096||
+    typeof entry.artist!=='string'||entry.artist.length>4096||
+    (entry.mode==='track'&&(!Number.isFinite(entry.seconds)||entry.seconds<0||entry.seconds>86400||typeof entry.kind!=='string'||entry.kind.length>4096)))
+   throw Error('Invalid recommendation exclusion.');
+  const key=exclusionKey(entry);
+  if(keys.has(key))throw Error('Duplicate recommendation exclusion.');
+  keys.add(key);
+ }
+ return value;
+}
+function currentExclusions(items=library){
+ const scope=items[0]?.collectionId;
+ if(!scope)return null;
+ if(exclusionCache.has(scope))return exclusionCache.get(scope);
+ let local;
+ try{
+  const raw=localStorage.getItem(EXCLUSION_KEY+scope);
+  if(raw!==null)local=validateExclusions(JSON.parse(raw),items);
+ }catch{}
+ const value=local||exclusionCopies.get(scope)||null;
+ exclusionCache.set(scope,value);
+ return value;
+}
+function adoptPortableExclusions(payload){
+ if(!payload.exclusions||payload.library[0]?.collectionId!==library[0]?.collectionId)return;
+ const {scope}=payload.exclusions;
+ if(!currentExclusions()) {
+  exclusionCopies.set(scope,cloneSessionValue(payload.exclusions));
+  exclusionCache.delete(scope);
+ }
+}
+function saveExclusionEntries(entries){
+ const scope=library[0]?.collectionId;
+ if(!scope)throw Error('Import a verified Rekordbox collection to save permanent exclusions.');
+ const value=validateExclusions({version:1,scope,entries},library);
+ exclusionCopies.set(scope,value);
+ exclusionCache.set(scope,value);
+ let stored=false;
+ try{
+  const text=JSON.stringify(value),key=EXCLUSION_KEY+scope;
+  localStorage.setItem(key,text);
+  stored=localStorage.getItem(key)===text;
+ }catch{}
+ requestAutoSave();
+ return stored;
+}
+function setRecommendationExclusion(track,mode){
+ const entry={mode,key:mode==='track'?String(track.id):recordingKey(track),title:track.title,artist:track.artist};
+ if(mode==='track')Object.assign(entry,{seconds:track.seconds,kind:track.kind});
+ exclusionCache.delete(track.collectionId);
+ const entries=currentExclusions()?.entries||[],key=exclusionKey(entry);
+ return saveExclusionEntries([...entries.filter(e=>exclusionKey(e)!==key),entry]);
+}
+function notThisTime(track,cycle){
+ const scope=collectionScope(),byScope=recommendationSkips[cycle];
+ if(!byScope.has(scope))byScope.set(scope,new Set());
+ byScope.get(scope).add(recordingKey(track));
+}
+function finishRecommendationCycle(cycle){recommendationSkips[cycle].delete(collectionScope());}
+
+function resolveExclusionTracks(entries){
+ const exact=new Map(),byId=new Map(library.map(track=>[String(track.id),track]));
+ const identity=t=>JSON.stringify([t.title,t.artist,t.seconds,t.kind]);
+ let byIdentity=null;
+ for(const entry of entries){
+  if(entry.mode!=='track')continue;
+  const original=byId.get(entry.key);
+  if(original&&sameRecording(original,entry)){exact.set(entry.key,entry);continue;}
+  // A missing/reassigned ID can follow a unique exact metadata match. When
+  // uncorroborated the rule stays visible without masking an unrelated song.
+  if(!byIdentity){
+   byIdentity=new Map();
+   for(const track of library){
+    const key=identity(track);
+    byIdentity.set(key,byIdentity.has(key)?null:track);
+   }
+  }
+  const match=byIdentity.get(identity(entry));
+  if(match)exact.set(String(match.id),entry);
+ }
+ return exact;
+}
+function exclusionMatcher(cycle='next'){
+ const entries=currentExclusions()?.entries||[],skips=recommendationSkips[cycle],skip=skips.size?skips.get(collectionScope()):null;
+ if(!entries.length&&!skip?.size)return null;
+ const exact=entries.some(entry=>entry.mode==='track')?resolveExclusionTracks(entries):new Map();
+ const families=new Set(entries.filter(entry=>entry.mode==='recording').map(entry=>entry.key));
+ return track=>exact.has(String(track.id))||families.has(recordingKey(track))||Boolean(skip?.has(recordingKey(track)));
+}
+function filterRecommendationPool(cycle='next'){
+ const eligible=filterPool(),excluded=exclusionMatcher(cycle);
+ return excluded?eligible.filter(track=>!excluded(track)):eligible;
+}
+function exclusionFeedback(excluded,eligible,pool,retained){
+ if(!excluded)return '';
+ const filtered=eligible.length-pool.length,protectedCount=retained.filter(excluded).length;
+ return filtered||protectedCount?'Recommendation exclusions filtered '+filtered+' eligible track(s).'+
+  (protectedCount?' '+protectedCount+' excluded song(s) stayed because of Must-Play, Keep Song, Lock Position or a pinned replacement.':''):'';
+}
+
+if(typeof window.addEventListener==='function')window.addEventListener('storage',event=>{
+ if(event.key===null)exclusionCache.clear();
+ else if(event.key.startsWith(EXCLUSION_KEY))exclusionCache.delete(event.key.slice(EXCLUSION_KEY.length));
+ else return;
+ if(typeof renderBrowser==='function')renderBrowser();
+});

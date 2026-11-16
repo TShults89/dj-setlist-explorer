@@ -1,5 +1,9 @@
 // Data lives in one inert JSON element. Saving never rewrites executable code.
-function currentSetBackupPayload(){return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(library),info:cloneSessionValue(libraryInfo),session:{frame:selectionFrame(),history:{manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null}},importUndo:null};}
+function currentSetBackupPayload(){
+ const payload=payloadFromSession(null,false);
+ payload.session.history={manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null};
+ return payload;
+}
 async function downloadUpdatedHtml(options={}){
  try{
   if(refreshBusy||importBusy||pointerReorder||dragOrigin!==null)throw Error('Finish the active operation before saving.');

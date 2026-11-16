@@ -33,11 +33,12 @@ function refreshEntireSet(){
    encodeSessionPayload(payloadFromSession());
    saveSongLocks();keepSwaps();saveManualOrder();
    const count=playlist.filter(t=>!before.includes(String(t.id))).length;
-   const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include'));
+   const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include')||message.startsWith('Recommendation exclusions'));
    showRefreshStatus(['Refreshed: '+count+' changed selections.',...notes,'Restore Previous Set undoes this refresh.'].join(' ')+
     (expired?' The oldest refresh restore expired. The last '+REFRESH_RESTORE_LIMIT+' remain available.':''),count?'success':'warning');
    document.getElementById('restoreFullSet').disabled=false;
    });
+   finishRecommendationCycle('next');
   }catch(err){showRefreshStatus('Refresh failed; exact previous session preserved. '+err.message,'error');}
   finally{refreshBusy=false;for(const id of ['refreshOrder']){const b=document.getElementById(id);b.disabled=false;b.textContent='↻ Refresh for new songs';}}
  },25);

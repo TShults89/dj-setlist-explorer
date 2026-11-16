@@ -85,9 +85,10 @@ function commitBuildDraft(draft){
   render();
  });
  if(changed){
+  finishRecommendationCycle('next');
   savePrefs();
   requestAutoSave();
-  const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: '));
+  const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: ')||message.startsWith('Recommendation exclusions'));
   if(notes.length)document.getElementById('notify').textContent=notes.join(' ');
  }
  return changed;

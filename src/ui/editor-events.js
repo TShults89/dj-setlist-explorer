@@ -6,7 +6,7 @@ document.querySelector('#download').addEventListener('click',()=>{const blob=new
 document.getElementById('suggestMoveNeighbors').addEventListener('click',suggestMoveNeighbors);
 document.getElementById('reflowAroundMoved').addEventListener('click',reflowAroundMoved);
 document.getElementById('restoreReflow').addEventListener('click',restorePreReflow);
-document.getElementById('dismissMoveAssist').addEventListener('click',()=>{moveAssist=null;lastReflow=null;renderMoveAssist();});
+document.getElementById('dismissMoveAssist').addEventListener('click',()=>{moveAssist=null;lastReflow=null;finishRecommendationCycle('neighbor');renderMoveAssist();});
 document.getElementById('moveNeighborSuggestions').addEventListener('click',e=>{
  const btn=e.target.closest('[data-move-swap-id]');if(btn){
   const slot=Number(btn.dataset.moveSwapSlot),id=btn.dataset.moveSwapId;

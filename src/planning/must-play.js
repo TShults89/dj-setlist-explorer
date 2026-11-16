@@ -67,6 +67,7 @@ function changeMustPlay(list){const changed=runEditorCommand(()=>{
  if(onlyRemoved){if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(playlist.map(t=>String(t.id)));}
  else{cfg.manualOrder=null;clearAutoSnapshot();moveAssist=null;lastReflow=null;}
  updateAndRender();
+ if(!onlyRemoved)finishRecommendationCycle('next');
  document.getElementById('notify').textContent=onlyRemoved?'Must-Play updated. Current selections retained; Undo edit restores the change.':'Built around '+list.length+' Must-Play song(s), retaining existing locks and pins. Undo edit restores the exact previous set and requirements.';
  });
  if(!changed&&typeof renderMustPlay==='function')renderMustPlay();

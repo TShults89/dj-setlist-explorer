@@ -1,5 +1,5 @@
 function neighborCandidates(slot){
- return rankedReplacementCandidates(slot,t=>!preferredDirectIds.has(t.id)||cfg.featureArtists,3);
+ return rankedReplacementCandidates(slot,t=>!preferredDirectIds.has(t.id)||cfg.featureArtists,3,'neighbor');
 }
 function renderMoveAssist(){
  if(typeof requestAutoSave==='function')requestAutoSave();
@@ -17,11 +17,16 @@ function renderMoveAssist(){
  container.innerHTML=sides.map(({label,slot})=>{
   if(slot<0||slot>=playlist.length)return '<div class="move-neighbor"><h4>'+label+' the moved track</h4><p class="current">'+(slot<0?'Start of the set':'End of the set')+'. No adjacent song on this side.</p></div>';
   const curr=playlist[slot],opts=neighborCandidates(slot);
-  return `<div class="move-neighbor"><h4>${label} the moved track · #${slot+1}</h4><div class="current">Current: <b>${escapeHTML(curr.title)}</b> · ${curr.bpm} BPM · ${escapeHTML(camel(curr.key)||'Unknown key')}</div>${opts.length?opts.map(({track,metric})=>`<div class="move-choice"><div><div class="track-name">${escapeHTML(track.title)}</div><div class="small-note">${escapeHTML(track.artist||'Unknown artist')} · ${escapeHTML(swapReason(track,slot,metric))}</div></div><button type="button" class="button tiny" data-move-swap-slot="${slot}" data-move-swap-id="${escapeHTML(track.id)}">Use</button></div>`).join(''):'<p class="current">No eligible replacements in the current library filters.</p>'}<button type="button" class="button tiny" data-move-browse="${slot}">Browse more alternatives</button></div>`;
+  return `<div class="move-neighbor"><h4>${label} the moved track · #${slot+1}</h4><div class="current">Current: <b>${escapeHTML(curr.title)}</b> · ${curr.bpm} BPM · ${escapeHTML(camel(curr.key)||'Unknown key')}</div>${opts.length?opts.map(({track,metric})=>`<div class="move-choice"><div><div class="track-name">${escapeHTML(track.title)}</div><div class="small-note">${escapeHTML(track.artist||'Unknown artist')} · ${escapeHTML(swapReason(track,slot,metric))}</div>${exclusionActions(track,'neighbor')}</div><button type="button" class="button tiny" data-move-swap-slot="${slot}" data-move-swap-id="${escapeHTML(track.id)}">Use</button></div>`).join(''):'<p class="current">No eligible replacements in the current library filters.</p>'}<button type="button" class="button tiny" data-move-browse="${slot}">Browse more alternatives</button></div>`;
  }).join('');
 }
 function suggestMoveNeighbors(){if(!moveAssist)return;moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Suggested changes are optional. Your moved song stays fixed.';}
-function reflowAroundMoved(){return runEditorCommand(performReflowAroundMoved);}
+function reflowAroundMoved(){
+ let rebuilt=false;
+ const changed=runEditorCommand(()=>{rebuilt=performReflowAroundMoved();});
+ if(changed&&rebuilt)finishRecommendationCycle('next');
+ return changed;
+}
 function performReflowAroundMoved(){
  if(!moveAssist)return;
  const index=playlist.findIndex(t=>String(t.id)===moveAssist.id),anchor=playlist[index];if(index<0||!anchor)return;
@@ -36,7 +41,7 @@ function performReflowAroundMoved(){
  const output=new Array(n).fill(null),usedIds=new Set(),usedNames=new Set();
  for(const [idx,t] of slots){output[idx]=t;usedIds.add(String(t.id));usedNames.add(recordingKey(t));}
  const previousIds=new Set(prior.map(t=>String(t.id)));
- buildProfiles();const pool=filterPool();
+ buildProfiles();const pool=filterRecommendationPool(),excluded=exclusionMatcher();
  const anchorP=index/Math.max(1,n-1),anchorBpmOffset=anchor.bpm-desiredBpm(anchorP),anchorEnergyOffset=energyGuess(anchor)-desiredEnergy(anchorP);
  const order=Array.from({length:n},(_,i)=>i).filter(i=>!slots.has(i)).sort((a,b)=>Math.abs(a-index)-Math.abs(b-index)||a-b);
  for(const i of order){
@@ -60,10 +65,10 @@ function performReflowAroundMoved(){
    score+=hash(t.id,i,cfg.variation)*3;
    if(score>best){best=score;chosen=t;}
   }
-  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(recordingKey(t)));}
+  if(!chosen){chosen=prior.find(t=>!usedIds.has(String(t.id))&&!usedNames.has(recordingKey(t))&&!excluded?.(t));}
   if(chosen){output[i]=chosen;usedIds.add(String(chosen.id));usedNames.add(recordingKey(chosen));}
  }
- const rebuilt=output.filter(Boolean);if(rebuilt.length!==n){lastReflow=null;document.getElementById('moveAssistNotice').textContent='Not enough eligible songs to rebuild all positions. Your set was not changed.';return;}
+ const rebuilt=output.filter(Boolean);if(rebuilt.length!==n)throw new ConstraintError('Not enough eligible songs to rebuild all positions. Review library filters or recommendation exclusions.');
  assertRecordingSet(rebuilt);
  pushManualUndo();cfg.manualOrder=rebuilt.map(t=>String(t.id));
  // Save the fixed moved track at its new relative position, and keep all other pinned songs at their existing slots.
@@ -73,6 +78,7 @@ function performReflowAroundMoved(){
  const changed=rebuilt.filter((t,i)=>String(t.id)!==String(prior[i].id)).length;
  const txt='Rebuilt '+n+' slots around “'+anchor.title+'” at #'+(index+1)+'. '+changed+' position(s) changed; '+(n-changed)+' kept the same. Other pinned songs stayed fixed. Restore is available.';
  document.getElementById('moveAssistNotice').textContent=txt;document.getElementById('notify').textContent=txt;
+ return true;
 }
 function restorePreReflow(){
  if(!lastReflow)return;
