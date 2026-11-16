@@ -51,6 +51,7 @@ async function delayPreferenceFiles(page){
   const read=File.prototype.text;
   window.preferenceReads={};
   File.prototype.text=function(){
+   if(!this.name.endsWith('.json'))return read.call(this);
    return new Promise(resolve=>{
     window.preferenceReads[this.name]=()=>{
      const text=read.call(this);
@@ -127,6 +128,66 @@ test('Build ignores a superseded preference selection and applies the latest fil
  await page.evaluate(name=>window.preferenceReads[name](),'synthetic-latest.json');
  await page.getByText('Preferences loaded into the draft.').waitFor();
  assert.deepEqual(await page.evaluate(()=>cfg.buildDraft.settings.preferredArtists),['Fictional latest file']);
+});
+
+for(const surface of ['Build','Compatibility'])test(surface+' cancels a delayed preference import after an edit and explicit revert',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ const buildSurface=surface==='Build';
+ if(buildSurface){
+  await page.locator('#appStartNewSet').click();
+  await openDialog(page,'buildArtists');
+ }else{
+  await page.locator('#appCompatibility').click();
+  await page.locator('#studioArtistOptions summary').click();
+ }
+ await delayPreferenceFiles(page);
+ const original=await exact(page),file='synthetic-preferences-before-revert.json';
+ await selectPreferenceFile(page,buildSurface?'#buildPreferenceFile':'#importArtistPrefs',file,'Fictional file artist');
+ if(buildSurface){
+  await page.locator('#buildArtistSearch').fill('Fictional newer choice');
+  await page.locator('#buildArtistSearch').press('Enter');
+ }else{
+  await page.locator('#artistSearch').fill('Fictional newer choice');
+  await page.locator('#artistAdd').click();
+ }
+ assert.notEqual(await exact(page),original);
+ await page.locator(buildSurface?'#buildClearArtists':'#clearArtists').click();
+ assert.equal(await exact(page),original);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ const status=buildSurface?'#buildArtistStatus':'#notify';
+ await page.waitForFunction(selector=>/cancelled|Preferences loaded/.test(document.querySelector(selector).textContent),status);
+ assert.match(await page.locator(status).textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),original);
+ await assertDraftCheckpoint(page,original);
+});
+
+for(const replacement of ['project','collection'])test('Build cancels a delayed preference import after a '+replacement+' switch',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ if(replacement==='project'){
+  await page.evaluate(async()=>{
+   await withProjectAction(()=>saveProjectAs('Synthetic other project'));
+   await withProjectAction(()=>saveProjectAs('Synthetic original project'));
+  });
+  await nav(page,'editor');await page.locator('#studioConfigure').click();
+ }else await page.locator('#appStartNewSet').click();
+ await openDialog(page,'buildArtists');await delayPreferenceFiles(page);
+ const file='synthetic-preferences-before-switch.json';
+ await selectPreferenceFile(page,'#buildPreferenceFile',file,'Fictional file artist');
+ await done(page,'buildArtists');await nav(page,'home');
+ if(replacement==='project'){
+  await page.getByRole('button',{name:'Open Synthetic other project',exact:true}).click();
+  await page.waitForFunction(()=>activeProject?.name==='Synthetic other project'&&!projectBusy);
+ }else{
+  await page.locator('[data-home-task="homeImportDialog"]').click();
+  await page.locator('#xmlImportMode').selectOption('new');
+  await importTracks(page,makeCatalog(81));
+  await page.locator('#homeImportDialog [data-editor-close]').click();
+ }
+ const wanted=await exact(page);
+ await page.evaluate(name=>window.preferenceReads[name](),file);
+ await page.waitForFunction(()=>document.getElementById('buildArtistStatus').textContent.includes('cancelled'));
+ assert.match(await page.locator('#buildArtistStatus').textContent(),/cancelled.*Retry/i);
+ assert.equal(await exact(page),wanted);
 });
 
 test('Build artist picker puts an exact name before popular longer names and selects Unicode credits',async t=>{

@@ -91,11 +91,13 @@ function initializeBuildScreen(host,onCommitted){
  `);
  const el=id=>document.getElementById(id);
  const form=el('buildSetForm');
+ let draftEditRevision=0;
  const draft=()=>cfg.buildDraft||makeBuildDraft(activeProject?'edit':'new');
  const settings=()=>draft().settings;
  function updateDraft(action){
   const pending=draft();
   action(pending);
+  draftEditRevision++;
   setBuildDraft(pending);
   el('buildError').textContent='';
   renderSummary();
@@ -311,7 +313,7 @@ function initializeBuildScreen(host,onCommitted){
   const file=event.target.files[0];
   event.target.value='';
   const showStatus=message=>{el('buildArtistStatus').textContent=message;};
-  importPreferenceFile(file,()=>JSON.stringify(cfg.buildDraft??null),prefs=>{
+  importPreferenceFile(file,()=>draftEditRevision+':'+JSON.stringify(cfg.buildDraft??null),prefs=>{
    updateDraft(pending=>Object.assign(pending.settings,prefs));
    render();
    showStatus('Preferences loaded into the draft.');
