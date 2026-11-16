@@ -3,14 +3,20 @@ function captureSession(){
  return {studioView:typeof captureStudioView==='function'?captureStudioView():null,library,libraryInfo,cfg:cloneSessionValue(cfg),playlist:[...playlist],lastPool:[...lastPool],
  autoSnapshot:Array.isArray(autoSnapshot)?[...autoSnapshot]:null,autoSnapshotFingerprint,lastFullRefresh:cloneSessionValue(lastFullRefresh),manualUndo:cloneSessionValue(manualUndo),lockUndo:cloneSessionValue(lockUndo),swapUndo:cloneSessionValue(swapUndo),moveAssist:cloneSessionValue(moveAssist),lastReflow:cloneSessionValue(lastReflow),
  selectionDiagnostics:[...selectionDiagnostics],browserLimit,currentPinSlots:new Map(currentPinSlots),undoState,
- swapSlot,swapTab,addCandidate,dragOrigin,pointerReorder};
+ swapSlot,swapTab,addCandidate,dragOrigin,pointerReorder,
+ exclusionCopies:new Map(exclusionCopies),recommendationSkips:Object.fromEntries(Object.entries(recommendationSkips).map(([cycle,scopes])=>[cycle,new Map([...scopes].map(([scope,keys])=>[scope,new Set(keys)]))]))};
 }
-function restoreSession(s,paint=true){
+function restoreSession(s,paint=true,restoreExclusions=true){
  library=s.library;libraryInfo=s.libraryInfo;cfg=cloneSessionValue(s.cfg);playlist=s.playlist;lastPool=s.lastPool;
  autoSnapshot=s.autoSnapshot;autoSnapshotFingerprint=s.autoSnapshotFingerprint;lastFullRefresh=s.lastFullRefresh;
  manualUndo=s.manualUndo;lockUndo=s.lockUndo;swapUndo=s.swapUndo;moveAssist=s.moveAssist;lastReflow=s.lastReflow;
  selectionDiagnostics=s.selectionDiagnostics||[];browserLimit=s.browserLimit;currentPinSlots=s.currentPinSlots;undoState=s.undoState;
  swapSlot=s.swapSlot;swapTab=s.swapTab;addCandidate=s.addCandidate;dragOrigin=s.dragOrigin;pointerReorder=s.pointerReorder;
+ if(restoreExclusions){
+  exclusionCopies.clear();for(const [scope,rules] of s.exclusionCopies)exclusionCopies.set(scope,rules);
+  exclusionCache.clear();
+  for(const [cycle,scopes] of Object.entries(s.recommendationSkips))recommendationSkips[cycle]=scopes;
+ }
  rebuildArtistIndexes();buildProfiles();
  if(paint){
   syncSessionControls();updateLibraryImportStatus();render();
@@ -67,5 +73,5 @@ function sessionTransaction(action){
 function undoLibraryImport(){
  if(!undoState)return;
  const previous=undoState;
- sessionTransaction(()=>{if(previous.portable)applyPortableSession(previous.portable,true);else restoreSession(previous);undoState=null;document.getElementById('undoXmlImport').disabled=true;});
+ sessionTransaction(()=>{if(previous.portable)applyPortableSession(previous.portable,true);else restoreSession(previous,true,false);undoState=null;document.getElementById('undoXmlImport').disabled=true;});
 }

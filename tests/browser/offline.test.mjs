@@ -349,6 +349,40 @@ test('partial editor rendering retains the focused node, its listener and exact 
  assert.match(await page.locator('#libraryImportMessage').textContent(),/Previous session retained/);
 });
 
+test('suggestion dismissal is temporary, family rejection is portable, and Home can restore it',async t=>{
+ const page=await open(t);
+ await importReplacementFixture(page);
+ const before=await ids(page);
+ await page.locator('#studioSwap').click();
+ const choice=page.locator('.swap-choice').first();
+ const first=await choice.locator('[data-use-track]').getAttribute('data-use-track');
+ await choice.locator('summary').click();
+ await choice.getByRole('button',{name:'Not This Time',exact:true}).click();
+ assert.equal(await page.locator(`#swapResults [data-use-track="${first}"]`).count(),0);
+ await page.locator('#closeSwap').click();
+ await page.locator('#studioSwap').click();
+ const returned=page.locator(`#swapResults .swap-choice:has([data-use-track="${first}"])`);
+ await returned.locator('summary').click();
+ await returned.locator('[data-exclusion-mode="recording"]').click();
+ assert.match(await page.locator('#swapSuggestionHelp').textContent(),/recording family will be skipped/);
+ assert.deepEqual(await ids(page),before);
+ assert.ok(await page.evaluate(id=>{const track=library.find(t=>t.id===id);return !swapEligibility(track,1)&&exclusionMatcher()(track);},first));
+ await page.locator('#closeSwap').click();
+ const backup=await save(page,'synthetic-exclusions.html');
+ const reopened=await open(t,pathToFileURL(backup).href);
+ assert.deepEqual(await ids(reopened),before);
+ assert.ok(await reopened.evaluate(id=>exclusionMatcher()(library.find(t=>t.id===id)),first));
+ await reopened.locator('#applicationCompatNotice button').click();
+ await reopened.locator('.application-nav [data-application-screen="home"]').click();
+ await reopened.locator('#manageExcludedTracks').click();
+ await reopened.locator('#excludedTracksSearch').fill('recording family');
+ assert.match(await reopened.locator('#excludedTracksList').textContent(),/Recording family/);
+ await reopened.locator('[data-restore-exclusion]').click();
+ assert.match(await reopened.locator('#excludedTracksStatus').textContent(),/Restored 1/);
+ assert.equal(await reopened.evaluate(()=>exclusionMatcher()),null);
+ assert.deepEqual(await ids(reopened),before);
+});
+
 const exactSession = page => page.evaluate(()=>JSON.stringify({cfg,ids:playlist.map(t=>t.id),manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist}));
 test('versioned data is inert and exact across three generations; executable script stays unchanged',async t=>{
  let page=await open(t);await importXml(page,'local.xml',36);

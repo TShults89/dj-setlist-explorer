@@ -19,6 +19,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
      <button class="button" type="button" data-home-task="homeImportDialog">Import / update XML</button>
      <button class="button" type="button" data-home-task="homeVerifyDialog" id="homeVerify">Verify library</button>
      <button class="button" type="button" id="appBrowseMusic">Browse music</button>
+     <button class="button" type="button" id="manageExcludedTracks">Manage Excluded Tracks</button>
     </div>
    </section>
    <section class="home-card" aria-labelledby="homeRecoveryHeading">
@@ -39,6 +40,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
   ['homeRecoveryDialog','Browser recovery',['sessionRecoverySection']],
   ['homeBackupsDialog','Saved HTML backups',['portableBackupTools','libraryRestoreTools']]
  ];
+ initializeExclusionManagement(root);
  for(const [id,title,nodes] of dialogs){
   root.insertAdjacentHTML('beforeend',`
    <dialog id="${id}" class="editor-dialog home-dialog" aria-labelledby="${id}Title">
@@ -72,6 +74,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
   el('homeTrackCount').textContent=library.length?library.length.toLocaleString()+' indexed tracks':'Choose a Rekordbox XML export. Your music stays on this device.';
   el('homeVerify').disabled=!library.length;
   el('appBrowseMusic').disabled=!library.length;
+  el('manageExcludedTracks').disabled=!library[0]?.collectionId;
   el('projectSave').disabled=!hasProjectWork();
   el('projectSaveAs').disabled=!hasProjectWork();
   el('projectExport').disabled=!hasProjectWork();

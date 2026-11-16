@@ -1,0 +1,12 @@
+# Recommendation exclusions
+
+Use Suggestion options on a suggested Swap or neighbor result, or open More on a selected editor track. Manage Excluded Tracks is under Home & My Music.
+
+- **Not This Time** skips the same recording and its equivalents. For Swap it lasts until the picker closes. For neighbors it lasts until anchor tools are dismissed. From a selected track it lasts through the next successful automatic generation, refresh, re-roll, or rebuild. Failed runs retain the request. Temporary rules stay in memory and are never written to portable data.
+- **Don’t Suggest Again** remembers the TrackID and its exact title, artist, duration and kind under the verified collection identity. An XML update keeps the rule when the ID matches that metadata. If an ID changes, a unique exact metadata match can carry it forward. Uncorroborated or ambiguous rules remain visible for restoration and cannot exclude the wrong track.
+- **Don’t Suggest This Recording** uses the existing recording-family key. It covers equivalent editions; distinct credited remixes stay separate. If the family no longer exists, the rule stays visible in management. The app does not guess a new family.
+- Manual browsing, add, and replacement use existing media and protection checks. A rule does not edit the running order. Explicit Must-Play, Keep Song, Lock Position, pins and the anchor itself take precedence when rebuilding. Automatic actions report when rules shrink their pool. Undo or earlier set versions restore exact orders and can contain excluded tracks.
+
+Permanent rules belong to a verified collection across projects and are stored locally in the browser. The local copy, including an intentionally cleared list, takes precedence over older portable or project copies. HTML backups, .djset exports, recovery checkpoints and saved project revisions carry a portable copy associated with the verified collection. If no rules are stored locally, opening a portable file for that collection supplies its rules to the working app. Opening a different collection never supplies rules to the active collection. The app reports browser storage failure and recommends a fresh portable export. Legacy session data without the optional rules still loads. Older app versions may require the new build to open .djset exports that include rules.
+
+Rules change only automatic selection. No audio file or Rekordbox catalog is written, uploaded, or deleted.

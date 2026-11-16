@@ -12,7 +12,7 @@ function discoveryMatches(){
  const min=v.min===''?null:Number(v.min),max=v.max===''?null:Number(v.max);
  if((min!==null&&(!Number.isFinite(min)||min<0||min>400))||(max!==null&&(!Number.isFinite(max)||max<0||max>400))||(min!==null&&max!==null&&min>max))return {tracks:[],error:'Enter BPM bounds from 0 to 400, with minimum no greater than maximum.'};
  const pool=new Set(lastPool.map(t=>String(t.id)));
- const eligible=t=>canAutoSelectTrack(t,pool);
+ const excluded=exclusionMatcher(),eligible=t=>canAutoSelectTrack(t,pool)&&!excluded?.(t);
  const eligibility=focusedDiscoveryMode()==='swap'?track=>swapEligibility(track,swapSlot):addEligibility;
  const candidates=query?searchLibraryTracks(query,{metadata:true}):library;
  const tracks=candidates.filter(t=>(!v.genre||t.genre===v.genre)&&(min===null||t.bpm>=min)&&(max===null||t.bpm<=max)&&
@@ -52,7 +52,8 @@ function renderBrowser(){
   return `<button type="button" class="button discover-swap" data-discover-action="swap" data-discover-track="${escapeHTML(String(t.id))}" ${reason?'disabled':''} title="${escapeHTML(reason||'Replace the song and pin this exact slot')}" aria-label="Replace selected song with ${escapeHTML(t.title)}">Replace &amp; pin</button><details class="discover-transition"><summary>Transition fit / availability</summary><small>${escapeHTML(detail)}</small></details>`;
  };
  const actions=track=>mode==='add'?action(track):mode==='swap'?swapAction(track):action(track)+swapAction(track);
- const status=t=>`${canAutoSelectTrack(t,pool)?'Eligible for automatic selection':'Outside automatic selection'} · ${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}`;
+ const excluded=exclusionMatcher();
+ const status=t=>`${excluded?.(t)?'Excluded from suggestions':canAutoSelectTrack(t,pool)?'Eligible for automatic selection':'Outside automatic selection'} · ${t.stream?'Apple Music':t.sample?'Short/sample':'Local reference'}`;
  el('catalogue').innerHTML=v.mode==='list'?visible.map(t=>`<tr data-discovery-id="${escapeHTML(String(t.id))}"><td><strong>${escapeHTML(t.title)}</strong><span class="artist">${escapeHTML(t.artist||'Artist not provided')}</span><small>${escapeHTML(String(t.id))}</small></td><td>${t.bpm||'—'} BPM<br>${escapeHTML(camel(t.key)||t.key||'Unknown key')}</td><td>${escapeHTML(t.genre||'Unlabeled')}<small>${escapeHTML(status(t))}</small></td><td><div class="discover-actions">${actions(t)}</div></td></tr>`).join(''):'';
  el('discoverCardGrid').innerHTML=v.mode==='cards'?visible.map(t=>`<article class="discover-card" data-discovery-id="${escapeHTML(String(t.id))}"><div class="discover-art" aria-hidden="true">∿</div><h3>${escapeHTML(t.title)}</h3><p>${escapeHTML(t.artist||'Artist not provided')}</p><small>${escapeHTML(String(t.id))} · ${t.bpm||'—'} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</small><small>${escapeHTML(t.genre||'Unlabeled')} · ${escapeHTML(status(t))}</small><div class="discover-actions">${actions(t)}</div></article>`).join(''):'';
  const selected=playlist.find(t=>String(t.id)===studioSelectedId);

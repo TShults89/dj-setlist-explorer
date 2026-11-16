@@ -21,7 +21,7 @@ function validateProjectSession(payload){
   for(const [field,child] of Object.entries(value))validateFrames(child,field);
  };
  for(const part of [payload,payload.importUndo].filter(Boolean)){
-  if(Object.keys(part).some(key=>!['format','version','library','info','session','importUndo','integrity'].includes(key)))throw Error('Unexpected project session fields.');
+  if(Object.keys(part).some(key=>!['format','version','library','info','session','importUndo','integrity','exclusions'].includes(key)))throw Error('Unexpected project session fields.');
   if(Object.keys(part.info).some(key=>!PROJECT_INFO_FIELDS.has(key)))throw Error('Unexpected project collection information.');
   validateFrames(part.session);
   if(part.library.some(track=>Object.keys(track).some(key=>!PROJECT_TRACK_FIELDS.has(key))||(track.sourceId!=null&&track.sourceId!==track.id)))throw Error('Unexpected track metadata in project. Reimport the XML to remove unsupported fields.');

@@ -47,7 +47,7 @@ function initializeContextualEditor(root,returnToEditor){
    <button class="button" type="button" data-editor-command="restoreFullSet">Restore before refresh</button>
    <button class="button" type="button" data-editor-command="restoreReflow">Restore before anchored rebuild</button>
   </div>`);
- el('editorTrackDialog').insertAdjacentHTML('beforeend','<p id="editorTrackNotice" role="status"></p>');
+ el('editorTrackDialog').insertAdjacentHTML('beforeend','<div id="editorExclusionActions" hidden></div><p id="editorTrackNotice" role="status"></p>');
  el('editorSwapLibraryHost').hidden=true;
  const destinations={
   studioInspector:el('editorTrackDialog'),
@@ -113,6 +113,9 @@ function initializeContextualEditor(root,returnToEditor){
   if(!isActive()||!tracks.some(track=>String(track.id)===studioSelectedId))return;
   const dialog=el('editorTrackDialog');
   dialog.dataset.trackTool=tool;
+  const exclusions=el('editorExclusionActions');
+  exclusions.hidden=tool!=='more';
+  exclusions.innerHTML=tool==='more'?exclusionActions(playlist.find(track=>String(track.id)===studioSelectedId),'next'):'';
   el('editorTrackDialogTitle').textContent=tool==='move'?'Move track':tool==='protection'?'Keep / Lock':tool==='rating'?'Rate track':'More track actions';
   el('editorTrackNotice').textContent='';
   if(!dialog.open)dialog.showModal();

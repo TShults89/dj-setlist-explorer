@@ -50,10 +50,10 @@ function swapReason(t,slot,metric){
 }
 // Rank with the existing score first, then keep its best eligible representative
 // per recording family. Apply the cap last so copies cannot consume the list.
-function rankedReplacementCandidates(slot,include=()=>true,limit=12){
+function rankedReplacementCandidates(slot,include=()=>true,limit=12,cycle='swap'){
  if(!Number.isInteger(slot)||!playlist[slot])return [];
  const families=new Set(),ids=new Set();
- return filterPool().filter(t=>!swapEligibility(t,slot)&&include(t))
+ return filterRecommendationPool(cycle).filter(t=>!swapEligibility(t,slot)&&include(t))
   .map(track=>({track,metric:swapMetric(track,slot)}))
   .sort((a,b)=>b.metric.score-a.metric.score)
   .filter(({track})=>{const family=recordingKey(track),id=String(track.id);if(families.has(family)||ids.has(id))return false;families.add(family);ids.add(id);return true;})
@@ -72,10 +72,11 @@ function showSwapOptions(){
  results.innerHTML=candidates.length?candidates.map(({t,metric})=>{
   const reason=swapReason(t,swapSlot,metric),disabled=swapEligibility(t,swapSlot);
   const label=disabled?disabled:reason;
-  return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div></div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
+  return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div>${swapTab==='suggested'?exclusionActions(t,'swap'):''}</div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
  }).join(''):'<div class="swap-empty">No matching alternatives. Try another artist or title.</div>';
 }
 function openSwapPicker(slot){if(!playlist[slot])return;if(typeof editorExperience!=='undefined')editorExperience?.closeTrackTool();swapPreviousFocus=document.activeElement;swapSlot=slot;swapTab='suggested';
+ document.getElementById('swapSuggestionHelp').textContent='Suggested alternatives favor tempo, neighboring keys, and musical direction.';
  const t=playlist[slot],prev=playlist[slot-1],next=playlist[slot+1],backdrop=document.getElementById('swapBackdrop');
  document.getElementById('swapTitle').textContent='Replace track '+(slot+1);
  document.getElementById('swapCurrent').textContent=t.title+' · '+(t.artist||'Artist unknown')+' · '+t.bpm+' BPM';
@@ -101,6 +102,7 @@ function closeSwapPicker(){
  backdrop.hidden=true;
  document.body.style.overflow='';
  swapSlot=null;
+ finishRecommendationCycle('swap');
  if(typeof editorExperience!=='undefined'&&editorExperience)editorExperience.closeReplacementLibrary(swapPreviousFocus);
  else if(swapPreviousFocus?.isConnected)swapPreviousFocus.focus({preventScroll:true});
 }
