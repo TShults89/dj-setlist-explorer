@@ -307,18 +307,15 @@ function initializeBuildScreen(host,onCommitted){
  });
  el('buildImportPrefs').addEventListener('click',()=>el('buildPreferenceFile').click());
  el('buildExportPrefs').addEventListener('click',()=>downloadPrefs(settings()));
- el('buildPreferenceFile').addEventListener('change',async event=>{
+ el('buildPreferenceFile').addEventListener('change',event=>{
   const file=event.target.files[0];
   event.target.value='';
-  if(!file)return;
-  const started=cfg.buildDraft,scope=collectionScope();
-  try{
-   const prefs=parsePreferenceFile(await file.text());
-   if(started!==cfg.buildDraft||scope!==collectionScope())throw Error('The active draft changed while reading the file.');
+  const showStatus=message=>{el('buildArtistStatus').textContent=message;};
+  importPreferenceFile(file,()=>JSON.stringify(cfg.buildDraft??null),prefs=>{
    updateDraft(pending=>Object.assign(pending.settings,prefs));
    render();
-   el('buildArtistStatus').textContent='Preferences loaded into the draft.';
-  }catch(error){el('buildArtistStatus').textContent=error.message;}
+   showStatus('Preferences loaded into the draft.');
+  },showStatus);
  });
  el('buildResetControls').addEventListener('click',()=>{
   const defaults=buildSettings(DEFAULT_SETTINGS);

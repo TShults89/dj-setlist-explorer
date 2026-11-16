@@ -20,11 +20,10 @@ test('A14: metadata revision must change when BPM/key/artist changes', () => {
   const a = makeAlpha();
   assert.notEqual(a.run('catalogFingerprint(library)'), a.run('catalogFingerprint(library.map(t=>({...t,bpm:t.bpm+1,key:"2B",artist:"Fictional Other"})))'));
 });
-test('A16: zero influence must survive preference JSON normalization', () => {
+test('A16: zero influence must survive preference JSON normalization', async () => {
   const a = makeAlpha();
-  // Exercise the actual FileReader handler, not a duplicate of its expression.
-  a.context.FileReader = class { readAsText() { this.result = '{"preferredArtists":[],"influence":0}'; this.onload(); } };
-  a.headlessRender(); a.run('loadPreferenceFile({})');
+  a.headlessRender();
+  await a.run(`loadPreferenceFile({text:async()=>'{"preferredArtists":[],"influence":0}'})`);
   assert.equal(a.run('cfg.influence'), 0);
 });
 test('A17: distinct string IDs should have distinct variation jitter', () => {
