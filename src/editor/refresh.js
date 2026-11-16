@@ -4,7 +4,7 @@ function showRefreshStatus(message,state='success'){
  for(const id of ['refreshResult','refreshResultOrder']){const el=document.getElementById(id);if(el){el.textContent=message;el.dataset.state=state;}}
 }
 function refreshEntireSet(){
- if(refreshBusy||importBusy)return;
+ if(refreshBusy||importBusy||projectBusy||autoRecovering)return;
  if(!playlist.length){showRefreshStatus('Nothing to refresh yet. Import a library or generate a set first.','warning');return;}
  const before=playlist.map(t=>String(t.id)),protectedIds=new Set(protectedRequests().map(l=>String(l.id)));
  if(before.every(id=>protectedIds.has(id))){showRefreshStatus('All '+before.length+' songs are protected. Unlock a song before refreshing. Your set has not changed.','warning');return;}

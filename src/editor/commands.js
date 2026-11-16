@@ -1,6 +1,10 @@
 // UI commands have one rollback boundary. Planning errors do not leave partial
 // settings, histories, lock changes, or views behind.
 function runEditorCommand(action){
+ if(importBusy||projectBusy||autoRecovering){
+  importNotice('Finish the active library, project or recovery operation before editing.','error');
+  return false;
+ }
  try{return applySessionChange(before=>{action();assertProtectedSet(playlist);assertRecordingSet(playlist,before.playlist);saveSongLocks();keepSwaps();saveManualOrder();return true;});}
  catch(error){syncSessionControls();importNotice('Change cancelled: '+error.message+' Previous session retained.','error');return false;}
 }
