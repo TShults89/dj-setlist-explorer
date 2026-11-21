@@ -94,7 +94,7 @@ function mustPlayPlacementFeedback(set){
   const neighbors=[set[slot-1],set[slot+1]].filter(Boolean);
   if(neighbors.some(other=>Math.abs(other.bpm-track.bpm)>6||(camel(other.key)&&camel(track.key)&&!match(other.key,track.key)))){
    notes.push('Must-Play transition: audition “'+track.title+'” at #'+(slot+1)+
-    '. Nearby eligible tracks could not provide a close tempo and compatible key on every side. Swap a neighbor, adjust BPM settings or change the preferred region.');
+    '. The selected neighboring tracks have a tempo or key mismatch. Swap a neighbor, adjust BPM settings or change the preferred region.');
   }
  }
  return notes;
