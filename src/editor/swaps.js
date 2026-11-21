@@ -11,9 +11,9 @@ function changePin(slot,trackId){return runEditorCommand(()=>{
  cfg.pins=pinSnapshot().filter(p=>!(previousPin&&p.id===previousPin.id&&Math.abs(p.position-previousPin.position)<.000001));
  cfg.pins.push({id:String(trackId),slot,position:playlist.length>1?slot/(playlist.length-1):0});
  closeSwapPicker();updateAndRender();document.getElementById('notify').textContent='Replaced track '+(slot+1)+' with '+candidate.title+'. This slot is now pinned.';
-});}
+},'swap');}
 
-function unpin(slot){return runEditorCommand(()=>{const pin=pinnedAt(slot)?.pin;if(!pin)return;pushUndo();clearAutoSnapshot();cfg.pins=pinSnapshot().filter(p=>!(p.id===pin.id&&Math.abs(p.position-pin.position)<.000001));updateAndRender();document.getElementById('notify').textContent='Replacement unpinned. Automatic selection restored for that position.';});}
+function unpin(slot){return runEditorCommand(()=>{const pin=pinnedAt(slot)?.pin;if(!pin)return;pushUndo();clearAutoSnapshot();cfg.pins=pinSnapshot().filter(p=>!(p.id===pin.id&&Math.abs(p.position-pin.position)<.000001));updateAndRender();document.getElementById('notify').textContent='Replacement unpinned. Automatic selection restored for that position.';},'protection');}
 function swapEligibility(t,slot){
  if(playlist[slot]&&selectedLock(playlist[slot].id))return 'Unlock the protected song before replacing it';
  if(!t||!Number.isFinite(t.bpm)||t.bpm<=0)return 'No usable BPM';

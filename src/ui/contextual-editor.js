@@ -43,12 +43,14 @@ function initializeContextualEditor(root,returnToEditor){
   </div>
   <h3 class="editor-history-heading">Undo &amp; restore</h3>
   <div class="editor-secondary-actions">
+   <button class="button" type="button" id="legacyUndoEdit">Undo edit history</button>
    <button class="button" type="button" data-editor-command="undoSwap">Undo swap</button>
    <button class="button" type="button" data-editor-command="restoreFullSet">Restore before refresh</button>
    <button class="button" type="button" data-editor-command="restoreReflow">Restore before anchored rebuild</button>
   </div>`);
  el('editorTrackDialog').insertAdjacentHTML('beforeend','<div id="editorExclusionActions" hidden></div><p id="editorTrackNotice" role="status"></p>');
  el('editorSwapLibraryHost').hidden=true;
+ el('legacyUndoEdit').addEventListener('click',()=>{try{undoManualEdit();renderUndoAction();}catch(error){importNotice('Undo failed: '+error.message,'error');}});
  const destinations={
   studioInspector:el('editorTrackDialog'),
   studioSetTools:el('editorSetDialog'),
@@ -81,6 +83,7 @@ function initializeContextualEditor(root,returnToEditor){
   }
  }
  function render(){
+  el('legacyUndoEdit').disabled=!manualUndo.length;
   const index=playlist.findIndex(track=>String(track.id)===studioSelectedId);
   const track=playlist[index];
   bar.hidden=!track||!document.body.classList.contains('studio-editor-open');

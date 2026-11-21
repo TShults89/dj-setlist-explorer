@@ -36,6 +36,7 @@
     "editor/constraints.js",
     "editor/swaps.js",
     "editor/order.js",
+    "editor/undo.js",
     "editor/reflow.js",
     "editor/placement.js",
     "planning/must-play.js",

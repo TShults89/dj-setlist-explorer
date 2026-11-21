@@ -25,7 +25,7 @@ function refreshEntireSet(){
     showRefreshStatus('Settings or edits changed while refresh was pending. Refresh cancelled; your newer edits were kept.','warning');return;
    }
    applySessionChange(rollback=>{
-   lastFullRefresh=old;moveAssist=null;lastReflow=null;cfg.manualOrder=null;clearAutoSnapshot();
+   lastFullRefresh={...old,editOrder:nextEditOrder(),editLabel:'refresh'};moveAssist=null;lastReflow=null;cfg.manualOrder=null;clearAutoSnapshot();
    rememberSelectionForRotation(rollback.playlist);cfg.variation++;
    manualUndo=[];lockUndo=[];swapUndo=[];
    optimizeSoftPositions=true;try{updateAndRender();}finally{optimizeSoftPositions=false;}
@@ -53,5 +53,7 @@ function restoreLastFullSet(){
    applySelectionFrame(saved.frame);
   });
   saveSongLocks();keepSwaps();saveManualOrder();showRefreshStatus('Previous set restored with exact settings, selections and editing history.','success');
+  renderUndoAction();return true;
  }catch(err){showRefreshStatus('Restore failed; current session unchanged. '+err.message,'error');}
+ return false;
 }

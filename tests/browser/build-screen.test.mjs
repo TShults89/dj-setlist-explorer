@@ -309,13 +309,14 @@ for(const surface of ['Build','Compatibility'])test(surface+' cancels a delayed 
  }
  assert.notEqual(await exact(page),original);
  await page.locator(buildSurface?'#buildClearArtists':'#clearArtists').click();
- assert.equal(await exact(page),original);
+ const newer=await exact(page);
+ assert.deepEqual(JSON.parse(newer).session.frame,JSON.parse(original).session.frame);
  await page.evaluate(name=>window.preferenceReads[name](),file);
  const status=buildSurface?'#buildArtistStatus':'#notify';
  await page.waitForFunction(selector=>/cancelled|Preferences loaded/.test(document.querySelector(selector).textContent),status);
  assert.match(await page.locator(status).textContent(),/cancelled.*Retry/i);
- assert.equal(await exact(page),original);
- await assertDraftCheckpoint(page,original);
+ assert.equal(await exact(page),newer);
+ await assertDraftCheckpoint(page,newer);
 });
 
 for(const replacement of ['project','collection'])test('Build cancels a delayed preference import after a '+replacement+' switch',async t=>{

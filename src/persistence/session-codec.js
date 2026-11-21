@@ -38,13 +38,21 @@ function historyReferences(history,items,index=collectionTrackIndex(items)){
  if(history.lastFullRefresh!=null&&(!history.lastFullRefresh.frame||!history.lastFullRefresh.history))throw Error('Invalid refresh restore entry.');
  if(history.lastReflow!=null&&(!Array.isArray(history.lastReflow.manualOrder)||!Array.isArray(history.lastReflow.manualUndo)||!Array.isArray(history.lastReflow.swapUndo)))throw Error('Invalid reflow restore entry.');
  const ids=new Set();
+ const validateEditMarker=entry=>{
+  if(entry&&typeof entry==='object'&&!Array.isArray(entry)&&
+     (Object.hasOwn(entry,'editOrder')||Object.hasOwn(entry,'editLabel'))&&
+     (!Number.isSafeInteger(entry.editOrder)||entry.editOrder<1||!EDIT_LABELS.includes(entry.editLabel)))throw Error('Invalid edit sequence or label.');
+ };
  const walk=(v,key='')=>{
   if(v==null)return;
+  if(['manualUndo','swapUndo'].includes(key)&&Array.isArray(v))v.forEach(validateEditMarker);
+  if(['lastFullRefresh','lastReflow'].includes(key))validateEditMarker(v);
   if(key==='history'){for(const id of historyReferences(v,items,index))ids.add(id);return;}
   if(key==='frame'){validateFrame(v,items,index);v.playlist.forEach(id=>ids.add(id));}
   if(['manualOrder','playlist','refreshAvoid'].includes(key)&&Array.isArray(v))for(const id of v){if(typeof id!=='string')throw Error('Invalid history track reference.');ids.add(id);}
   if(key==='refreshHistory'){if(!Array.isArray(v))throw Error('Invalid history.');v.flat().forEach(id=>ids.add(id));}
-  if(key==='energyRatings'&&v&&typeof v==='object')Object.keys(v).forEach(id=>ids.add(id));
+  if(key==='energyRatings'&&v&&typeof v==='object'){Object.keys(v).forEach(id=>ids.add(id));return;}
+  if(key==='manualStyles')return;
   if(key==='id'){if(typeof v!=='string')throw Error('Invalid history identity.');ids.add(v);}
   if(v&&typeof v==='object'){
    if(Object.hasOwn(v,'locks')||Object.hasOwn(v,'pins'))validateSavedControls({locks:v.locks||[],pins:v.pins||[]});
@@ -134,6 +142,8 @@ function undoManualEdit(){
  if(!manualUndo.length)return;
  sessionTransaction(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
+  discardLaterEdits(entry?.editOrder);
+  if(entry?.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);
   if(entry&&entry.frame)applySelectionFrame(entry.frame);
   else{cfg.manualOrder=entry;if(locks){cfg.locks=locks.locks;cfg.pins=locks.pins;}clearAutoSnapshot();updateAndRender();}
  });
@@ -142,7 +152,7 @@ function undoManualEdit(){
 function undoSwapEdit(){
  if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing a swap.');
  if(!swapUndo.length)return;
- sessionTransaction(()=>{const entry=swapUndo.pop();if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
+ sessionTransaction(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 

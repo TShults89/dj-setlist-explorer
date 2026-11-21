@@ -18,7 +18,7 @@ document.querySelector('#reroll').addEventListener('click',()=>{
   pushManualUndo();
   rememberSelectionForRotation(playlist);
   cfg.variation++;
- });
+ },'re-roll');
  if(changed){
   finishRecommendationCycle('next');
   const notes=selectionDiagnostics.filter(message=>message.startsWith('Discovery: ')||message.startsWith('Could not include')||message.startsWith('Recommendation exclusions'));
