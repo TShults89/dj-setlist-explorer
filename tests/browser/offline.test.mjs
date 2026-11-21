@@ -265,8 +265,11 @@ test('unsafe and ambiguous XML inputs leave the complete active session unchange
  }
 });
 test('new collection with overlapping IDs clears annotations; undo restores exact order, histories and prior editor undo', async t=>{
- const page=await open(t);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
+ const page=await open(t),snapshot=()=>page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
+ const original=await snapshot();await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
+ const moved=await snapshot();
  const first=(await ids(page))[0];await page.locator(`[data-studio-lock="${first}"]`).selectOption('keep');
+ const kept=await snapshot();
  await editTrack(page,first);await page.locator('#studioRating').selectOption('8');
  const before=await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo}));
  const tracks=makeCatalog(60).map(t=>({...t,title:'Synthetic Other '+t.id,artist:'Fictional Other'}));
@@ -278,9 +281,9 @@ test('new collection with overlapping IDs clears annotations; undo restores exac
  assert.equal(await reopened.evaluate(()=>catalogRevision(library)),await reopened.evaluate(()=>libraryInfo.revision));
  await page.locator('#undoXmlImport').click();await page.waitForFunction(()=>library.length===180);
  assert.equal(await page.evaluate(()=>JSON.stringify({library,cfg,playlist,manualUndo,lockUndo,swapUndo})),before);
- await page.locator('#undoOrder').click();assert.equal(await page.evaluate(id=>cfg.energyRatings[id],first),undefined);
- assert.deepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
- await page.locator('#undoOrder').click();assert.notDeepEqual(await ids(page),JSON.parse(before).playlist.map(t=>t.id));
+ await page.locator('#undoOrder').click();assert.equal(await snapshot(),kept);
+ await page.locator('#undoOrder').click();assert.equal(await snapshot(),moved);
+ await page.locator('#undoOrder').click();assert.equal(await snapshot(),original);
 });
 test('confirmed collection updates preserve exact set; missing selected IDs and reassigned IDs report conflicts',async t=>{
  const page=await open(t);await importXml(page,'local.xml',36);await editSlot(page,0);await page.locator('#studioPosition').selectOption('4');
