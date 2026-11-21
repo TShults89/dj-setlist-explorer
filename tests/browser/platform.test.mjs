@@ -25,6 +25,23 @@ async function importTracks(page,tracks){await page.locator('#newXmlFile').setIn
 async function save(t,page){const temp=await mkdtemp(join(tmpdir(),'dj-platform-synthetic-'));t.after(()=>rm(temp,{recursive:true,force:true}));if(await page.locator('#projectSave').isVisible()){await page.locator('.application-nav [data-application-screen="home"]').click();await page.locator('[data-home-task="homeBackupsDialog"]').click();}const event=page.waitForEvent('download');const button=await page.locator('#saveUpdatedHtml').isVisible()?page.locator('#saveUpdatedHtml'):page.locator('#homeBackupsDialog [data-save-session]');await button.click();const file=join(temp,'synthetic-platform-session.html');await(await event).saveAs(file);return pathToFileURL(file).href;}
 for(const engine of engines){
  if(!types[engine])throw Error('Unknown requested browser '+engine);
+ for(const count of [3206,10000])test('platform '+engine+': an automatic-set Swap changes exactly one slot with '+count+' tracks',async t=>{
+  const page=await open(t,engine,1050,false);await importTracks(page,makeCatalog(count));
+  await page.locator('#homeContinue').click();
+  const original=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+  const order=await page.evaluate(()=>playlist.map(track=>track.id));
+  await page.locator('[data-studio-select="'+order[0]+'"]').click();
+  await page.locator('#editorSwap').click();
+  const choice=page.locator('#swapResults [data-use-track]:not([disabled])').first();
+  const candidate=await choice.getAttribute('data-use-track');
+  await choice.click();
+  const expected=[...order];expected[0]=candidate;
+  assert.deepEqual(await page.evaluate(()=>playlist.map(track=>track.id)),expected);
+  assert.equal(await page.evaluate(()=>pinSnapshot()[0].slot),0);
+  await page.locator('#editorMore').click();
+  await page.locator('[data-editor-command="undoSwap"]').click();
+  assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),original);
+ });
  test('platform '+engine+': exclusion controls are keyboard accessible and a refresh consumes the temporary rule',async t=>{
   const page=await open(t,engine,390,false);
   await importTracks(page,alphaCatalog());
