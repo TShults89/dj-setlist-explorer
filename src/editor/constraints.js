@@ -60,7 +60,16 @@ function placeMovableSongs(set,pins){
  for(const lock of pins.softLocks){
   const from=set.findIndex(t=>String(t.id)===lock.id);if(from<0)throw new ConstraintError('Kept song '+lock.id+' was not selected.');
   let best=-Infinity,slot=from;
-  for(let i=0;i<set.length;i++){
+  const available=Array.from({length:set.length},(_,i)=>i).filter(i=>{
+   if(frozen.has(i))return false;
+   const occupant=pins.softLocks.find(l=>l.id===String(set[i].id));
+   return i===from||!occupant||lock.mustPlay&&occupant.mustPlay;
+  });
+  const preferred=lock.mustPlay&&lock.placement!=='automatic'?mustPlayPreferredSlots(lock,set.length):available;
+  const inRegion=available.filter(i=>preferred.includes(i));
+  const nearest=Math.min(...available.map(i=>Math.min(...preferred.map(at=>Math.abs(at-i)))));
+  const candidates=inRegion.length?inRegion:available.filter(i=>Math.min(...preferred.map(at=>Math.abs(at-i)))===nearest);
+  for(const i of candidates){
    if(frozen.has(i))continue;
    const occupant=pins.softLocks.find(l=>l.id===String(set[i].id));
    if(i!==from&&occupant&&!(lock.mustPlay&&occupant.mustPlay))continue;
