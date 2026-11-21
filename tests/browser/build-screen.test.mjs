@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {build} from '../../scripts/build-offline.mjs';
-import {alphaCatalog,makeCatalog,toXml} from '../helpers/synthetic.mjs';
+import {alphaCatalog,makeCatalog,toXml,placementCatalog} from '../helpers/synthetic.mjs';
 
 let browser,url;
 before(async()=>{
@@ -46,6 +46,53 @@ const committed=page=>page.evaluate(()=>{
  return JSON.stringify({frame,history:historyFrame()});
 });
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
+
+test('new Must-Play exact locks use the pending region and profile when the song is absent from the current set',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ const tracks=await page.evaluate(()=>library.filter(track=>!playlist.some(selected=>selected.id===track.id)).slice(0,3));
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildProfile').selectOption('festival');
+ for(const [index,placement] of ['middle','peak','late'].entries()){
+  await openDialog(page,'buildTracks');
+  await page.locator('#buildTrackSearch').fill(tracks[index].title);
+  await page.locator('[data-build-add-track="'+tracks[index].id+'"]').click();
+  await done(page,'buildTracks');
+  const target='[data-build-track="'+tracks[index].id+'"]';
+  await page.locator(target+'[data-placement-field="placement"]').selectOption(placement);
+  await page.locator(target+'[data-placement-field="locked"]').check();
+  const expected=placement==='middle'?13:placement==='peak'?20:20;
+  assert.equal(Number(await page.locator(target+'[data-placement-field="slot"]').inputValue()),expected);
+ }
+});
+
+for(const count of [3206,10000])test('Build '+count+' tracks: flexible closer, middle song, fixed closer and refresh use the real planner',async t=>{
+ const page=await open(t);await importTracks(page,placementCatalog(count));
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildProfile').selectOption('festival');
+ await openDialog(page,'buildAdvanced');
+ await page.locator('[data-build-field="start"]').fill('125');await page.locator('[data-build-field="peak"]').fill('132');
+ await done(page,'buildAdvanced');
+ await openDialog(page,'buildTracks');
+ await page.locator('#buildTrackSearch').fill('Synthetic Dotted Signal');
+ await page.locator('[data-build-add-track="1"]').click();
+ await page.locator('#buildTrackSearch').fill('Synthetic Skyline');
+ await page.locator('[data-build-add-track="2"]').click();
+ await done(page,'buildTracks');
+ await page.locator('[data-build-track="1"][data-placement-field="placement"]').selectOption('middle');
+ await page.locator('[data-build-track="2"][data-placement-field="placement"]').selectOption('closing');
+ await page.locator('#buildGenerate').click();
+ await page.locator('#application-editor').waitFor();
+ assert.ok(await page.evaluate(()=>playlist.findIndex(t=>t.id==='2')>=22));
+ assert.ok(await page.evaluate(()=>Math.abs(playlist.findIndex(t=>t.id==='1')/24-.5)<=.15));
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
+ assert.ok(await page.evaluate(()=>playlist.findIndex(t=>t.id==='2')>=22&&playlist.some(t=>t.id==='1')));
+ await page.locator('#studioConfigure').click();
+ await page.locator('[data-build-track="2"][data-placement-field="locked"]').check();
+ await page.locator('#buildGenerate').click();await page.locator('#application-editor').waitFor();
+ assert.equal(await page.evaluate(()=>playlist.at(-1).id),'2');
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
+ assert.equal(await page.evaluate(()=>playlist.at(-1).id),'2');
+});
 test('start and discard the first draft invalidates an older Build import',async t=>{
  const page=await open(t);await importTracks(page,makeCatalog(80));
  await nav(page,'build');await openDialog(page,'buildArtists');

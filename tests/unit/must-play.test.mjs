@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeAlpha} from '../helpers/alpha-vm.mjs';
-import {makeCatalog,alphaCatalog,replacementCatalog} from '../helpers/synthetic.mjs';
+import {makeCatalog,alphaCatalog,replacementCatalog,placementCatalog} from '../helpers/synthetic.mjs';
 const entry=(id,placement='automatic',locked=false,slot=null)=>({id:String(id),placement,locked,slot});
 const state='JSON.stringify(payloadFromSession())';
 function setup(tracks=makeCatalog()){const a=makeAlpha(tracks);a.headlessRender();a.run('updateSelection()');return a;}
@@ -23,10 +23,10 @@ test('Must-Play: 10000-track real planner respects multi-anchor locks and availa
  assert.equal(a.run('playlist[0].id'),'9999');assert.equal(a.run('playlist.at(-1).id'),'10000');assert.equal(a.run('playlist[5].id'),'5000');
  assert.equal(a.run('validateSessionPayload(payloadFromSession()).session.frame.cfg.mustPlay.length'),5);
 });
-test('Must-Play: flexible placement is a bounded preference and musical fit can move an opening request',()=>{
+test('Must-Play: flexible opening ranks musical fit within its preferred region, exact locks retain the endpoint',()=>{
  const a=setup();
  a.run(`cfg.mustPlay=[{id:'1',placement:'opening',locked:false,slot:null}];movableSongSlotScore=(t,i)=>i===10?100:0;result=planGeneratedSet();`);
- assert.equal(a.run('result.tracks[10].id'),'1');
+ assert.ok(a.run("result.tracks.findIndex(t=>t.id==='1')<3"));
  a.run(`cfg.mustPlay[0].locked=true;result=planGeneratedSet();`);assert.equal(a.run('result.tracks[0].id'),'1');
  a.run(`cfg.mustPlay[0].locked=false;movableSongSlotScore=()=>0;result=planGeneratedSet();`);assert.equal(a.run('result.tracks[0].id'),'1');
  a.run(`cfg.mustPlay[0].placement='peak';cfg.profile='two';`);assert.ok(a.run('mustPlayHome(cfg.mustPlay[0])>.7'));
@@ -89,4 +89,46 @@ test('Must-Play: same-collection reconciliation includes unselected old history 
 test('Must-Play: an entirely required sparse set can exchange flexible anchors to improve fit',()=>{
  const a=setup(makeCatalog(3));a.run(`cfg.mustPlay=library.map(t=>({id:t.id,placement:'automatic',locked:false,slot:null}));movableSongSlotScore=(t,i)=>t.id==='1'&&i===2?100:0;result=planGeneratedSet();`);
  assert.equal(a.run('result.tracks[2].id'),'1');assert.equal(a.run('new Set(result.tracks.map(t=>t.id)).size'),3);
+});
+
+for(const count of [3206,10000])test('Must-Play: '+count+' tracks keep a 126 BPM closer late in a 125–132 BPM festival set',()=>{
+ const a=setup(placementCatalog(count));
+ a.run("cfg.duration=90;cfg.interval=3.6;cfg.start=125;cfg.peak=132;cfg.style='auto';cfg.profile='festival';cfg.discovery='deep';cfg.preferredArtists=['Fictional Aster','Fictional Lake'];");
+ assert.equal(requireSongs(a,[entry(1,'middle'),entry(2,'closing')]),true);
+ assert.equal(a.run('playlist.length'),25);
+ assert.ok(a.run("playlist.findIndex(t=>t.id==='2')>=22"));
+ assert.ok(a.run("Math.abs(playlist.findIndex(t=>t.id==='1')/24-.5)<=.15"));
+ assert.ok(a.run("Math.abs(playlist.at(-2).bpm-playlist.at(-1).bpm)<=6"));
+ const before=a.run(state);
+ a.run('refreshEntireSet()');a.flushTimers();
+ assert.ok(a.run("playlist.findIndex(t=>t.id==='2')>=22"));
+ assert.ok(a.run("playlist.some(t=>t.id==='1')"));
+ a.run('restoreLastFullSet()');assert.equal(a.run(state),before);
+ assert.equal(requireSongs(a,[entry(1,'middle'),entry(2,'closing',true)]),true);
+ assert.equal(a.run("playlist.at(-1).id"),'2');
+ a.run("refreshEntireSet()");a.flushTimers();
+ assert.equal(a.run("playlist.at(-1).id"),'2');
+});
+
+test('Must-Play: fixed slots can relax a preferred window with an actionable explanation',()=>{
+ const a=setup(placementCatalog(80));
+ a.run("cfg.start=125;cfg.peak=132;cfg.mustPlay=[{id:'1',placement:'closing',locked:false,slot:null}];cfg.locks=[22,23,24].map((slot,i)=>({id:String(10+i),mode:'position',slot,position:slot/24}));result=planGeneratedSet();");
+ assert.equal(a.run("result.tracks.findIndex(t=>t.id==='1')"),21);
+ assert.match(a.run("result.diagnostics.join(' ')"),/outside Closing.*Free a nearby slot/);
+ const before=a.run(state);
+ assert.equal(requireSongs(a,[entry(1,'closing',true)]),false);
+ assert.equal(a.run(state),before);
+});
+
+test('Must-Play: locked and flexible closers both explain an unavoidable poor transition',()=>{
+ const tracks=placementCatalog(100).map(track=>({...track,bpm:132,key:'8A'}));
+ Object.assign(tracks[1],{bpm:118,key:'1B'});
+ const a=setup(tracks);
+ for(const locked of [false,true]){
+  a.context.locked=locked;
+  a.run("cfg.mustPlay=[{id:'2',placement:'closing',locked,slot:null}];result=planGeneratedSet();");
+  assert.match(a.run("result.diagnostics.join(' ')"),/Must-Play transition.*Swap a neighbor/);
+  assert.ok(a.run("result.tracks.findIndex(t=>t.id==='2')>=22"));
+  if(locked)assert.equal(a.run("result.tracks.at(-1).id"),'2');
+ }
 });

@@ -47,6 +47,16 @@ export function preferredArtistCatalog(count){
  return tracks;
 }
 
+// A fictional 25-slot festival set with a lower-tempo requested closer.
+export function placementCatalog(count=3206){
+ const tracks=makeCatalog(count).map((track,i)=>({...track,bpm:125+i%8,key:'8A',genre:'Tech House'}));
+ Object.assign(tracks[0],{title:'Synthetic Dotted Signal (Extended Mix)',artist:'Fictional Static',bpm:130});
+ Object.assign(tracks[1],{title:'Synthetic Skyline (Extended Mix)',artist:'Fictional Aster & Fictional Voice',bpm:126});
+ tracks[2].artist='Fictional Aster';
+ tracks[3].artist='Fictional Lake';
+ return tracks;
+}
+
 // Seventy eligible tracks, only thirty of them close to the set's tempo and key.
 export function narrowRotationCatalog(count){
  return makeCatalog(count).map((track,index)=>({...track,

@@ -90,7 +90,7 @@ function commitBuildDraft(draft){
   finishRecommendationCycle('next');
   savePrefs();
   requestAutoSave();
-  const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: ')||message.startsWith('Recommendation exclusions'));
+  const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: ')||message.startsWith('Recommendation exclusions')||message.startsWith('Must-Play'));
   if(notes.length)document.getElementById('notify').textContent=notes.join(' ');
  }
  return changed;
