@@ -1,0 +1,53 @@
+name: Verify exact alpha corrective acceptance build
+on:
+  push:
+    branches: [verify/alpha-corrections-b167aaa]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact merged source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b167aaaed59c8c8c34f190ef13b5e3cc879f18ec
+          path: source
+          persist-credentials: false
+      - name: Check out isolated verification harness
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: verification
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: source/.nvmrc
+      - name: Check and build exact merged source
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = "b167aaaed59c8c8c34f190ef13b5e3cc879f18ec"
+          test -z "$(git status --porcelain)"
+          npm ci --ignore-scripts
+          npm run check
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Verify original failures and exact offline deliverable
+        working-directory: source
+        run: |
+          set -e
+          set -o pipefail
+          node --test --test-concurrency=1 --test-name-pattern='corrupt newer|retires the in-flight protection|applies before another tab|in-place artist edit|explicit revert|discards? the first draft|pending Compatibility import|older Build import|named AutoSave revision' tests/browser/autosave.test.mjs tests/browser/build-screen.test.mjs
+          mkdir -p ../owner
+          cp dist/dj-setlist-explorer.html ../owner/DJ_Setlist_Explorer_Clean_Alpha_Corrections.html
+          echo "1b87716a028b679c7fdf36f1fc640699d68ee8246c4aadc3c09262bec6ae0a0f  ../owner/DJ_Setlist_Explorer_Clean_Alpha_Corrections.html" | sha256sum -c -
+          sha256sum dist/dj-setlist-explorer-demo.html
+          node ../verification/verification/alpha-owner-acceptance.mjs | tee ../owner/verification-evidence.txt
+          (cd ../owner && sha256sum DJ_Setlist_Explorer_Clean_Alpha_Corrections.html > DJ_Setlist_Explorer_Clean_Alpha_Corrections.sha256)
+          test -z "$(git status --porcelain)"
+      - name: Preserve Clean HTML and evidence privately
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: DJ_Setlist_Explorer_Alpha_Corrections_b167aaa
+          path: owner/
+          retention-days: 30
+          if-no-files-found: error
