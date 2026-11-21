@@ -26,9 +26,9 @@ function validateMustPlayFrame(settings,ids,items,index=null){
   if(entry.locked&&index!==slot)throw Error('Saved Must-Play position does not match the exact selected order.');
  }
 }
-function mustPlayHome(v){
+function mustPlayHome(v,settings=cfg){
  if(v.placement==='peak'){
-  let best=-Infinity,home=.5;for(let i=0;i<=100;i++){const p=i/100,e=desiredEnergy(p);if(e>best){best=e;home=p;}}return home;
+  let best=-Infinity,home=.5;for(let i=0;i<=100;i++){const p=i/100,e=2.8+(settings.energy-2.8)*interpolate(shapes[settings.profile],p);if(e>best){best=e;home=p;}}return home;
  }
  return ({opening:0,early:.2,middle:.5,late:.8,closing:1})[v.placement]??.5;
 }

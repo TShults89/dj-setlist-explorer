@@ -47,6 +47,24 @@ const committed=page=>page.evaluate(()=>{
 });
 const exact=page=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
 
+test('new Must-Play exact locks use the pending region and profile when the song is absent from the current set',async t=>{
+ const page=await open(t);await importTracks(page,makeCatalog(80));
+ const tracks=await page.evaluate(()=>library.filter(track=>!playlist.some(selected=>selected.id===track.id)).slice(0,3));
+ await page.locator('#appStartNewSet').click();
+ await page.locator('#buildProfile').selectOption('festival');
+ for(const [index,placement] of ['middle','peak','late'].entries()){
+  await openDialog(page,'buildTracks');
+  await page.locator('#buildTrackSearch').fill(tracks[index].title);
+  await page.locator('[data-build-add-track="'+tracks[index].id+'"]').click();
+  await done(page,'buildTracks');
+  const target='[data-build-track="'+tracks[index].id+'"]';
+  await page.locator(target+'[data-placement-field="placement"]').selectOption(placement);
+  await page.locator(target+'[data-placement-field="locked"]').check();
+  const expected=placement==='middle'?13:placement==='peak'?20:20;
+  assert.equal(Number(await page.locator(target+'[data-placement-field="slot"]').inputValue()),expected);
+ }
+});
+
 for(const count of [3206,10000])test('Build '+count+' tracks: flexible closer, middle song, fixed closer and refresh use the real planner',async t=>{
  const page=await open(t);await importTracks(page,placementCatalog(count));
  await page.locator('#appStartNewSet').click();

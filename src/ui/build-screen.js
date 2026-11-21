@@ -261,7 +261,9 @@ function initializeBuildScreen(host,onCommitted){
     const key=field.dataset.placementField;
     entry[key]=key==='locked'?field.checked:key==='slot'?Number(field.value)-1:field.value;
     if(entry.locked&&entry.slot===null&&!['opening','closing'].includes(entry.placement)){
-     entry.slot=Math.max(0,playlist.findIndex(track=>track.id===entry.id));
+     const current=playlist.findIndex(track=>track.id===entry.id);
+     const count=minMax(Math.round(pending.settings.duration/pending.settings.interval),7,70);
+     entry.slot=current>=0?current:Math.round(mustPlayHome(entry,pending.settings)*Math.max(0,count-1));
     }
    });
    renderRequired();

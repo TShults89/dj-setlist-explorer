@@ -11,3 +11,5 @@ The generator adapts its local tempo target toward required songs within about t
 This intentionally changes flexible Must-Play placement. A previous test that deliberately forced an opener to track 11 was updated to require a position in the opening region. All eleven frozen generation-order files remain byte-for-byte unchanged. Generation without Must-Play requests has the same tempo targets and musical scores. XML, saving and identity formats are unchanged.
 
 The regression fixture is wholly fictional. It reproduces a 25-track Festival set with 125–132 BPM targets, a middle requirement and a 126 BPM / 8A requested closer, with 3,206 and 10,000 synthetic records. It covers flexible and fixed endpoints, refresh, exact restore, an occupied preferred region, and conflicting exact locks.
+
+Build now initializes an exact position for a newly required song using the pending draft’s region, duration and profile when that song is absent from the working set. It previously defaulted to slot 1. Existing selected songs retain their current slot when locked. The form displays the proposed exact position for review before generation.
