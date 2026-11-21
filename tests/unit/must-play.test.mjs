@@ -119,3 +119,16 @@ test('Must-Play: fixed slots can relax a preferred window with an actionable exp
  assert.equal(requireSongs(a,[entry(1,'closing',true)]),false);
  assert.equal(a.run(state),before);
 });
+
+test('Must-Play: locked and flexible closers both explain an unavoidable poor transition',()=>{
+ const tracks=placementCatalog(100).map(track=>({...track,bpm:132,key:'8A'}));
+ Object.assign(tracks[1],{bpm:118,key:'1B'});
+ const a=setup(tracks);
+ for(const locked of [false,true]){
+  a.context.locked=locked;
+  a.run("cfg.mustPlay=[{id:'2',placement:'closing',locked,slot:null}];result=planGeneratedSet();");
+  assert.match(a.run("result.diagnostics.join(' ')"),/Must-Play transition.*Swap a neighbor/);
+  assert.ok(a.run("result.tracks.findIndex(t=>t.id==='2')>=22"));
+  if(locked)assert.equal(a.run("result.tracks.at(-1).id"),'2');
+ }
+});

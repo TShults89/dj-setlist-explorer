@@ -1,5 +1,5 @@
-// Mandatory identities extend the existing protection planner. No new candidate
-// scoring or duplicate-family rules are introduced for automatic selections.
+// Mandatory identities extend the existing planner. Without Must-Play requests,
+// automatic scoring is unchanged; recording-family rules remain shared.
 const MUST_PLAY_PLACEMENTS={automatic:'Automatic',opening:'Opening',early:'Early Set',middle:'Middle',peak:'Peak-Time',late:'Late Set',closing:'Closing'};
 function validateMustPlay(list){
  if(!Array.isArray(list)||list.length>70)throw Error('Must-Play supports at most 70 songs.');
@@ -85,9 +85,9 @@ function fitMustPlayNeighbors(set,pins,pool,recency){
 function mustPlayPlacementFeedback(set){
  const notes=[];
  for(const entry of cfg.mustPlay||[]){
-  if(entry.locked||entry.placement==='automatic')continue;
+  if(entry.placement==='automatic'&&!entry.locked)continue;
   const slot=set.findIndex(track=>String(track.id)===entry.id),track=set[slot];
-  if(!mustPlayPreferredSlots(entry,set.length).includes(slot)){
+  if(!entry.locked&&!mustPlayPreferredSlots(entry,set.length).includes(slot)){
    notes.push('Must-Play placement: “'+track.title+'” is at #'+(slot+1)+' outside '+MUST_PLAY_PLACEMENTS[entry.placement]+
     ' because protected songs occupy the preferred region. Free a nearby slot or choose another placement; use Lock Position for an exact slot.');
   }
