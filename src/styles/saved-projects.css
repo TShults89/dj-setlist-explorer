@@ -12,7 +12,7 @@
 #projectList li>div:first-child,#projectVersions li>div:first-child{min-width:0;overflow-wrap:anywhere}
 #projectList small,#projectVersions small{display:block;color:var(--sub);margin-top:3px}
 .project-active{font-size:11px;color:var(--teal)}
-#projectSave{white-space:nowrap}
+#projectSave,#editorSaveAs{white-space:nowrap}
 @media(max-width:500px){
  #savedSets{padding:12px}
  #projectList li,#projectVersions li{align-items:start;flex-direction:column}

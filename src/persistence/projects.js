@@ -1,5 +1,5 @@
 // A named project owns the active working session only after an explicit open or save.
-let activeProject=null,projectBusy=false,projectExperience=null;
+let activeProject=null,projectBusy=false,projectExperience=null,projectSaveAsOpen=false;
 let activeProjectRevision=0;
 const hasProjectWork=()=>!!(library.length||playlist.length||cfg.buildDraft);
 const workingProjectName=()=>activeProject?.name||(cfg.buildDraft?.mode==='new'?cfg.buildDraft.settings.setName:cfg.setName)||'Untitled set';
@@ -45,12 +45,12 @@ async function protectWorkingSet(){
  return confirm('The current set could not be saved. Leave it anyway? Cancel to export a .djset or use Save As first.');
 }
 
-async function saveProjectAs(name,payload=payloadFromSession()){
+async function saveProjectAs(name,payload){
  name=projectName(name);
+ if(autoSaving)await autoSaving;
  const stamp=autosaveStamp();
- const prepared=await packProjectRevision(payload);
- // Saving a copy still works after an optimistic lock or quota error on the old set.
- if(activeProject)await flushAutoSave(true);
+ const prepared=await packProjectRevision(payload??payloadFromSession());
+ // Branch the current working copy without flushing pending edits to its source.
  let head;
  setAutoSaveStatus('saving','Saving…');
  try{head=await writeProjectRevision(prepared,{id:projectId(),token:null},name,{kind:'saved'});}
