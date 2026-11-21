@@ -1,6 +1,6 @@
 function initializeSavedProjects(root,onOpened){
  const home=document.getElementById('application-home'),el=id=>document.getElementById(id);
- el('projectSave').insertAdjacentHTML('afterend','<button class="button" id="editorSaveAs" type="button" title="Create and edit an independent copy">Save As…</button>');
+ el('projectSave').insertAdjacentHTML('afterend','<button class="button" id="editorSaveAs" type="button" data-project-runtime title="Create and edit an independent copy">Save As…</button>');
  el('projectSave').title='Save changes to the active project';
  el('appCompatibility').insertAdjacentHTML('beforebegin',`
   <section id="savedSets" data-project-runtime aria-labelledby="savedSetsTitle">
@@ -144,6 +144,7 @@ function initializeSavedProjects(root,onOpened){
  el('projectNameDialog').addEventListener('close',()=>{
   projectSaveAsOpen=false;
   requestAutoSave();
+  flushAutoSave();
   if(nameOpener?.isConnected)nameOpener.focus({preventScroll:true});
  });
  el('projectManageDialog').addEventListener('close',()=>manageOpener?.isConnected&&manageOpener.focus({preventScroll:true}));

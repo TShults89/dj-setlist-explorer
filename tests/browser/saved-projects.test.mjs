@@ -297,6 +297,37 @@ test('editor Save As forks pending edits without writing a source revision and p
  assert.equal(await exact(page),JSON.stringify(JSON.parse(original).payload));
 });
 
+test('Save As: cancelling after the debounce expires resumes the original AutoSave',async t=>{
+ const {page}=await open(t);await importXml(page,80);await saveAs(page,'Synthetic cancellation source');
+ await nav(page,'editor');
+ const sourceId=await page.evaluate(()=>activeProject.id);
+ await page.evaluate(()=>{
+  document.getElementById('reroll').click();
+  document.getElementById('editorSaveAs').click();
+ });
+ const working=await exact(page);
+ await page.waitForTimeout(900);
+ assert.equal(await page.evaluate(()=>autoDirty&&!autoSaveTimer&&!autoSaving),true);
+ await close(page,'projectNameDialog');
+ await page.waitForTimeout(1100);
+ assert.equal(await page.evaluate(()=>!autoDirty&&!autoSaving&&autoStatusCurrent.state==='saved'),true);
+ assert.equal(await page.evaluate(()=>activeProject.id),sourceId);
+ assert.equal(await page.evaluate(async()=>JSON.stringify((await readProject(activeProject.id)).payload)),working);
+});
+
+test('Save As: portable reopen retains one functional editor Save As control',async t=>{
+ const {page,context}=await open(t);await importXml(page,80);await saveAs(page,'Synthetic portable source');await nav(page,'editor');
+ const expected=await exact(page);
+ await nav(page,'home');await page.locator('[data-home-task="homeBackupsDialog"]').click();
+ const html=await download(t,page,'#homeBackupsDialog [data-save-session]','synthetic-save-as-roundtrip.html');
+ const reopened=await context.newPage();await reopened.goto(pathToFileURL(html).href);await ready(reopened);
+ assert.equal(await exact(reopened),expected);
+ assert.equal(await reopened.locator('#editorSaveAs').count(),1);
+ await nav(reopened,'editor');await reopened.locator('#editorSaveAs').click();
+ await submitName(reopened,'Synthetic reopened variation');await active(reopened,'Synthetic reopened variation');
+ assert.equal(await exact(reopened),expected);
+});
+
 test('failed editor Save As retains working edits and source head, retry creates an independent unnamed or named copy',async t=>{
  const {page}=await open(t);await importXml(page,80);await nav(page,'editor');
  await page.locator('#editorSaveAs').click();await submitName(page,'Synthetic first');
