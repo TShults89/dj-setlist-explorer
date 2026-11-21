@@ -70,7 +70,7 @@ function confirmAddPicker(){const t=addCandidate;if(!t)return;const reason=addEl
 function renderManualState(){const active=Array.isArray(cfg.manualOrder),missing=active?cfg.manualOrder.length-manualTracks().length:0;
  document.getElementById('orderStatus').textContent=active?'Manual running order · '+playlist.length+' tracks'+(missing?' · '+missing+' missing after library update':''):'Automatic running order';
  document.getElementById('orderHelp').innerHTML=active?'Your custom order is preserved across settings changes and new variations. <b>To let the generator choose and reorder songs again, return to automatic order.</b>':'Add songs from the library, or move rows using ↑ / ↓, drag and drop, or the position selector. Your first edit switches into manual arrangement mode.';
- document.getElementById('undoOrder').disabled=!manualUndo.length;
+ renderUndoAction();
  document.getElementById('clearOrder').disabled=!active;
  document.getElementById('mix').textContent=playlist.length?(cfg.duration/playlist.length).toFixed(2)+'m':'—';
 }

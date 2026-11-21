@@ -23,7 +23,7 @@ function renderMoveAssist(){
 function suggestMoveNeighbors(){if(!moveAssist)return;moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Suggested changes are optional. Your moved song stays fixed.';}
 function reflowAroundMoved(){
  let rebuilt=false;
- const changed=runEditorCommand(()=>{rebuilt=performReflowAroundMoved();});
+ const changed=runEditorCommand(()=>{rebuilt=performReflowAroundMoved();},'rebuild');
  if(changed&&rebuilt){finishRecommendationCycle('next');finishRecommendationCycle('neighbor');}
  return changed;
 }
@@ -93,6 +93,7 @@ function restorePreReflow(){
    applySelectionFrame(saved.frame);
   });
 
-  saveSongLocks();saveManualOrder();keepSwaps();document.getElementById('notify').textContent='Exact pre-rebuild session restored.';
+  saveSongLocks();saveManualOrder();keepSwaps();document.getElementById('notify').textContent='Exact pre-rebuild session restored.';renderUndoAction();return true;
  }catch(err){importNotice('Could not restore rebuild: '+err.message+'. Current session unchanged.','error');}
+ return false;
 }

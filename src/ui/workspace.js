@@ -40,7 +40,7 @@ function renderStudio(){
  el('studioSavedDirection').hidden=['auto','blend','explore'].includes(cfg.style);text('studioSavedDirection','Restored legacy direction: '+cfg.style+'. Its saved behavior is preserved until you choose a different direction.');
  text('studioSetTitle',activeProject?.name||cfg.setName||'Your running order');
  text('studioMode',Array.isArray(cfg.manualOrder)?'Manual order · refresh rebuilds unlocked selections; Restore Previous Set undoes refresh.':'Automatic order · changes use your existing musical settings.');text('studioCount','/ '+playlist.length+' tracks');
- el('studioEmpty').hidden=playlist.length>0;el('undoOrder').disabled=!manualUndo.length;el('undoSwap').disabled=!swapUndo.length;
+ el('studioEmpty').hidden=playlist.length>0;renderUndoAction();el('undoSwap').disabled=!swapUndo.length;
  const body=el('studioTracks'),existing=new Map([...body.rows].map(row=>[row.dataset.studioId,row]));const rows=playlist.map((t,i)=>{
  const id=String(t.id),lock=selectedLock(id),explicit=explicitSelectedLock(id),required=(cfg.mustPlay||[]).some(v=>v.id===id),pin=pinSnapshot().some(p=>p.id===id),label=pin?'Pinned replacement':lock?.mode==='position'?'Position locked':lock?'Kept song':'Replaceable';
  const badges=[

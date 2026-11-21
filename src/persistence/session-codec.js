@@ -40,6 +40,10 @@ function historyReferences(history,items,index=collectionTrackIndex(items)){
  const ids=new Set();
  const walk=(v,key='')=>{
   if(v==null)return;
+  if(v&&typeof v==='object'&&(Object.hasOwn(v,'editOrder')||Object.hasOwn(v,'editLabel'))&&
+     (!Number.isSafeInteger(v.editOrder)||v.editOrder<1||!EDIT_LABELS.includes(v.editLabel)))throw Error('Invalid edit sequence or label.');
+  if(key==='editOrder'&&(!Number.isSafeInteger(v)||v<1))throw Error('Invalid edit sequence.');
+  if(key==='editLabel'&&!EDIT_LABELS.includes(v))throw Error('Invalid edit label.');
   if(key==='history'){for(const id of historyReferences(v,items,index))ids.add(id);return;}
   if(key==='frame'){validateFrame(v,items,index);v.playlist.forEach(id=>ids.add(id));}
   if(['manualOrder','playlist','refreshAvoid'].includes(key)&&Array.isArray(v))for(const id of v){if(typeof id!=='string')throw Error('Invalid history track reference.');ids.add(id);}
@@ -134,6 +138,8 @@ function undoManualEdit(){
  if(!manualUndo.length)return;
  sessionTransaction(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
+  discardLaterEdits(entry?.editOrder);
+  if(entry?.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);
   if(entry&&entry.frame)applySelectionFrame(entry.frame);
   else{cfg.manualOrder=entry;if(locks){cfg.locks=locks.locks;cfg.pins=locks.pins;}clearAutoSnapshot();updateAndRender();}
  });
@@ -142,7 +148,7 @@ function undoManualEdit(){
 function undoSwapEdit(){
  if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing a swap.');
  if(!swapUndo.length)return;
- sessionTransaction(()=>{const entry=swapUndo.pop();if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
+ sessionTransaction(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 

@@ -22,7 +22,7 @@ document.getElementById('confirmAdd').addEventListener('click',confirmAddPicker)
 document.getElementById('closeAdd').addEventListener('click',closeAddPicker);
 document.getElementById('addBackdrop').addEventListener('click',e=>{if(e.target.id==='addBackdrop')closeAddPicker();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('addBackdrop').hidden){e.preventDefault();closeAddPicker();}});
-document.getElementById('undoOrder').addEventListener('click',()=>{try{undoManualEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
+document.getElementById('undoOrder').addEventListener('click',()=>{try{undoLatestEdit();}catch(e){importNotice('Undo failed: '+e.message,'error');}});
 document.getElementById('clearOrder').addEventListener('click',()=>{if(Array.isArray(cfg.manualOrder)&&confirm('Return to automatic generation? This discards manual additions and custom track order. Previously pinned swaps are retained.'))clearManualOrder();});
 document.getElementById('swapResults').addEventListener('click',e=>{const b=e.target.closest('[data-use-track]');if(b&&!b.disabled&&swapSlot!==null)changePin(swapSlot,b.dataset.useTrack);});
 document.querySelectorAll('[data-swap-tab]').forEach(b=>b.addEventListener('click',()=>setSwapTab(b.dataset.swapTab)));

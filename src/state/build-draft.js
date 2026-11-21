@@ -85,7 +85,7 @@ function commitBuildDraft(draft){
   if(!playlist.length)throw new ConstraintError('No eligible recordings. Adjust the library filters or choose Must-Play Tracks.');
   syncSessionControls();
   render();
- });
+ },draft.mode==='edit'?'rebuild':'configuration');
  if(changed){
   finishRecommendationCycle('next');
   savePrefs();
