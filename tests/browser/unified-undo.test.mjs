@@ -60,3 +60,22 @@ test('editor primary Undo reverses mixed move, swap and refresh, including exact
  await page.waitForFunction(()=>!autoDirty&&!autoSaving);
  assert.equal(await page.evaluate(async()=>JSON.stringify((await readProject(activeProject.id)).payload)),original);
 });
+
+test('valid XML TrackIDs named like history markers remain durably saveable',async t=>{
+ const page=await open(t);
+ const tracks=makeCatalog(80);tracks[0].id='editOrder';tracks[1].id='editLabel';
+ await page.locator('.application-nav [data-application-screen="home"]').click();
+ await page.locator('[data-home-task="homeImportDialog"]').click();
+ await page.locator('#xmlImportMode').selectOption('new');
+ await page.locator('#newXmlFile').setInputFiles({name:'synthetic-marker-ids.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks))});
+ await page.waitForFunction(()=>library.length===80&&!importBusy);
+ await page.locator('#homeImportDialog [data-editor-close]').click();
+ await page.locator('#homeContinue').click();
+ await page.evaluate(()=>{setTrackEnergy('editOrder','9');setTrackEnergy('editLabel','8');moveTrack(3,5);});
+ const saved=await page.evaluate(()=>flushAutoSave());
+ assert.equal(saved,true,await page.locator('#autoSaveStatus').textContent());
+ assert.equal(await page.evaluate(async()=>{
+  const {payload}=await validateRecoveryRecord(await readRecoveryRecord(autoLastSaved.id));
+  return JSON.stringify(payload.session)===JSON.stringify(payloadFromSession().session);
+ }),true);
+});

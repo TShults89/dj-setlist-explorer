@@ -89,3 +89,20 @@ test('valid legacy frame-only histories retain valid aligned storage after marke
  a.run('moveTrack(5,6);undoLatestEdit();');
  assert.doesNotThrow(()=>a.run('encodeSessionPayload(payloadFromSession())'));
 });
+
+test('chronological validation does not treat nonnumeric TrackIDs as metadata fields',()=>{
+ const tracks=makeCatalog(180);tracks[0].id='editOrder';tracks[1].id='editLabel';
+ const a=setup(tracks);
+ a.run("setTrackEnergy('editOrder','9');setTrackEnergy('editLabel','8');moveTrack(3,5);");
+ assert.doesNotThrow(()=>a.run('encodeSessionPayload(payloadFromSession())'));
+});
+
+test('several restored sparse legacy frames retain usable repeated Undo',()=>{
+ const a=setup(),initial=a.run('JSON.stringify(selectionFrame())');
+ a.run('moveTrack(3,5);');const moved=a.run('JSON.stringify(selectionFrame())');
+ a.run("moveTrack(7,8);old=payloadFromSession();for(const h of old.session.history.manualUndo){delete h.editOrder;delete h.editLabel;}old.session.history.lockUndo=[];applyPortableSession(old,true);");
+ a.run('moveTrack(5,6);undoLatestEdit();encodeSessionPayload(payloadFromSession());undoManualEdit();encodeSessionPayload(payloadFromSession());');
+ assert.equal(a.run('JSON.stringify(selectionFrame())'),moved);
+ a.run('undoManualEdit();encodeSessionPayload(payloadFromSession());');
+ assert.equal(a.run('JSON.stringify(selectionFrame())'),initial);
+});
