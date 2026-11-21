@@ -7,9 +7,10 @@ function changePin(slot,trackId){return runEditorCommand(()=>{
  const status=swapEligibility(candidate,slot);
  if(status)return document.getElementById('notify').textContent='Cannot use that track: '+status;
  if(selectedLock(playlist[slot].id))throw new ConstraintError('Unlock the protected song before replacing it.');
- pushUndo();clearAutoSnapshot();if(Array.isArray(cfg.manualOrder)){cfg.manualOrder[slot]=String(trackId);}const previousPin=pinnedAt(slot)?.pin;const replacedId=String(playlist[slot].id);cfg.locks=lockSnapshot().filter(l=>l.id!==replacedId&&l.id!==String(trackId));
+ pushUndo();clearAutoSnapshot();const ids=playlist.map(track=>String(track.id));ids[slot]=String(trackId);if(Array.isArray(cfg.manualOrder))cfg.manualOrder=ids;const previousPin=pinnedAt(slot)?.pin;const replacedId=String(playlist[slot].id);cfg.locks=lockSnapshot().filter(l=>l.id!==replacedId&&l.id!==String(trackId));
  cfg.pins=pinSnapshot().filter(p=>!(previousPin&&p.id===previousPin.id&&Math.abs(p.position-previousPin.position)<.000001));
  cfg.pins.push({id:String(trackId),slot,position:playlist.length>1?slot/(playlist.length-1):0});
+ if(!Array.isArray(cfg.manualOrder))adoptAutoSnapshot(ids);
  closeSwapPicker();updateAndRender();document.getElementById('notify').textContent='Replaced track '+(slot+1)+' with '+candidate.title+'. This slot is now pinned.';
 });}
 
