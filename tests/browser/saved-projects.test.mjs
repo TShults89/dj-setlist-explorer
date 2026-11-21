@@ -266,6 +266,81 @@ test('3206 tracks: create, edit, checkpoint, duplicate, rename, restore, Save As
  }));
 });
 
+test('editor Save As forks pending edits without writing a source revision and preserves exact history',async t=>{
+ const {page}=await open(t);await importXml(page,3206);
+ await saveAs(page,'Synthetic source');
+ const original=await page.evaluate(async()=>JSON.stringify(await readProject(activeProject.id)));
+ const sourceId=await page.evaluate(()=>activeProject.id);
+ await nav(page,'editor');
+ await page.evaluate(()=>{
+  document.getElementById('reroll').click();
+  document.getElementById('editorSaveAs').click();
+ });
+ const branch=await exact(page);
+ await page.waitForTimeout(900);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),original);
+ assert.equal(await page.evaluate(()=>flushAutoSave(true)),false);
+ await submitName(page,'Synthetic variation');
+ await active(page,'Synthetic variation');
+ assert.notEqual(await page.evaluate(()=>activeProject.id),sourceId);
+ assert.equal(await exact(page),branch);
+ assert.equal(await page.evaluate(async()=>JSON.stringify((await readProject(activeProject.id)).payload)),branch);
+ assert.match(await page.locator('#studioSetTitle').textContent(),/Synthetic variation/);
+ assert.match(await page.locator('#libraryImportMessage').textContent(),/Now editing.*independent set/);
+ await page.locator('#refreshOrder').click();await page.waitForFunction(()=>!refreshBusy);
+ await settled(page);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),original);
+ await page.locator('#editorSaveAs').click();await submitName(page,'Synthetic variation two');
+ await active(page,'Synthetic variation two');
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),original);
+ await nav(page,'home');await openSet(page,'Synthetic source');await active(page,'Synthetic source');
+ assert.equal(await exact(page),JSON.stringify(JSON.parse(original).payload));
+});
+
+test('failed editor Save As retains working edits and source head, retry creates an independent unnamed or named copy',async t=>{
+ const {page}=await open(t);await importXml(page,80);await nav(page,'editor');
+ await page.locator('#editorSaveAs').click();await submitName(page,'Synthetic first');
+ await active(page,'Synthetic first');
+ const sourceId=await page.evaluate(()=>activeProject.id);
+ const durable=await page.evaluate(async()=>JSON.stringify(await readProject(activeProject.id)));
+ await page.evaluate(()=>{
+  document.getElementById('reroll').click();
+  document.getElementById('editorSaveAs').click();
+  window.normalProjectWrite=writeProjectRevision;
+  writeProjectRevision=async()=>{throw new DOMException('Synthetic quota failure','QuotaExceededError');};
+ });
+ const working=await exact(page);
+ await page.locator('#projectName').fill('Synthetic retry');
+ await page.locator('#projectNameForm [type=submit]').click();
+ await page.getByText('Synthetic quota failure',{exact:true}).last().waitFor();
+ assert.equal(await exact(page),working);
+ assert.equal(await page.evaluate(()=>activeProject.id),sourceId);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),durable);
+ assert.match(await page.locator('#autoSaveStatus').textContent(),/Save Failed/);
+ assert.ok(await page.locator('#projectNameDialog').isVisible());
+ await page.evaluate(()=>writeProjectRevision=window.normalProjectWrite);
+ await submitName(page,'Synthetic retry');await active(page,'Synthetic retry');
+ assert.equal(await exact(page),working);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),durable);
+});
+
+test('Save As from a stale tab branches its own working copy while the newer original remains durable',async t=>{
+ const {page,context}=await open(t);await importXml(page,80);await saveAs(page,'Synthetic shared');
+ const sourceId=await page.evaluate(()=>activeProject.id);
+ const second=await context.newPage();await second.goto(url);await ready(second);
+ await openSet(second,'Synthetic shared');await active(second,'Synthetic shared');
+ await nav(page,'editor');await page.locator('#editorSaveAs').click();
+ const stale=await exact(page);
+ await second.evaluate(()=>{document.getElementById('reroll').click();});
+ await settled(second);
+ const newer=await second.evaluate(async()=>JSON.stringify(await readProject(activeProject.id)));
+ await submitName(page,'Synthetic stale copy');await active(page,'Synthetic stale copy');
+ assert.equal(await exact(page),stale);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),newer);
+ await page.evaluate(()=>document.getElementById('reroll').click());await settled(page);
+ assert.equal(await page.evaluate(async id=>JSON.stringify(await readProject(id)),sourceId),newer);
+});
+
 test('10000 tracks: .djset round trip, exact draft and history, corruption rollback, earlier HTML and new set isolation',async t=>{
  const {page,context,decisions}=await open(t,{mobile:true});
  await importXml(page,10000);

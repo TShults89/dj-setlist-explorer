@@ -77,6 +77,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
   el('manageExcludedTracks').disabled=!library[0]?.collectionId;
   el('projectSave').disabled=!hasProjectWork();
   el('projectSaveAs').disabled=!hasProjectWork();
+  el('editorSaveAs').disabled=!hasProjectWork();
   el('projectExport').disabled=!hasProjectWork();
   const failed=el('autoSaveStatus').dataset.state==='failed';
   const compatible=!activeProject&&!el('resumeLastSession').disabled;

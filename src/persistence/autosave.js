@@ -33,7 +33,7 @@ function observeAutoSave(force=false){
 }
 async function flushAutoSave(force=false,kind='automatic'){
  clearTimeout(autoSaveTimer);autoSaveTimer=null;
- if(!autoSaveReady||autoRecovering||projectBusy&&!force)return false;
+ if(!autoSaveReady||autoRecovering||projectSaveAsOpen||projectBusy&&!force)return false;
  if(autoSaveBusy()){autoSaveTimer=setTimeout(()=>flushAutoSave(),100);return false;}
  if(autoSaving)return autoSaving;
  observeAutoSave(force);clearTimeout(autoSaveTimer);autoSaveTimer=null;if(!autoDirty)return true;

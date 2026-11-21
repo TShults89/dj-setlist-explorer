@@ -1,5 +1,7 @@
 function initializeSavedProjects(root,onOpened){
  const home=document.getElementById('application-home'),el=id=>document.getElementById(id);
+ el('projectSave').insertAdjacentHTML('afterend','<button class="button" id="editorSaveAs" type="button" title="Create and edit an independent copy">Save As…</button>');
+ el('projectSave').title='Save changes to the active project';
  el('appCompatibility').insertAdjacentHTML('beforebegin',`
   <section id="savedSets" data-project-runtime aria-labelledby="savedSetsTitle">
    <h2 id="savedSetsTitle">My Saved Sets</h2>
@@ -107,7 +109,14 @@ function initializeSavedProjects(root,onOpened){
  function saveAs(){
   if(!hasProjectWork())return;
   const name=workingProjectName(),suggestion=activeProject?name.slice(0,75)+' copy':name;
-  showName('Save As',suggestion,async value=>{await saveProjectAs(value);notice('Saved as a new set.');return true;});
+  projectSaveAsOpen=true;
+  showName('Save As',suggestion,async value=>{
+   const head=await saveProjectAs(value);
+   const message='Now editing “'+head.name+'”. Saved as an independent set. Earlier AutoSave versions of the source remain in its Version history.';
+   notice(message);
+   if(applicationView.screen!=='home')importNotice(message,'success');
+   return true;
+  });
  }
  async function save(kind='saved'){
   if(!activeProject){saveAs();return;}
@@ -132,10 +141,15 @@ function initializeSavedProjects(root,onOpened){
   const input=el('projectName');
   if(await perform(()=>saveName(input.value)))el('projectNameDialog').close();
  });
- el('projectNameDialog').addEventListener('close',()=>nameOpener?.isConnected&&nameOpener.focus({preventScroll:true}));
+ el('projectNameDialog').addEventListener('close',()=>{
+  projectSaveAsOpen=false;
+  requestAutoSave();
+  if(nameOpener?.isConnected)nameOpener.focus({preventScroll:true});
+ });
  el('projectManageDialog').addEventListener('close',()=>manageOpener?.isConnected&&manageOpener.focus({preventScroll:true}));
  el('projectSave').addEventListener('click',()=>save());
  el('projectSaveAs').addEventListener('click',saveAs);
+ el('editorSaveAs').addEventListener('click',saveAs);
  el('projectExport').addEventListener('click',()=>perform(async()=>{await exportWorkingProject();notice('Editable .djset download created.');}));
  el('projectOpenFile').addEventListener('click',()=>el('projectFile').click());
  el('projectFile').addEventListener('change',async event=>{
