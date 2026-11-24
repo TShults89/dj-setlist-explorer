@@ -1,4 +1,17 @@
 // Data lives in one inert JSON element. Saving never rewrites executable code.
+// The assembler fills an immutable, data-free shell. Capture application source
+// once while its original inline script executes, before imports or live edits.
+const PORTABLE_HTML_SHELL=/*__PORTABLE_HTML_SHELL__*/null;
+const PORTABLE_APPLICATION_SOURCE=typeof document==='object'?document.currentScript?.textContent:null;
+function portableHtml(text){
+ if(typeof PORTABLE_HTML_SHELL!=='string'||!PORTABLE_APPLICATION_SOURCE)throw Error('The trusted portable application shell is unavailable.');
+ const copy=new DOMParser().parseFromString(PORTABLE_HTML_SHELL,'text/html');
+ const data=copy.getElementById('sessionData'),program=copy.getElementById('appLogic');
+ if(!data||!program||copy.querySelectorAll('script').length!==2)throw Error('The trusted portable application shell is invalid.');
+ data.textContent=text;
+ program.textContent=PORTABLE_APPLICATION_SOURCE;
+ return '<!doctype html>\n'+copy.documentElement.outerHTML;
+}
 function currentSetBackupPayload(){
  const exclusions=currentExclusions();
  return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(library),info:cloneSessionValue(libraryInfo),
@@ -9,22 +22,11 @@ async function downloadUpdatedHtml(options={}){
  try{
   if(refreshBusy||importBusy||projectBusy||autoRecovering||pointerReorder||dragOrigin!==null)throw Error('Finish the active operation before saving.');
   const currentOnly=options.currentOnly===true,stamp=typeof autosaveStamp==='function'?autosaveStamp():null;
-  // Capture UI and data in the same turn. Hashing yields to browser events.
-  const copy=document.documentElement.cloneNode(true),data=copy.querySelector('script#sessionData');
+  // Only the intentionally selected logical payload may contain user data.
   const payload=await sealSessionPayload(currentOnly?currentSetBackupPayload():payloadFromSession()),text=encodeSessionPayload(payload);
   // Exercise the decoder before creating a download.
   parseSessionPayload(text);
-  if(!data)throw Error('Session data element is missing.');
-  data.textContent=text;
-  copy.querySelectorAll('[data-project-runtime]').forEach(node=>node.remove());
-  // Browser recovery metadata (possibly other files/collections) is not portable.
-  copy.querySelector('#recoveryChoices')?.replaceChildren();
-  for(const id of ['autoRecoveryPanel','studioRecoveryOffer']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}
-  const recoveryNotice=copy.querySelector('#recoveryNotice');if(recoveryNotice)recoveryNotice.textContent='';
-  for(const id of ['swapBackdrop','addBackdrop']){const e=copy.querySelector('#'+id);if(e)e.hidden=true;}
-  for(const dialog of copy.querySelectorAll('dialog[open]'))dialog.removeAttribute('open');
-  copy.querySelector('body').style.overflow='';
-  const html='<!doctype html>\n'+copy.outerHTML;
+  const html=portableHtml(text);
   if(new TextEncoder().encode(html).length>45000000)throw Error('Complete HTML snapshot exceeds 45 MB.');
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
   const link=document.createElement('a');link.href=url;link.download='DJ_Setlist_Explorer_Library_'+catalogFingerprint(payload.library)+'.html';document.body.appendChild(link);link.click();link.remove();

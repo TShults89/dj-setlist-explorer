@@ -43,8 +43,17 @@ export function readSourceParts(root = sourceRoot, manifest = sourceManifest) {
 
 export function assembleHtml(parts) {
   let html = parts.template;
-  for (const [token, content] of [['{{STYLES}}', parts.styles.join('')], ['{{SCRIPT}}', parts.scripts.join('')]]) {
+  for (const token of ['{{STYLES}}', '{{SCRIPT}}']) {
     if (html.split(token).length !== 2) throw new Error(`Expected one ${token} slot`);
+  }
+  // Portable exports use this build-time shell, never the live application's
+  // cached views. It contains neither a catalog nor executable source/data.
+  const shell = html.replace('{{STYLES}}', () => parts.styles.join('')).replace('{{SCRIPT}}', '');
+  const marker = '/*__PORTABLE_HTML_SHELL__*/null';
+  const scripts = parts.scripts.join('');
+  if (scripts.split(marker).length !== 2) throw new Error('Expected one portable HTML shell slot');
+  const program = scripts.replace(marker, () => JSON.stringify(shell).replace(/</g, '\\u003c'));
+  for (const [token, content] of [['{{STYLES}}', parts.styles.join('')], ['{{SCRIPT}}', program]]) {
     // Callback replacement preserves literal dollar tokens in source text.
     html = html.replace(token, () => content);
   }

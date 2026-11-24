@@ -36,4 +36,10 @@ jobs:
       - run: node --test --test-concurrency=1 tests/browser/platform.test.mjs
         env:
           DJ_TEST_ENGINES: firefox,webkit
+      - run: node --test --test-concurrency=1 tests/browser/portable-isolation.test.mjs
+        env:
+          DJ_C01_ENGINE: firefox
+      - run: node --test --test-concurrency=1 tests/browser/portable-isolation.test.mjs
+        env:
+          DJ_C01_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.

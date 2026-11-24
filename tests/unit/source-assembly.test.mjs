@@ -21,6 +21,21 @@ test('every JavaScript responsibility file is syntactically complete', () => {
   const parts = readSourceParts();
   parts.scripts.forEach((script, i) => assert.doesNotThrow(() => new vm.Script(script, { filename: sourceManifest.scripts[i] })));
 });
+test('portable shell is immutable build input with empty data and executable slots', () => {
+  const html = assembleSource();
+  const literal = html.match(/const PORTABLE_HTML_SHELL=("(?:\\.|[^"\\])*");/)[1];
+  const shell = JSON.parse(literal);
+  assert.ok(shell.includes('<script id="sessionData" type="application/json">null</script>'));
+  assert.match(shell, /<script id="appLogic">\s*<\/script>/);
+  assert.equal(shell.includes('function downloadUpdatedHtml'), false);
+  assert.equal(shell.includes('data-project-runtime'), false);
+  for (const copies of [0, 2]) {
+    const parts = readSourceParts();
+    parts.scripts = parts.scripts.map(s => s.replace('/*__PORTABLE_HTML_SHELL__*/null', 'null'));
+    parts.scripts.push('/*__PORTABLE_HTML_SHELL__*/null'.repeat(copies));
+    assert.throws(() => assembleHtml(parts), /portable HTML shell slot/);
+  }
+});
 test('source assembly preserves dollar replacement tokens literally', () => {
   const parts = readSourceParts();
   const literal = '/* synthetic $& $$ $` $\' */';
