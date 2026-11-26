@@ -146,22 +146,97 @@ function changeProjectHead(expected,mutate){
   };
  });
 }
-function writeProjectRevision(prepared,expected,name,{kind='automatic',restoring=false}={}){
+const PROJECT_RETENTION_CHECK_LIMIT=90000000;
+function projectHistoryCandidates(head,restoring){
+ return head?[{...head.current,kind:restoring?'before restore':head.current.kind},...head.versions]:[];
+}
+function limitedProjectHistory(previous){
+ let automatic=0,explicit=0;
+ return previous.filter(v=>v.kind==='automatic'?++automatic<=PROJECT_AUTOMATIC_LIMIT:++explicit<=PROJECT_EXPLICIT_LIMIT);
+}
+async function planProjectRetention(expected,restoring,prepared){
+ const snapshot=await projectTransaction('readonly',(stores,done,abort)=>{
+  const request=stores.projects.get(expected.id);
+  request.onsuccess=()=>{
+   try{
+    const head=request.result;
+    if(expected.token===null?head!==undefined:!head||head.token!==expected.token)throw Error('This set changed in another window. Reopen it or save your work as a new set.');
+    if(head&&validateProjectHead(head).id!==expected.id)throw Error('Saved project identity mismatch.');
+    const previous=projectHistoryCandidates(head,restoring);
+    const snapshot={head,previous,records:new Map(),catalogs:new Map(),pruning:limitedProjectHistory(previous).length!==previous.length};
+    if(!snapshot.pruning){done(snapshot);return;}
+    // Read one cell at a time. Bound the validation working set and fail closed
+    // rather than grow history or allocate unbounded old catalog snapshots.
+    let size=0,index=0;
+    function account(value){size+=typeof value==='string'?value.length:0;if(size>PROJECT_RETENTION_CHECK_LIMIT)throw Error('Project history verification is too large. Use Save As or export a backup before retrying.');}
+    function next(){
+     if(index===previous.length){done(snapshot);return;}
+     const summary=previous[index++],record=stores.revisions.get(summary.id);
+     record.onsuccess=()=>{
+      try{
+       account(record.result?.text);snapshot.records.set(summary.id,record.result);
+       const keys=summary.catalogs.filter(key=>!snapshot.catalogs.has(key));
+       function catalog(){
+        if(!keys.length){next();return;}
+        const key=keys.shift(),read=stores.catalogs.get(key);
+        read.onsuccess=()=>{try{account(read.result);snapshot.catalogs.set(key,read.result);catalog();}catch(error){abort(error);}};
+       }
+       catalog();
+      }catch(error){abort(error);}
+     };
+    }
+    next();
+   }catch(error){abort(error);}
+  };
+ });
+ if(!snapshot.pruning)return {...snapshot,versions:snapshot.previous};
+ const valid=[];
+ for(const summary of snapshot.previous){
+  // New verified catalog text will be repaired atomically with the publication.
+  // Never borrow an undeclared catalog from another historical revision.
+  const catalogs=new Map(summary.catalogs.map(key=>[key,prepared.catalogs.has(key)?prepared.catalogs.get(key):snapshot.catalogs.get(key)]));
+  try{await unpackProjectRevision(snapshot.records.get(summary.id),catalogs,summary);valid.push(summary);}
+  catch(error){if(!(error instanceof ProjectRevisionDataError))throw Error('Could not verify project history. Save cancelled; retry or use Save As. '+error.message);}
+ }
+ return {...snapshot,versions:limitedProjectHistory(valid)};
+}
+async function writeProjectRevision(prepared,expected,name,{kind='automatic',restoring=false}={}){
  const time=Date.now(),next={id:projectId(),integrity:prepared.integrity,catalogs:[...prepared.catalogs.keys()],savedAt:time,kind,duration:prepared.duration,tracks:prepared.tracks,collection:prepared.collection??null};
+ // Hashing/decoding is deliberately outside all live readwrite transactions.
+ await unpackProjectRevision({text:prepared.text},prepared.catalogs,next);
+ const plan=await planProjectRetention(expected,restoring,prepared);
  return changeProjectHead(expected,(stores,existing,abort)=>{
-  const previous=existing?[{...existing.current,kind:restoring?'before restore':existing.current.kind},...existing.versions]:[];
-  let automatic=0,explicit=0;
-  const versions=previous.filter(version=>version.kind==='automatic'?++automatic<=PROJECT_AUTOMATIC_LIMIT:++explicit<=PROJECT_EXPLICIT_LIMIT);
+  if(JSON.stringify(existing)!==JSON.stringify(plan.head))throw Error('Project history changed before saving. Retry or use Save As.');
+  const {previous,versions}=plan;
   const kept=new Set(versions.map(version=>version.id));
-  for(const version of previous)if(!kept.has(version.id))stores.revisions.delete(version.id);
-  for(const [key,text] of prepared.catalogs){
-   const stored=stores.catalogs.get(key);
-   stored.onsuccess=()=>{try{if(stored.result!==text)stores.catalogs.put(text,key);}catch(error){abort(error);}};
-  }
-  stores.revisions.add({text:prepared.text},next.id);
   const head=validateProjectHead({schema:1,id:expected.id,token:projectId(),name:projectName(name),modifiedAt:time,current:next,versions});
-  stores.projects.put(head,head.id);
-  if(previous.length!==versions.length)pruneProjectCatalogs(stores);
+  function publish(){
+   try{
+    for(const version of previous)if(!kept.has(version.id))stores.revisions.delete(version.id);
+    for(const [key,text] of prepared.catalogs){
+     const stored=stores.catalogs.get(key);
+     stored.onsuccess=()=>{try{if(stored.result!==text)stores.catalogs.put(text,key);}catch(error){abort(error);}};
+    }
+    stores.revisions.add({text:prepared.text},next.id);
+    stores.projects.put(head,head.id);
+    if(previous.length!==versions.length)pruneProjectCatalogs(stores);
+   }catch(error){abort(error);}
+  }
+  if(!plan.pruning)publish();
+  else{
+   // Confirm every observed cell, including corrupt deletion candidates. A tab
+   // repairing any one of them invalidates the old destructive decision too.
+   let remaining=plan.records.size+plan.catalogs.size;
+   const changed=()=>abort(Error('Project history changed during verification. Save cancelled; retry or use Save As.'));
+   for(const [id,record] of plan.records){
+    const read=stores.revisions.get(id);
+    read.onsuccess=()=>{try{if(JSON.stringify(read.result)!==JSON.stringify(record))changed();else if(!--remaining)publish();}catch(error){abort(error);}};
+   }
+   for(const [key,text] of plan.catalogs){
+    const read=stores.catalogs.get(key);
+    read.onsuccess=()=>{if(read.result!==text)changed();else if(!--remaining)publish();};
+   }
+  }
   return head;
  });
 }
