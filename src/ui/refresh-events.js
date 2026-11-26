@@ -6,8 +6,8 @@ function updateDiscoveryInfo(){
  const depth=cfg.discovery==='deep'?7:cfg.discovery==='balanced'?2:4;
  document.getElementById('discoveryInfo').textContent=`${count} recent set${count===1?'':'s'} tracked · ${ids.size} unique track IDs in rotation history · favors recordings outside the last ${depth} sets. Better-fitting recent songs can be reused. Protected songs are always allowed.`;
 }
-document.getElementById('discoveryMode').addEventListener('change',e=>{cfg.discovery=e.target.value;clearAutoSnapshot();updateDiscoveryInfo();requestAutoSave();});
-document.getElementById('clearRefreshHistory').addEventListener('click',()=>{cfg.refreshHistory=[];cfg.refreshAvoid=[];clearAutoSnapshot();updateDiscoveryInfo();showRefreshStatus('Track rotation history cleared. Your current running order and song locks are unchanged.','success');requestAutoSave();});
+document.getElementById('discoveryMode').addEventListener('change',e=>{cfg.discovery=e.target.value;sessionChangeRevision++;clearAutoSnapshot();updateDiscoveryInfo();requestAutoSave();});
+document.getElementById('clearRefreshHistory').addEventListener('click',()=>{cfg.refreshHistory=[];cfg.refreshAvoid=[];sessionChangeRevision++;clearAutoSnapshot();updateDiscoveryInfo();showRefreshStatus('Track rotation history cleared. Your current running order and song locks are unchanged.','success');requestAutoSave();});
 document.querySelector('#reroll').addEventListener('click',()=>{
  if(Array.isArray(cfg.manualOrder)){
   document.getElementById('notify').textContent='Manual running order is preserved. Use Refresh for new songs to rebuild around any protected tracks, or Return to Automatic Order.';

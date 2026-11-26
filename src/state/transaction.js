@@ -1,3 +1,6 @@
+// Ephemeral operation fence: Undo/restore must never rewind this revision.
+// It is not part of the portable session or the musical configuration.
+let sessionChangeRevision=0;
 function cloneSessionValue(value){return JSON.parse(JSON.stringify(value));}
 function captureSession(){
  return {studioView:typeof captureStudioView==='function'?captureStudioView():null,library,libraryInfo,cfg:cloneSessionValue(cfg),playlist:[...playlist],lastPool:[...lastPool],
@@ -30,14 +33,14 @@ function restoreSession(s,paint=true,restoreExclusions=true){
 function applySessionChange(action){
  const before=captureSession();
  if(typeof MutationObserver!=='function'){
-  try{return action(before);}catch(error){restoreSession(before,false);throw error;}
+  try{const result=action(before);sessionChangeRevision++;return result;}catch(error){restoreSession(before,false);throw error;}
  }
  const active=document.activeElement;
  const selection=active?.selectionStart==null?null:[active.selectionStart,active.selectionEnd,active.selectionDirection];
  const inputs=[...document.querySelectorAll('input, select, textarea')].map(el=>({el,value:el.value,checked:el.checked,selectedIndex:el.selectedIndex}));
  const observer=new MutationObserver(()=>{});
  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeOldValue:true,characterData:true,characterDataOldValue:true});
- try{return action(before);}
+ try{const result=action(before);sessionChangeRevision++;return result;}
  catch(error){
   const mutations=observer.takeRecords();
   observer.disconnect();
