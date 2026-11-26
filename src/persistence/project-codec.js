@@ -66,16 +66,20 @@ async function packProjectRevision(payload){
  const collection=scope&&Number.isFinite(importedAt)&&/^v1-sha256-[a-f0-9]{64}$/.test(payload.info.revision)?{scope,importedAt,revision:payload.info.revision}:null;
  return {text,integrity:await shaProjectData(text),catalogs,duration:payload.session.frame.cfg.duration,tracks:payload.session.frame.playlist.length,collection};
 }
+// Distinguish proven invalid stored data from a failed hash/storage operation.
+// Retention may discard the former, but must cancel/retry on the latter.
+class ProjectRevisionDataError extends Error{}
 async function unpackProjectRevision(record,catalogs,summary){
- if(!record||typeof record.text!=='string'||record.text.length>PROJECT_LIMIT||await shaProjectData(record.text)!==summary.integrity)throw Error('Project version failed its integrity check.');
- const state=JSON.parse(record.text);
+ if(!record||typeof record.text!=='string'||record.text.length>PROJECT_LIMIT||await shaProjectData(record.text)!==summary.integrity)throw new ProjectRevisionDataError('Project version failed its integrity check.');
  for(const key of summary.catalogs){
   const catalog=catalogs.get(key);
-  if(typeof catalog!=='string'||await shaProjectData(catalog)!==key)throw Error('The project library is missing or damaged.');
+  if(typeof catalog!=='string'||await shaProjectData(catalog)!==key)throw new ProjectRevisionDataError('The project library is missing or damaged.');
  }
+ const state=(()=>{try{return JSON.parse(record.text);}catch(error){throw new ProjectRevisionDataError(error.message);}})();
  function unpack(part){
   if(!catalogs.has(part.library))throw Error('The project library reference is invalid.');
   return {...part,library:JSON.parse(catalogs.get(part.library)),importUndo:part.importUndo?unpack(part.importUndo):null};
  }
- return validateProjectSession(unpack(state));
+ try{return validateProjectSession(unpack(state));}
+ catch(error){throw new ProjectRevisionDataError(error.message);}
 }

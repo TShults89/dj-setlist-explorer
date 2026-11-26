@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import {makeAlpha} from '../helpers/alpha-vm.mjs';
 import {makeCatalog} from '../helpers/synthetic.mjs';
 
+test('retention distinguishes proven invalid revision data from unavailable verification',async()=>{
+ const a=makeAlpha(makeCatalog(60));a.headlessRender();a.run('playlist=generate();payload=payloadFromSession()');
+ const out=await a.run(`(async()=>{
+  const p=await packProjectRevision(payload),summary={integrity:p.integrity,catalogs:[...p.catalogs.keys()]};
+  const results=[];
+  try{await unpackProjectRevision({text:'bad'},p.catalogs,summary);}catch(e){results.push(e instanceof ProjectRevisionDataError);}
+  const text='{';try{await unpackProjectRevision({text},p.catalogs,{...summary,integrity:await shaProjectData(text)});}catch(e){results.push(e instanceof ProjectRevisionDataError);}
+  const hash=shaProjectData;shaProjectData=async()=>{throw Error('Synthetic unavailable hashing');};
+  try{await unpackProjectRevision(p,p.catalogs,summary);}catch(e){results.push(!(e instanceof ProjectRevisionDataError)&&e.message==='Synthetic unavailable hashing');}finally{shaProjectData=hash;}
+  return results;
+ })()`);
+ assert.deepEqual(Array.from(out),[true,true,true]);
+});
+
 test('editable project envelopes verify integrity and exact session data',async()=>{
  const app=makeAlpha(makeCatalog(3206));
  app.headlessRender();
