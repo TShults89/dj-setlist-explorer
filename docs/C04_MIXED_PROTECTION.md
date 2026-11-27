@@ -1,3 +1,23 @@
+# C04 reconciliation on accepted post-PR #55 main
+
+Scope: WA-PROT-01 only. The accepted base is `cdf56b49eeaea5ede2222c7edf64c4a01585ae71`, tree `22c7318b22876668cbb0524c846a5ab16770e3d8`. Fresh merged-main CI45960838036 passed both jobs. This draft integrates that main into the original C04 branch using a two-parent merge, retaining the original `c8ea57898a3c4edbb254827da513e84003e53c88` commit and patch provenance. It does not merge into main.
+
+## Integration and review gate
+
+The sole conflict was the platform CI tail. Both the complete merged U01 tests and original C04 tests remain and run in Firefox and WebKit. The existing no-failure-suppression continuation policy remains. Neither failure assertions nor frozen outputs are weakened. The only C04 production difference from accepted main remains the original 8-addition/1-removal `placeMovableSongs` correction below. The merged `undo.js` and `session-codec.js` and their tests remain byte-identical to main.
+
+The original feasible Keep4 + fixed Opening1/Closing2 + flexible Middle3 cases are retested using the real Build UI at3,206 and10,000 tracks. Tests retain protected identities, endpoints and family uniqueness, Refresh/live Undo/Re-roll, exact conflict rollback and feedback. Two additional large-catalog interaction journeys start with this original Keep-before-Must-Play case, rebuild around a moved track, transfer its restore record through a later Move, download full-history HTML, reopen, make/Undo a new Move, restore the specialist snapshot and perform the next older Undo. Both specialist and primary rebuild Undo paths compare the entire session payload. Existing U01 tests separately exercise HTML/project/recovery histories, invalid markers, budgets and rollback.
+
+An optional `DJ_C04_HTML` test input runs identical C04 assertions on exact downloaded review bytes or baseline HTML. Tests record its SHA-256. It adds no production control. Source and evidence are synthetic only.
+
+All48 audit records must remain. Only WA-PROT-01.status is proposed as corrected/pending fresh independent review; all other47 records, including the two merged U01 findings, remain exact. Prior status/CI wording below is preserved as historical provenance. Current outcomes and exact head are recorded in the reconciliation evidence/handoff and fresh PR CI, never inferred from an older tree.
+
+Do not merge this draft, close Issue1, replace verified fallbacks, start C05 or claim shared Alpha/owner acceptance. Native macOS/Safari, real catalog/audio quality and other outstanding audit findings remain outside this bounded synthetic verification. History limits are unchanged; no new snapshots, pruning or configuration behavior are introduced by reconciliation.
+
+---
+
+## Original C04 source documentation (historical, verbatim)
+
 # C04 — Preserve every Keep reservation through Must-Play fitting
 
 Scope: WA-PROT-01 only. Base main `f4ffeffb00176487cf000848a90b2208f812f398`, tree `097933e6a08fda873adb64c11e78d34de5c3866c`. The separate C03 independent review approved head06bc0c6; fresh merged-main CI45753075689 passed both jobs before production edits. Issue #1 stays open.

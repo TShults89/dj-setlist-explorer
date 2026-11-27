@@ -16,9 +16,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run fixtures:check
+      - run: npm test
+      # Keep all outcomes observable even if a newly discovered regression
+      # fails. No failure is ignored; the job still fails and blocks merging.
+      - if: ${{ !cancelled() }}
+        run: npm run build && npm run build:demo && npm run privacy:check
+      - if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+      - if: ${{ !cancelled() }}
+        run: npm run test:browser
       # No private imports, snapshots, screenshots or browser traces are uploaded.
 
   platform:
@@ -54,12 +61,17 @@ jobs:
       - run: node --test --test-concurrency=1 tests/browser/project-retention.test.mjs
         env:
           DJ_C03_ENGINE: webkit
-      - run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
+      - run: node --test --test-concurrency=1 tests/browser/reopened-undo.test.mjs
+        env:
+          DJ_U01_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/reopened-undo.test.mjs
+        env:
+          DJ_U01_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
         env:
           DJ_C04_ENGINE: firefox
-      # Keep the second engine observable even if the known, separately
-      # reported post-reopen Undo assertion fails in the first. Neither failure
-      # is ignored; this job remains failed until the blocker is resolved.
       - if: ${{ !cancelled() }}
         run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
         env:

@@ -5,11 +5,12 @@ import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 import {build} from '../../scripts/build-offline.mjs';
 import {makeCatalog,toXml} from '../helpers/synthetic.mjs';
 const engine=process.env.DJ_C04_ENGINE||'chromium';let browser,url,offline=true;
 before(async()=>{
- url=(await build()).href;browser=await {chromium,firefox,webkit}[engine].launch({headless:true,...(engine==='chromium'?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
+ url=process.env.DJ_C04_HTML?pathToFileURL(process.env.DJ_C04_HTML).href:(await build()).href;browser=await {chromium,firefox,webkit}[engine].launch({headless:true,...(engine==='chromium'?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
  if(engine==='webkit')for(const mode of[true,false]){const c=await browser.newContext({offline:mode});await c.route(/^https?:\/\//,r=>r.abort());try{await(await c.newPage()).goto(url);offline=mode;break;}catch(e){if(!mode)throw e;}finally{await c.close();}}
 });
 after(async()=>await browser?.close());
@@ -61,7 +62,7 @@ for(const size of[3206,10000])test('C04 '+size+': real Apply & rebuild, Refresh 
   return{ids,available:ids.every(id=>byId.has(id)),unique:new Set(ids.map(id=>recordingKey(byId.get(id)))).size===ids.length};
  });assert.ok(witness.available&&witness.unique);assert.equal(witness.ids.length,17);assert.equal(witness.ids[0],'1');assert.equal(witness.ids.at(-1),'2');assert.ok(witness.ids.includes('4')&&witness.ids[8]==='3');
  const start=Date.now();await p.locator('#buildGenerate').click();const error=await p.locator('#buildError').textContent();
- const proof=await p.evaluate(()=>({trace:c04Trace,ids:playlist.map(t=>t.id)}));t.diagnostic(JSON.stringify({size,originalPayloadHash:hash,witness,applyMilliseconds:Date.now()-start,error,...proof,exactRollback:(await exact(p))===before}));
+ const proof=await p.evaluate(()=>({trace:c04Trace,ids:playlist.map(t=>t.id)}));t.diagnostic(JSON.stringify({engine,artifactSha256:createHash('sha256').update(await readFile(new URL(url))).digest('hex'),size,originalPayloadHash:hash,witness,applyMilliseconds:Date.now()-start,error,...proof,exactRollback:(await exact(p))===before}));
  assert.equal(error,'','A structurally feasible protected set must rebuild rather than roll back');let outcome=await protectedOutcome(p);assert.equal(outcome.ids.length,17);assert.ok(outcome.ids.indexOf('3')/(outcome.ids.length-1)>=.35&&outcome.ids.indexOf('3')/(outcome.ids.length-1)<=.65);
  for(const stage of proof.trace.filter(v=>v.stage==='before neighbor fit'||v.stage==='after neighbor fit'))for(const id of['1','2','3','4'])assert.ok(stage.slots.some(v=>v.id===id),'Reservation missing before/after fitting: '+id);
  const built=await exact(p);await p.locator('#refreshOrder').click();await p.waitForFunction(()=>!refreshBusy);assert.doesNotMatch(await p.locator('#refreshResultOrder').textContent(),/failed/i);await protectedOutcome(p);await p.locator('#undoOrder').click();assert.equal(await exact(p),built);
@@ -128,4 +129,30 @@ test('C04 mixed protections survive named Save As/reopen, AutoSave, editable pro
 test('C04 discarding pending direction changes never modifies the protected working set',async t=>{
  const {p}=await open(t);await manualKeep(p);await direction(p);await p.locator('#buildGenerate').click();await protectedOutcome(p);const expected=await exact(p);
  await p.locator('#studioConfigure').click();await p.locator('#buildDuration').fill('120');await p.locator('#buildDuration').press('Tab');await p.locator('[data-build-track="3"][data-placement-field="placement"]').selectOption('late');await p.locator('#buildDiscard').click();assert.equal(await exact(p),expected);await protectedOutcome(p);
+});
+
+// Reconcile the original Keep-before-Must-Play workflow with both merged U01
+// corrections. Compare complete payloads, not just the current track order.
+async function freeMove(p){
+ const from=await p.evaluate(()=>playlist.findIndex((track,i)=>i>0&&i<playlist.length-2&&!selectedLock(track.id)&&!selectedLock(playlist[i+1].id)));
+ assert.ok(from>=0,'The synthetic fixture must have a genuinely movable pair');
+ const id=await p.evaluate(i=>playlist[i].id,from);await p.locator('[data-studio-select="'+id+'"]').click();await p.locator('#editorMove').click();await p.locator('#studioPosition').selectOption(String(from+1));await p.locator('#editorTrackDialog [data-editor-close]').click();
+}
+for(const size of[3206,10000])test('C04 reconciliation '+size+': full HTML reopen retains chronology, anchored restore and next older Undo',{timeout:120000},async t=>{
+ const {p,c}=await open(t,size);await manualKeep(p);await direction(p);await p.locator('#buildGenerate').click();assert.equal(await p.locator('#buildError').textContent(),'');await protectedOutcome(p);
+ const built=await exact(p);await freeMove(p);const moved=await exact(p);assert.notEqual(moved,built);
+ await p.locator('#editorTrackMore').click();await p.locator('#reflowAroundMoved').click();await p.locator('#editorTrackDialog [data-editor-close]').click();const rebuilt=await exact(p);assert.ok(JSON.parse(rebuilt).session.history.lastReflow);assert.notEqual(rebuilt,moved);await protectedOutcome(p);
+ await freeMove(p);const pending=await exact(p),history=JSON.parse(pending).session.history;assert.equal(history.lastReflow,null);assert.ok(history.manualUndo.at(-1).editLastReflow);
+ await durable(p,pending);
+ const dir=await mkdtemp(join(tmpdir(),'dj-c04-reconciled-'));t.after(()=>rm(dir,{recursive:true,force:true}));const download=p.waitForEvent('download');assert.equal(await p.evaluate(()=>downloadUpdatedHtml()),true);const file=join(dir,'Synthetic-mixed-history.html');await(await download).saveAs(file);
+ for(const specialist of[true,false]){
+  const q=await c.newPage();await q.goto(pathToFileURL(file).href);await ready(q);await q.evaluate(()=>{autoSaveReady=false;clearTimeout(autoObserveTimer);clearTimeout(autoSaveTimer);});await q.waitForFunction(()=>!autoSaving);await nav(q,'editor');await same(q,pending,'Reopened pending payload');
+  const retainedOrder=await q.evaluate(()=>latestUndoAction().entry.editOrder);await freeMove(q);const newOrder=await q.evaluate(()=>latestUndoAction().entry.editOrder);assert.ok(newOrder>retainedOrder,'Reopened edit must have newer chronology');
+  await q.locator('#undoOrder').click();await same(q,pending,'Undo of first new reopened edit retains all older history');
+  await q.locator('#undoOrder').click();await same(q,rebuilt,'Undo reinstates the complete anchored restore snapshot');await protectedOutcome(q);
+  if(specialist){await q.locator('#editorMore').click();const restore=q.locator('[data-editor-command="restoreReflow"]');assert.equal(await restore.isEnabled(),true);await restore.click();}
+  else await q.locator('#undoOrder').click();
+  await same(q,moved,'Specialist or primary Undo restores the exact pre-rebuild payload');await q.locator('#undoOrder').click();await same(q,built,'The next older Move Undo remains available and exact');await protectedOutcome(q);
+  t.diagnostic(JSON.stringify({size,specialist,newOrder,retainedOrder,exactPending:true,exactRebuilt:true,exactMoved:true,exactNextOlderUndo:true,artifactSha256:createHash('sha256').update(await readFile(new URL(url))).digest('hex')}));await q.close();
+ }
 });
