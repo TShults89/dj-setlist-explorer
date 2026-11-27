@@ -54,6 +54,9 @@ function movableSongSlotScore(track,slot,set){
 }
 function placeMovableSongs(set,pins){
  if(!pins.softLocks.length)return;
+ // softLocks is the optimization worklist, not the complete protection list.
+ // Ordinary Keeps may be absent from it, or displaced by an anchor's swap.
+ const kept=[...pins.slots.values()].filter(value=>value.mode==='keep');
  const frozen=new Set([...pins.slots].filter(([,v])=>v.mode==='position').map(([i])=>i));
  // Evaluate existing neighboring metadata, retaining every kept identity by
  // swapping into a free position rather than overwriting another kept song.
@@ -78,5 +81,9 @@ function placeMovableSongs(set,pins){
   [set[from],set[slot]]=[set[slot],set[from]];frozen.add(slot);
  }
  for(const [slot,value] of [...pins.slots])if(value.mode==='keep')pins.slots.delete(slot);
- for(const lock of pins.softLocks){const slot=set.findIndex(t=>String(t.id)===lock.id);pins.slots.set(slot,{track:set[slot],pin:lock,mode:'keep'});}
+ for(const value of kept){
+  const slot=set.findIndex(t=>String(t.id)===value.pin.id);
+  if(slot<0||pins.slots.has(slot))throw new ConstraintError('Kept song '+value.pin.id+' could not retain a valid slot.');
+  pins.slots.set(slot,{...value,track:set[slot]});
+ }
 }

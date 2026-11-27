@@ -68,4 +68,12 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/reopened-undo.test.mjs
         env:
           DJ_U01_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
+        env:
+          DJ_C04_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
+        env:
+          DJ_C04_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.
