@@ -9,6 +9,7 @@ const recommendationSkips={next:new Map(),swap:new Map(),neighbor:new Map()};
 const exclusionKey=entry=>JSON.stringify([entry.mode,entry.key]);
 const exclusionTime=value=>value?.updatedAt??0;
 const exclusionNeedsV2=entry=>Object.hasOwn(entry,'versionEvidence')||entry.mode==='recording'&&/^\["(?:credited-version-v1|uncertain-version-v1)"/.test(entry.key);
+function resolvedRecordingExclusionKey(entry){return entry.key===legacyRecordingKey(entry)?recordingKey(entry):entry.key;}
 
 function validateExclusions(value,items){
  if(!value||![1,2].includes(value.version)||!items[0]?.collectionId||value.scope!==items[0].collectionId||
@@ -113,7 +114,7 @@ function exclusionMatcher(cycle='next'){
  const entries=currentExclusions()?.entries||[],skips=recommendationSkips[cycle],skip=skips.size?skips.get(collectionScope()):null;
  if(!entries.length&&!skip?.size)return null;
  const exact=new Set(entries.some(entry=>entry.mode==='track')?resolveExclusionTracks(entries).values():[]);
- const families=new Set(entries.filter(entry=>entry.mode==='recording').map(entry=>entry.key===legacyRecordingKey(entry)?recordingKey(entry):entry.key));
+ const families=new Set(entries.filter(entry=>entry.mode==='recording').map(resolvedRecordingExclusionKey));
  return track=>exact.has(String(track.id))||families.has(recordingKey(track))||Boolean(skip?.has(recordingKey(track)));
 }
 function filterRecommendationPool(cycle='next'){

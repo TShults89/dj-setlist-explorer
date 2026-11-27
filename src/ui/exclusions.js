@@ -49,7 +49,7 @@ function initializeExclusionManagement(root){
   list.replaceChildren(...visible.map((entry,index)=>{
    const row=document.createElement('div'),label=document.createElement('label'),box=document.createElement('input'),restore=document.createElement('button');
    const key=exclusionKey(entry),hint=entry.mode==='recording'?'Recording family':'Exact track';
-   const match=entry.mode==='recording'?families.has(entry.key):resolved.has(entry);
+   const match=entry.mode==='recording'?families.has(resolvedRecordingExclusionKey(entry)):resolved.has(entry);
    box.type='checkbox';box.checked=selected.has(key);box.dataset.exclusionSelect=String(index);
    label.append(box,' '+entry.title+' · '+entry.artist+' · '+hint+(match?'':' · No corroborated match in current XML'));
    restore.type='button';restore.className='button';restore.dataset.restoreExclusion=String(index);restore.textContent='Restore';
