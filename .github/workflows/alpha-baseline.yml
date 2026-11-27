@@ -54,4 +54,14 @@ jobs:
       - run: node --test --test-concurrency=1 tests/browser/project-retention.test.mjs
         env:
           DJ_C03_ENGINE: webkit
+      - run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
+        env:
+          DJ_C04_ENGINE: firefox
+      # Keep the second engine observable even if the known, separately
+      # reported post-reopen Undo assertion fails in the first. Neither failure
+      # is ignored; this job remains failed until the blocker is resolved.
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
+        env:
+          DJ_C04_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.
