@@ -130,9 +130,10 @@ test('U01 legacy unnumbered refresh/rebuild snapshots retain distinct specialist
 });
 
 test('U01 Move then Undo must also retain the pre-existing anchored rebuild restore record',async t=>{
- const {p,c}=await open(t);await move(p,3,5);await p.evaluate(()=>reflowAroundMoved());const expected=await exact(p);assert.ok(history(expected).lastReflow);
+ const {p,c}=await open(t);await move(p,3,5);const moved=await exact(p);await p.evaluate(()=>reflowAroundMoved());const expected=await exact(p);assert.ok(history(expected).lastReflow);
  const file=await download(t,p,()=>p.evaluate(()=>downloadUpdatedHtml()),'Synthetic-rebuild-history.html');const q=await c.newPage();await q.goto(pathToFileURL(file).href);await ready(q);await pause(q);
  await newMoveUndo(t,q,expected,8,9);
+ await q.locator('#editorMore').click();await q.locator('[data-editor-command="restoreReflow"]').click();assert.equal(await exact(q),moved);
 });
 
 test('U01 overflow and an injected post-allocation write failure roll back atomically and editing can resume',async t=>{
@@ -141,4 +142,69 @@ test('U01 overflow and an injected post-allocation write failure roll back atomi
  await p.evaluate(text=>sessionTransaction(()=>applyPortableSession(JSON.parse(text),true)),valid);
  await p.evaluate(()=>{window.u01Save=saveManualOrder;saveManualOrder=()=>{window.u01Allocated=manualUndo.at(-1).editOrder;saveManualOrder=u01Save;throw Error('Synthetic post-allocation write failure');};});await move(p,4,5);assert.equal(await exact(p),valid);assert.ok(await p.evaluate(()=>u01Allocated>3));
  await newMoveUndo(t,p,valid);await durable(p,valid);
+});
+
+for(const size of[180,3206])test('U01 addendum live '+size+': Move, rebuild, Move, Undo restores the whole payload and specialist action',async t=>{
+ const {p}=await open(t,size);await move(p,3,5);const moved=await exact(p);await p.evaluate(()=>reflowAroundMoved());const rebuilt=await exact(p);
+ await move(p,8,9);const pending=await exact(p);assert.equal(history(pending).lastReflow,null);assert.deepEqual(history(pending).manualUndo.at(-1).editLastReflow,history(rebuilt).lastReflow);
+ await p.locator('#editorMore').click();assert.equal(await p.locator('[data-editor-command="restoreReflow"]').isDisabled(),true);await p.keyboard.press('Escape');
+ await p.locator('#undoOrder').click();const undone=await exact(p);t.diagnostic(JSON.stringify({size,artifactSha256:artifactSha,phase:'live P2',beforeHash:hash(rebuilt),pendingHash:hash(pending),afterHash:hash(undone),beforeHistory:history(rebuilt),pendingHistory:history(pending),afterHistory:history(undone),exact:undone===rebuilt}));assert.equal(undone,rebuilt);
+ await p.locator('#editorMore').click();const restore=p.locator('[data-editor-command="restoreReflow"]');assert.equal(await restore.isEnabled(),true);await restore.click();assert.equal(await exact(p),moved);
+});
+
+async function freeMove(p){const from=await p.evaluate(()=>playlist.findIndex((t,i)=>i>0&&i<playlist.length-1&&!selectedLock(t.id)&&!selectedLock(playlist[i+1].id)));assert.ok(from>=0);await move(p,from,from+1);}
+async function pendingSpecialist(p,{mustPlay=false}={}){
+ if(mustPlay){
+  await p.locator('#appStartNewSet').click();await p.locator('[data-build-open="buildTracks"]').click();
+  for(const id of['1','2','3']){await p.locator('#buildTrackSearch').fill('Synthetic Track '+id.padStart(5,'0'));await p.locator('[data-build-add-track="'+id+'"]').click();}
+  await p.locator('#buildTracks [data-build-close]').click();
+  for(const[id,region,locked]of[['1','opening',true],['2','closing',true],['3','middle',false]]){await p.locator('[data-build-track="'+id+'"][data-placement-field="placement"]').selectOption(region);if(locked)await p.locator('[data-build-track="'+id+'"][data-placement-field="locked"]').check();}
+  await p.locator('#buildGenerate').click();assert.equal(await p.locator('#buildError').textContent(),'');
+  await p.evaluate(()=>setSongLock(playlist[7].id,'keep'));
+  await p.locator('#refreshOrder').click();await p.waitForFunction(()=>!refreshBusy);
+ }
+ await freeMove(p);const moved=await exact(p);await p.evaluate(()=>reflowAroundMoved());
+ if(mustPlay){
+  const at=await p.evaluate(()=>playlist.findIndex(t=>!selectedLock(t.id))),id=await p.evaluate(i=>playlist[i].id,at);
+  await p.locator('[data-studio-select="'+id+'"]').click();await p.locator('#editorSwap').click();await p.locator('#swapResults [data-use-track]:not([disabled])').first().click();
+ }
+ const rebuilt=await exact(p);await freeMove(p);const pending=await exact(p);assert.ok(history(pending).manualUndo.at(-1).editLastReflow);return{moved,rebuilt,pending};
+}
+async function undoSpecialist(p,expected){await nav(p,'editor');await p.locator('#undoOrder').click();assert.equal(await exact(p),expected.rebuilt);await p.locator('#editorMore').click();await p.locator('[data-editor-command="restoreReflow"]').click();assert.equal(await exact(p),expected.moved);}
+
+test('U01 addendum transferred history survives full HTML and djset with Must-Plays, Keep, pins and refresh; current-only omits it',{timeout:120000},async t=>{
+ const {p,c}=await open(t,3206),state=await pendingSpecialist(p,{mustPlay:true});const original=JSON.parse(state.pending);
+ assert.equal(original.session.frame.playlist[0],'1');assert.equal(original.session.frame.playlist.at(-1),'2');assert.ok(original.session.frame.playlist.includes('3'));assert.ok(original.session.frame.cfg.pins.length&&original.session.frame.cfg.locks.some(v=>v.mode==='keep'));assert.ok(original.session.history.lastFullRefresh);
+ await nav(p,'home');
+ for(const mode of['djset','full','current']){
+  const file=await download(t,p,()=>mode==='djset'?p.locator('#projectExport').click():p.evaluate(currentOnly=>downloadUpdatedHtml({currentOnly}),mode==='current'),'Synthetic-specialist.'+(mode==='djset'?'djset':mode+'.html'));
+  const q=await c.newPage();await q.goto(mode==='djset'?url:pathToFileURL(file).href);await ready(q);
+  if(mode==='djset'){await q.locator('#projectFile').setInputFiles(file);await q.waitForFunction(()=>activeProject&&!projectBusy&&library.length===3206);const data=JSON.parse(await readFile(file,'utf8'));assert.equal(data.version,1);assert.equal(Object.hasOwn(data,'versions'),false);}
+  await pause(q);
+  if(mode==='current'){
+   const expected=JSON.parse(state.pending);expected.importUndo=null;expected.session.history={manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null};
+   assert.equal(await exact(q),JSON.stringify(expected));const from=await q.evaluate(()=>playlist.findIndex((v,i)=>i>0&&i<playlist.length-1&&!selectedLock(v.id)&&!selectedLock(playlist[i+1].id)));await newMoveUndo(t,q,JSON.stringify(expected),from,from+1);
+  }else{
+   assert.equal(await exact(q),state.pending);const from=await q.evaluate(()=>playlist.findIndex((v,i)=>i>0&&i<playlist.length-1&&!selectedLock(v.id)&&!selectedLock(playlist[i+1].id)));await newMoveUndo(t,q,state.pending,from,from+1);await undoSpecialist(q,state);
+  }
+  await q.close();
+ }
+});
+
+test('U01 addendum named save, reopen and earlier-version restore keep the transferred specialist snapshot',async t=>{
+ const {p}=await open(t),state=await pendingSpecialist(p),name='Synthetic specialist project';await saveAs(p,name);const version=await p.evaluate(()=>activeProject.current.id);
+ await p.reload();await ready(p);await p.getByRole('button',{name:'Open '+name,exact:true}).click();await p.waitForFunction(()=>activeProject&&!projectBusy);await pause(p);assert.equal(await exact(p),state.pending);
+ await nav(p,'editor');await p.locator('#undoOrder').click();assert.equal(await exact(p),state.rebuilt);await durable(p,state.rebuilt);
+ await nav(p,'home');await p.getByRole('button',{name:'Manage '+name,exact:true}).click();await p.locator('[data-project-restore="'+version+'"]').click();await p.waitForFunction(()=>!projectBusy);await pause(p);assert.equal(await exact(p),state.pending);assert.ok(await p.evaluate(()=>activeProject.versions.some(v=>v.kind==='before restore')));
+ await undoSpecialist(p,state);
+});
+
+test('U01 addendum AutoSave Resume restores an active transferred specialist record after closing',async t=>{
+ const {p,c}=await open(t),state=await pendingSpecialist(p);await durable(p,state.pending);await p.close();const q=await c.newPage();await q.goto(url);await ready(q);await q.locator('#homeOpenRecovery').click();await q.locator('#resumeLastSession').click();await q.waitForFunction(()=>!autoRecovering&&library.length===180);await pause(q);assert.equal(await exact(q),state.pending);await undoSpecialist(q,state);
+});
+
+test('U01 addendum failed restore keeps optional history and exact working payload for retry',async t=>{
+ const {p}=await open(t),state=await pendingSpecialist(p);await p.evaluate(()=>{window.addendumApply=applySelectionFrame;applySelectionFrame=()=>{throw Error('Synthetic addendum restore failure');};});
+ await p.locator('#undoOrder').click();assert.equal(await exact(p),state.pending);assert.match(await p.locator('#libraryImportMessage').textContent(),/Synthetic addendum restore failure/);
+ await p.evaluate(()=>applySelectionFrame=addendumApply);await undoSpecialist(p,state);
 });

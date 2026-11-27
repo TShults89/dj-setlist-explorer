@@ -74,3 +74,70 @@ test('U01 persisted invalid markers stay rejected and failed commands retain all
  }
  a.run("runEditorCommand(()=>{pushManualUndo();cfg.setName='Synthetic failed edit';recordEditAction(captureSession(),null,null,'move');throw Error('Synthetic after allocation failure');})");assert.equal(exact(a),before);
 });
+
+test('U01 addendum transfers one specialist snapshot and restores its exact payload and function',()=>{
+ const a=setup();a.run('moveTrack(3,5)');const moved=exact(a);a.run('reflowAroundMoved()');const rebuilt=exact(a),snapshot=a.run('JSON.stringify(lastReflow)');
+ a.run('moveTrack(8,9)');assert.equal(a.run('lastReflow'),null);assert.equal(a.run('JSON.stringify(manualUndo.at(-1).editLastReflow)'),snapshot);
+ assert.equal(a.run('manualUndo.filter(v=>Object.hasOwn(v,"editLastReflow")).length'),1);
+ a.run('moveTrack(10,11)');assert.equal(a.run('Object.hasOwn(manualUndo.at(-1),"editLastReflow")'),false);
+ a.run('undoLatestEdit();undoLatestEdit()');assert.equal(exact(a),rebuilt);
+ assert.equal(a.run('restorePreReflow()'),true);assert.equal(exact(a),moved);
+});
+
+test('U01 addendum optional metadata round trips and chronology sees its hidden marker',()=>{
+ const a=setup();a.run('moveTrack(3,5);reflowAroundMoved();moveTrack(8,9)');const before=exact(a),b=reopen(a);assert.equal(exact(b),before);
+ b.run('manualUndo.at(-1).editLastReflow.editOrder=200;editSequence=0');assert.equal(b.run('nextEditOrder()'),201);
+ assert.doesNotThrow(()=>b.run('parseSessionPayload(encodeSessionPayload(payloadFromSession()))'));
+});
+
+test('U01 addendum refuses malformed, cyclic and missing-track optional snapshots without changing work',()=>{
+ const a=setup();a.run('moveTrack(3,5);reflowAroundMoved();moveTrack(8,9)');const before=exact(a);
+ for(const invalid of [null,[],{},'not a snapshot']){
+  a.context.bad=JSON.parse(before);a.context.bad.session.history.manualUndo.at(-1).editLastReflow=invalid;
+  assert.throws(()=>a.run('applySessionChange(()=>applyPortableSession(bad,true))'),/prior rebuild/);assert.equal(exact(a),before);
+ }
+ for(const mutation of ["bad.session.history.manualUndo.at(-1).editLastReflow.editOrder=-1", "bad.session.history.manualUndo.at(-1).editLastReflow.frame.playlist[0]='MISSING-SYNTHETIC-ID'",'bad.session.history.manualUndo.at(-1).editLastReflow=bad.session.history.manualUndo.at(-1)']){
+  a.context.bad=JSON.parse(before);a.run(mutation);assert.throws(()=>a.run('applySessionChange(()=>applyPortableSession(bad,true))'));assert.equal(exact(a),before);
+ }
+});
+
+test('U01 addendum failed Undo keeps the exact transferred snapshot for retry',()=>{
+ const a=setup();a.run('moveTrack(3,5);reflowAroundMoved()');const rebuilt=exact(a);a.run('moveTrack(8,9)');const before=exact(a);
+ a.run("normalApply=applySelectionFrame;applySelectionFrame=()=>{throw Error('Synthetic specialist restore failure');}");
+ assert.throws(()=>a.run('undoLatestEdit()'),/Synthetic specialist/);assert.equal(exact(a),before);
+ a.run('applySelectionFrame=normalApply;undoLatestEdit()');assert.equal(exact(a),rebuilt);
+});
+
+test('U01 addendum unnumbered specialist records retain their existing restore behavior',()=>{
+ const a=setup();a.run('moveTrack(3,5);delete manualUndo[0].editOrder;delete manualUndo[0].editLabel;delete manualUndo[0].editMoveAssist;editSequence=0');const moved=exact(a);
+ a.run('reflowAroundMoved();delete lastReflow.editOrder;delete lastReflow.editLabel');const rebuilt=exact(a);
+ a.run('moveTrack(8,9);undoLatestEdit()');assert.equal(exact(a),rebuilt);assert.equal(a.run('lastReflow.editOrder'),undefined);
+ assert.equal(a.run('restorePreReflow()'),true);assert.equal(exact(a),moved);
+});
+
+test('U01 addendum repeated Move/Undo has stable snapshot size; deep new history refuses atomically',t=>{
+ const a=setup();a.run('moveTrack(3,5);reflowAroundMoved()');const before=exact(a);
+ for(let i=0;i<12;i++){a.run('moveTrack(8,9);undoLatestEdit()');assert.equal(exact(a),before);}
+ let refused=false,success=0;
+ for(let i=0;i<12;i++){
+  const prior=exact(a);a.run('free=playlist.findIndex((t,i)=>i>0&&i<playlist.length-1&&!selectedLock(t.id)&&!selectedLock(playlist[i+1].id));moveTrack(free,free+1)');
+  if(exact(a)===prior){refused=true;assert.match(a.elements.get('libraryImportMessage').textContent,/too complex|45 MB/);break;}
+  const moved=exact(a);a.run('reflowAroundMoved()');
+  if(exact(a)===moved){refused=true;assert.match(a.elements.get('libraryImportMessage').textContent,/too complex|45 MB/);assert.doesNotThrow(()=>a.run('encodeSessionPayload(payloadFromSession())'));break;}success++;
+ }
+ assert.ok(refused,'Bounded history limit must refuse rather than silently drop snapshots');assert.ok(success>=1);
+ t.diagnostic(JSON.stringify({stableMoveUndoCycles:12,successfulAdditionalRebuilds:success,retainedBytes:a.run('encodeSessionPayload(payloadFromSession()).length'),notice:a.elements.get('libraryImportMessage').textContent}));
+});
+
+test('U01 addendum real 45 MB boundary rejects a new snapshot-bearing edit with exact rollback',()=>{
+ const a=setup();a.run(`moveTrack(3,5);reflowAroundMoved();sizeBeforePadding=encodeSessionPayload(payloadFromSession()).length;
+  lastReflow.syntheticPadding='x'.repeat(45000000-sizeBeforePadding-300);protectedText=encodeSessionPayload(payloadFromSession());`);
+ assert.ok(a.run('protectedText.length<45000000'));
+ a.run('moveTrack(8,9)');assert.equal(a.run('JSON.stringify(payloadFromSession())===protectedText'),true);
+ assert.match(a.elements.get('libraryImportMessage').textContent,/45 MB/);
+});
+
+test('U01 addendum metadata name remains usable as a TrackID and manual rating key',()=>{
+ const tracks=makeCatalog(180);tracks[0].id='editLastReflow';const a=makeAlpha(tracks);a.headlessRender();a.run("updateSelection();setTrackEnergy('editLastReflow','8');moveTrack(3,5);reflowAroundMoved();moveTrack(8,9)");
+ assert.doesNotThrow(()=>a.run('encodeSessionPayload(payloadFromSession())'));assert.equal(a.run('cfg.energyRatings.editLastReflow'),8);
+});

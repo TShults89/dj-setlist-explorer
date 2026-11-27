@@ -36,12 +36,17 @@ function historyReferences(history,items,index=collectionTrackIndex(items)){
  for(const entry of history.swapUndo)if(!entry||typeof entry!=='object'||(!entry.frame&&!Array.isArray(entry.pins)))throw Error('Invalid swap undo entry.');
  for(const entry of history.lockUndo)if(!entry||!Array.isArray(entry.locks)||!Array.isArray(entry.pins))throw Error('Invalid lock undo entry.');
  if(history.lastFullRefresh!=null&&(!history.lastFullRefresh.frame||!history.lastFullRefresh.history))throw Error('Invalid refresh restore entry.');
- if(history.lastReflow!=null&&(!Array.isArray(history.lastReflow.manualOrder)||!Array.isArray(history.lastReflow.manualUndo)||!Array.isArray(history.lastReflow.swapUndo)))throw Error('Invalid reflow restore entry.');
+ const validReflow=entry=>entry&&typeof entry==='object'&&!Array.isArray(entry)&&Array.isArray(entry.manualOrder)&&Array.isArray(entry.manualUndo)&&Array.isArray(entry.swapUndo);
+ if(history.lastReflow!=null&&!validReflow(history.lastReflow))throw Error('Invalid reflow restore entry.');
  const ids=new Set();
  const validateEditMarker=entry=>{
   if(entry&&typeof entry==='object'&&!Array.isArray(entry)&&
      (Object.hasOwn(entry,'editOrder')||Object.hasOwn(entry,'editLabel'))&&
      (!Number.isSafeInteger(entry.editOrder)||entry.editOrder<1||!EDIT_LABELS.includes(entry.editLabel)))throw Error('Invalid edit sequence or label.');
+  if(entry&&typeof entry==='object'&&!Array.isArray(entry)&&Object.hasOwn(entry,'editLastReflow')){
+   if(!validReflow(entry.editLastReflow))throw Error('Invalid prior rebuild restore entry.');
+   validateEditMarker(entry.editLastReflow);
+  }
  };
  const walk=(v,key='')=>{
   if(v==null)return;
@@ -143,6 +148,7 @@ function undoManualEdit(){
  sessionTransaction(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
   discardLaterEdits(entry?.editOrder);
+  if(entry&&Object.hasOwn(entry,'editLastReflow'))lastReflow=cloneSessionValue(entry.editLastReflow);
   if(entry?.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);
   if(entry&&entry.frame)applySelectionFrame(entry.frame);
   else{cfg.manualOrder=entry;if(locks){cfg.locks=locks.locks;cfg.pins=locks.pins;}clearAutoSnapshot();updateAndRender();}
@@ -152,7 +158,7 @@ function undoManualEdit(){
 function undoSwapEdit(){
  if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing a swap.');
  if(!swapUndo.length)return;
- sessionTransaction(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
+ sessionTransaction(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(Object.hasOwn(entry,'editLastReflow'))lastReflow=cloneSessionValue(entry.editLastReflow);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 

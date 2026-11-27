@@ -1,49 +1,79 @@
-# C04-U01: Reopened Undo chronology
+# C04-U01: Reopened chronology and reversible specialist history
 
-Scope: `C04-OBS-UNDO-01`, separately authorized from draft C04/PR #54.
-Base: accepted post-C03 main `f4ffeffb00176487cf000848a90b2208f812f398`.
-PR #54, its Keep/Must-Play patch, main and previous builds are untouched.
+Proposed amendments to draft PR #55; no merge or owner acceptance.
+Base main: `f4ffeffb00176487cf000848a90b2208f812f398` (accepted post-C03).
+The allocator-only proposal at `c984144ac1bf0a81594031a045d976e66b0e848b`
+was independently supported for its P1 defect, but its full CI was red on P2.
+This addendum requires fresh independent review of the new exact head.
+PR #54 and its Keep/Must-Play patch remain unchanged and unmerged.
 
-## Failure and correction
+## A. P1 chronology — C04-OBS-UNDO-01
 
-On a full-history portable reopen, the ephemeral `editSequence` starts at zero.
-An editor command can append an unnumbered entry before `recordEditAction` runs.
-The old allocator inspected only each stack's tail, overlooking earlier numbered
-manual actions. Orders `[1,2,3]` became `[1,2,3,1]`; Undo then retired the earlier
-actions as though they were later edits. The original 3,206-track failure is
-reproduced on the exact accepted C03 and original C04 HTML files before editing.
+A new unnumbered manual tail used to hide retained numbered actions from the
+allocator after reopening. Orders `[1,2,3]` became `[1,2,3,1]`; Undo discarded
+older history. The existing U01 fix still derives the next safe order from every
+retained action, nested specialist history and the command's before-snapshot.
+It does not renumber legacy entries or persist a second counter. Invalid markers
+and overflow are refused before counter assignment. All original tests remain.
+The scan now also visits the optional specialist snapshot described below.
 
-`nextEditOrder` now scans all retained manual/swap entries and nested refresh and
-rebuild histories, plus the command's before-snapshot. It preserves a process-local
-high-water mark, rejects invalid explicit markers, and checks exhaustion before
-assigning the counter. A visited set bounds shared/cyclic references. It does not
-walk the catalog or configuration, renumber legacy entries, or store another
-counter in version-1 sessions. All existing hydration routes derive chronology
-lazily from their actual restored histories. Gaps after failed edits are harmless;
-no session/history frames are consumed by allocation.
+## B. P2 specialist record — C04U01-OBS-RESTORE-01
 
-The portable/session/project codecs, legacy specialist Undo/Restore policy,
-current-only omission policy, C01–C03 safety code, musical planner and duplicate
-logic remain unchanged. `SAVE-03 / HIST-01` cross-project Undo policy is not fixed.
+Move -> anchored rebuild -> Move -> Undo restored the running order but lost
+`lastReflow`. Fresh live-browser probes reproduce it on accepted C03 with 180
+and 3,206 synthetic tracks. The next primary Undo still reached the prior set;
+the defect was specialist-record availability and exact-history loss, not proof
+of losing all tracks, manual history or durable backups.
 
-## Verification and separate blocker
+The later Move continues to clear the active specialist record. Keeping a stale
+Restore button live would be unsafe. Instead, when a recorded edit removes an
+existing `lastReflow`, it transfers the transaction's detached prior snapshot to
+that edit's optional `editLastReflow` metadata. It predates the new entry, so it
+cannot refer back to that entry. Ordinary subsequent Moves do not copy it again.
+Undo restores a clone of the owned snapshot inside its existing transaction;
+failed restores keep the complete current state and metadata for retry. Manual
+and Swap readers support the metadata consistently.
 
-New outcome tests cover full/current-only HTML, the next older Undo, .djset,
-named projects and version restore, AutoSave Resume, mixed manual/swap/refresh/
-re-roll/protection actions, nested histories, legacy specialist controls, invalid
-orders, overflow and failed-command rollback. Original cases use 3,206 and 10,000
-synthetic tracks. Existing tests and all 11 musical golden files stay intact.
+## Version-1 compatibility and validation
 
-**The draft remains blocked by an additional pre-existing finding:** after an
-anchored rebuild, a later Move clears `lastReflow`; Undo of that Move does not
-restore the earlier rebuild's specialist restore record. This reproduces on the
-accepted baseline even without reopening and is not caused by chronology reuse.
-The new exact-history test remains failing. No new session-history fields or
-broader Undo policy change were introduced to hide it. Full results and the
-separate observation `C04U01-OBS-RESTORE-01` are in the handoff/evidence package.
+`SESSION_VERSION` and `PROJECT_VERSION` remain 1. This is an explicitly documented
+optional edit-metadata extension, not a new project format or persisted session
+system. Older sessions without the field follow their existing behavior;
+legacy unmarked histories retain specialist controls and are not assigned a
+fictional chronology. Current-only HTML intentionally omits all editing history,
+including the optional snapshot. Full HTML, .djset, named versions and recovery
+retain it through the existing data-only serialization and integrity paths.
 
-CI executes all Node/Chromium and selected Firefox/WebKit corrective suites even
-after the known assertion fails. Neither failure is ignored or relabeled green.
-Do not merge this draft or PR #54, alter unrelated audit statuses, begin C05,
-share an Alpha, or replace verified fallbacks. Independent review and a separate
-owner scope decision are required before further corrective work or merging.
+The codec validates the optional object using the existing specialist structure,
+validates any chronology marker, and traverses all referenced frames, tracks and
+nested histories. Malformed objects, unsafe properties, missing tracks, cycles
+and excessive complexity are rejected before application. The field name also
+remains a legitimate TrackID/manual-rating key; unrelated metadata maps are not
+mistaken for edit records. Older readers can retain valid optional data but do
+not acquire the new Undo behavior merely by reading it; use the updated app.
+
+Snapshot-bearing commands validate the resulting payload against the existing
+32-level, data-complexity and 45MB session limits before committing. The allocator's
+local receipt identifies retained optional snapshots without scanning the music
+catalog just to decide whether validation is necessary. Unrelated sessions do
+not pay a new full-session encoding cost. Refresh already validates its result.
+Limits refuse the whole command with prior state intact; no snapshot is silently
+truncated to fit. Repeated rebuild chains can reach existing nesting limits;
+portable current-only backups remain an explicit history-omitting choice.
+Normal existing 60-edit/40-swap/8-refresh bounds remain unchanged.
+
+## Verification and governance
+
+The new tests retain the original P1/P2 full-payload assertions and add actual
+specialist button/function use, live 180/3,206 cases, Must-Play/Keep/pinned/Refresh
+interactions, full/current-only HTML, .djset, named/version and AutoSave Resume,
+failed-restore retry, malformed metadata, old payloads, real 45MB and nesting
+boundaries, repeated Move/Undo growth and nonnumeric TrackID compatibility.
+Final exact head/tree, complete Node/Chromium and selected Firefox/WebKit results,
+11 unchanged musical baselines, Clean/Demo smokes and privacy evidence belong in
+the delivered addendum report and integrity archive. Earlier red logs are retained.
+
+No musical score, recommendation, family, planner, XML, C01–C03 storage/fence or
+cross-project Undo-boundary policy change. No C04 incorporation/rebase, C05,
+Music IQ, features, merge, shared Alpha or replacement of previous verified files.
+Keep Issue #1 open. Stop for independent review of the amended draft.
