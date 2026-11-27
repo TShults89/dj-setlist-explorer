@@ -1,13 +1,19 @@
 const SESSION_FORMAT='dj-setlist-explorer';
 const SESSION_VERSION=1;
+// v1 remains byte-compatible for catalogs without explicit version evidence.
+// v2 is an explicit read/write boundary; older applications refuse it safely.
+function sessionDataVersion(items,importUndo=null,exclusions=null){
+ return items.some(t=>t&&Object.hasOwn(t,'versionEvidence'))||importUndo?.version===2||exclusions?.version===2?2:SESSION_VERSION;
+}
 function selectionFrame(){return {cfg:cloneSessionValue(cfg),playlist:playlist.map(t=>String(t.id))};}
 function historyFrame(){return cloneSessionValue({manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist});}
 function payloadFromSession(s=null,includeUndo=true){
  const source=s||{library,libraryInfo,cfg,playlist,manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist,undoState};
- return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(source.library),info:cloneSessionValue(source.libraryInfo),
+ const importUndo=includeUndo&&source.undoState?(source.undoState.portable||payloadFromSession(source.undoState,false)):null,exclusions=currentExclusions(source.library);
+ return {format:SESSION_FORMAT,version:sessionDataVersion(source.library,importUndo,exclusions),library:cloneSessionValue(source.library),info:cloneSessionValue(source.libraryInfo),
  session:{frame:{cfg:cloneSessionValue(source.cfg),playlist:source.playlist.map(t=>String(t.id))},history:cloneSessionValue({manualUndo:source.manualUndo,lockUndo:source.lockUndo,swapUndo:source.swapUndo,lastFullRefresh:source.lastFullRefresh,lastReflow:source.lastReflow,moveAssist:source.moveAssist})},
- importUndo:includeUndo&&source.undoState?(source.undoState.portable||payloadFromSession(source.undoState,false)):null,
- ...(currentExclusions(source.library)?{exclusions:cloneSessionValue(currentExclusions(source.library))}:{})};
+ importUndo,
+ ...(exclusions?{exclusions:cloneSessionValue(exclusions)}:{})};
 }
 function inspectData(value,depth=0,budget={n:0}){
  if(depth>32||++budget.n>5000000)throw Error('Saved session is too complex.');
@@ -70,8 +76,9 @@ function historyReferences(history,items,index=collectionTrackIndex(items)){
 }
 function validateSessionPayload(value,allowUndo=true){
  inspectData(value);
- if(!value||value.format!==SESSION_FORMAT||value.version!==SESSION_VERSION)throw Error('Unsupported saved session format or version.');
+ if(!value||value.format!==SESSION_FORMAT||![SESSION_VERSION,2].includes(value.version))throw Error('Unsupported saved session format or version.');
  if(!Array.isArray(value.library))throw Error('Invalid saved catalog.');
+ if(value.version!==sessionDataVersion(value.library,value.importUndo,value.exclusions))throw Error('Saved session version does not match recording evidence.');
  if(value.exclusions!==undefined)validateExclusions(value.exclusions,value.library);
  if(value.library.length)validateCatalog(value.library);
  if(!value.info||typeof value.info.name!=='string'||value.info.name.length>4096)throw Error('Invalid saved source information.');

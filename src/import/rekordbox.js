@@ -27,7 +27,8 @@ function extractRekordboxXML(xmlText){
   return {id:a('TrackID'),title:a('Name')||'Untitled',artist:a('Artist'),genre:a('Genre'),bpm:Number(a('AverageBpm')),key:a('Tonality'),seconds,
           stream:/apple-music:/i.test(location)||(Number(a('Size'))===0&&/unknown format/i.test(kind)),
           sample:seconds<90||/\/Sampler\//i.test(location)||a('Genre')==='Loop Samples',
-          plays:Number(a('PlayCount')),bitrate:Number(a('BitRate')),kind,date:a('DateAdded'),year:Number(a('Year')),label:a('Label')};
+          plays:Number(a('PlayCount')),bitrate:Number(a('BitRate')),kind,date:a('DateAdded'),year:Number(a('Year')),label:a('Label'),
+          ...(node.hasAttribute('Remixer')||node.hasAttribute('Mix')?{versionEvidence:validateVersionEvidence({version:1,source:'rekordbox-xml',remixer:node.getAttribute('Remixer'),mix:node.getAttribute('Mix')})}:{})};
  });
  if(tracks.some(t=>!t.id))throw Error('At least one track has an invalid ID.');
  return validateCatalog(tracks);

@@ -34,6 +34,9 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const unknown=library.filter(t=>!t.bpm||!t.key||t.title==='Untitled').length;
   if(historyReset)note+=' Some prior edits could not be verified against this XML. Editing history was cleared. Undo last XML import restores that history and its catalog.';
   if(unknown)note+=' '+unknown+' tracks have missing BPM, key or title; unknown BPM stays 0, unknown key stays blank, missing title is Untitled.';
+  const unresolvedVersion=library.filter(t=>t.versionEvidence&&['unknown','conflict'].includes(recordingVersion(t).status)).length;
+  if(library.some(t=>t.versionEvidence))note+=' Remixer/Mix credits are XML metadata, not verified audio identity.';
+  if(unresolvedVersion)note+=' '+unresolvedVersion+' tracks have unresolved or conflicting version credits; identical unresolved metadata copies retain conservative duplicate grouping. Review their Remixer/Mix and title metadata.';
   if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
   else note+=' No Apple Music references remain in the active catalog.';
   importNotice(note+' See AutoSave for browser recovery status, or use Save Set or Export .djset to keep this work.','success');

@@ -14,7 +14,7 @@ function portableHtml(text){
 }
 function currentSetBackupPayload(){
  const exclusions=currentExclusions();
- return {format:SESSION_FORMAT,version:SESSION_VERSION,library:cloneSessionValue(library),info:cloneSessionValue(libraryInfo),
+ return {format:SESSION_FORMAT,version:sessionDataVersion(library,null,exclusions),library:cloneSessionValue(library),info:cloneSessionValue(libraryInfo),
   session:{frame:selectionFrame(),history:{manualUndo:[],lockUndo:[],swapUndo:[],lastFullRefresh:null,lastReflow:null,moveAssist:null}},importUndo:null,
   ...(exclusions?{exclusions:cloneSessionValue(exclusions)}:{})};
 }
