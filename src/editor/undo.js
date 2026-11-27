@@ -10,10 +10,31 @@ function undoActions(){
   {kind:'rebuild',entry:lastReflow}
  ].filter(action=>action.entry);
 }
-function nextEditOrder(){
- editSequence=Math.max(editSequence,...undoActions().map(action=>action.entry.editOrder||0))+1;
- if(!Number.isSafeInteger(editSequence))throw Error('Editing history sequence is full. Save a current-set backup before continuing.');
- return editSequence;
+function nextEditOrder(previous=null,retained=null){
+ // A writer may already have appended an unnumbered tail. Reopening also
+ // resets this ephemeral counter, so inspect every retained action, including
+ // histories embedded in specialist refresh/rebuild restores. Do not number
+ // legacy entries or persist a second source of chronology. The command's
+ // before-snapshot also covers history retired by a writer before allocation.
+ const histories=[{manualUndo,swapUndo,lastFullRefresh,lastReflow},previous],seen=new Set();
+ let highest=editSequence;
+ while(histories.length){
+  const history=histories.pop();if(!history||typeof history!=='object'||seen.has(history))continue;
+  seen.add(history);
+  if(retained&&Object.hasOwn(history,'editLastReflow'))retained.reflowUndo=true;
+  const entries=[...(Array.isArray(history.manualUndo)?history.manualUndo:[]),...(Array.isArray(history.swapUndo)?history.swapUndo:[]),history.lastFullRefresh,history.lastReflow,history.editLastReflow];
+  for(const entry of entries){
+   if(!entry||typeof entry!=='object')continue;
+   if(Object.hasOwn(entry,'editOrder')){
+    if(!Number.isSafeInteger(entry.editOrder)||entry.editOrder<1)throw Error('Invalid edit sequence. Previous session retained.');
+    highest=Math.max(highest,entry.editOrder);
+   }
+   histories.push(entry,entry.history);
+  }
+ }
+ const next=highest+1;
+ if(!Number.isSafeInteger(next))throw Error('Editing history sequence is full. Save a current-set backup before continuing.');
+ editSequence=next;return next;
 }
 function recordEditAction(before,manualTail,swapTail,label){
  const frame={cfg:before.cfg,playlist:before.playlist.map(track=>String(track.id))};
@@ -34,11 +55,17 @@ function recordEditAction(before,manualTail,swapTail,label){
   lockUndo.push({locks:cloneSessionValue(before.cfg.locks),pins:cloneSessionValue(before.cfg.pins)});
   if(manualUndo.length>60){manualUndo.shift();lockUndo.shift();}
  }
- const order=nextEditOrder();
+ const retained={},order=nextEditOrder(before,retained);
  Object.assign(entry,{editOrder:order,editLabel:label,editMoveAssist:cloneSessionValue(before.moveAssist)});
+ // Transfer the removed specialist record from the transaction's detached
+ // snapshot. It predates this entry, so it cannot point back to the new edit.
+ if(before.lastReflow&&!lastReflow)entry.editLastReflow=before.lastReflow;
  if(lastReflow&&lastReflow!==before.lastReflow&&label==='rebuild'){
   lastReflow.editOrder=order;lastReflow.editLabel=label;
  }
+ // Sessions carrying the optional snapshot must remain portable. Refuse an
+ // over-depth/over-budget edit atomically rather than dropping old history.
+ if(entry.editLastReflow||retained.reflowUndo)encodeSessionPayload(payloadFromSession());
 }
 function discardLaterEdits(order){
  const keep=entry=>!entry?.editOrder||(Number.isSafeInteger(order)&&entry.editOrder<order);
