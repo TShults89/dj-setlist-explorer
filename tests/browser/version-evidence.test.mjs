@@ -93,3 +93,39 @@ test('C05 old title-family rules show the same corroborated match that the recom
  assert.equal(await p.evaluate(()=>exclusionMatcher()(library[0])),true);await p.locator('#homeImportDialog [data-editor-close]').click();await p.locator('#manageExcludedTracks').click();assert.doesNotMatch(await p.locator('#excludedTracksList').textContent(),/No corroborated match/);assert.equal(await p.evaluate(()=>localStorage.getItem(LEGACY_EXCLUSION_KEY+collectionScope())),legacy);
  await p.locator('[data-restore-exclusion="0"]').click();assert.equal(await p.evaluate(()=>currentExclusions().entries.length),0);assert.equal(await p.evaluate(()=>localStorage.getItem(LEGACY_EXCLUSION_KEY+collectionScope())),legacy);
 });
+
+test('C05 BLOCKER: an older v1 writer must not prune a valid v2 recovery checkpoint',async t=>{
+ const {p}=await open(t);await upload(p,versionCatalog());await pause(p);
+ const result=await p.evaluate(async()=>{
+  const v2=payloadFromSession(),checkpoint=await storeRecoveryPayload(v2,'Synthetic v2 protection');
+  const before=await readRecoveryRecord(checkpoint.id),v1=cloneSessionValue(v2);
+  function legacy(part){part.version=1;for(const track of part.library)delete track.versionEvidence;if(part.importUndo)legacy(part.importUndo);}
+  legacy(v1);
+  // The accepted v1 reader rejects v2. The retention/store functions are
+  // otherwise byte-identical at the accepted baseline and initial C05 head.
+  const modern=parseSessionPayload;let after;
+  try{parseSessionPayload=text=>{if(JSON.parse(text)?.version!==1)throw Error('Unsupported saved session format or version.');return modern(text);};
+   for(let i=0;i<5;i++)await storeRecoveryPayload(v1,'Synthetic old-window save');
+   after=await readRecoveryRecord(checkpoint.id);
+  }finally{parseSessionPayload=modern;}
+  return {id:checkpoint.id,beforeText:before.text,afterText:after?.text??null,workspace:recoveryWorkspace(),sameCollection:true};
+ });
+ t.diagnostic(JSON.stringify({engine,artifactSha256:artifactSha,case:'v1 writer/v2 checkpoint',...result}));
+ assert.equal(result.afterText,result.beforeText,'An unsupported newer-format checkpoint must survive older-writer pruning');
+});
+test('C05 BLOCKER: v2 project history must be protected from v1 metadata-only writers even after restoring v1',async t=>{
+ const {p}=await open(t),tracks=makeCatalog(36);tracks[0].title+=' (Fictional Cobalt Remix)';await upload(p,tracks);await pause(p);await p.evaluate(()=>manualChange(['1','2','3','4','5','6','7'],'Synthetic old-format project'));
+ await p.evaluate(()=>saveProjectAs('Synthetic format fence'));const oldVersion=await p.evaluate(()=>activeProject.current.id);
+ tracks[0].xml={Remixer:'Fictional Cobalt',Mix:'Extended Remix'};assert.match(await upload(p,tracks,'update'),/^ACTIVE LIBRARY VERIFIED/);await pause(p);await p.evaluate(()=>saveActiveProjectRevision(payloadFromSession(),'saved'));
+ async function oldWriter(){
+  return p.evaluate(async()=>{
+   const before=JSON.stringify((await readProject(activeProject.id)).head),modern=validateProjectHead;let error='';
+   try{validateProjectHead=head=>{if(head?.schema!==1)throw Error('Older application refuses newer project metadata.');return modern(head);};await renameStoredProject(activeProject,'Synthetic old writer must refuse');}catch(e){error=e.message;}finally{validateProjectHead=modern;}
+   return {error,before,after:JSON.stringify((await readProject(activeProject.id)).head)};
+  });
+ }
+ let check=await oldWriter();t.diagnostic(JSON.stringify({engine,artifactSha256:artifactSha,case:'old project metadata writer',...check}));assert.ok(check.error,'Old writers must refuse metadata for a project containing v2 data');assert.equal(check.after,check.before);
+ await p.evaluate(id=>restoreSavedProjectVersion(activeProject.id,id),oldVersion);await pause(p);assert.equal(await p.evaluate(()=>payloadFromSession().version),1);
+ assert.ok(await p.evaluate(async()=>{for(const version of activeProject.versions)if((await readProject(activeProject.id,version.id)).payload.version===2)return true;return false;}),'Displaced v2 history must still exist after v1 restoration');
+ check=await oldWriter();assert.ok(check.error,'Retained v2 history must keep the project write-protected from v1 applications');assert.equal(check.after,check.before);
+});
