@@ -57,3 +57,12 @@ Re-establish an execution environment first. Reproduce the new tests on the exac
 ## Local evidence locations (availability unconfirmed after environment failure)
 
 c05-work/evidence: baseline-red-final.log, focused and superseded policy/harness logs, exact-artifact.log, local-check.log, source-integrity.json, artifact-integrity.json, supplemental.json/log, version-swap-probe.json/log, demo-smoke.json/log, legacy-rule-ui-red-fac2.log, legacy-rule-ui.log; earlier/ includes the first-head bytes and superseded measurements. Source has all16 new Node and12 positive C05 browser cases; this checkpoint adds2 blocking browser cases. The canonical inputs and historical W-C/W-D evidence are under c05-work/inputs and evidence/historical. No private owner XML/audio/catalog was used.
+
+
+## Remote verification update after environment loss
+
+The proposed48-entry ledger is now durably recorded alongside this checkpoint: [JSON](C05_Proposed_Master_Audit_Ledger.json) and [Markdown status view](C05_Proposed_Master_Audit_Ledger.md). Its recursive comparison against the canonical post-C04 JSON changes exactly `/records/32/status`; all other47 records and every other field are preserved. It explicitly leaves WC-VERSION-01 blocked. No successful closure is proposed.
+
+CI46075653229 for head2154a2e: Firefox/WebKit completed successfully (94 tests per engine;188 total), including12 positive C05 cases per engine. Node, fixture, Clean/Demo build and privacy steps passed; full Chromium was still in progress at this checkpoint update. The later source-identical head2c6ca43 adds2 blocker tests; CI46076781196 was running. Results must be fetched rather than inferred. New documentation commits are not a substitute for final-head execution.
+
+The C05 storage compatibility correction is not implemented. The two original issues and positive regressions do not compensate for this introduced data-integrity gap. No final evidence ZIP or safe downloadable Clean artifact has been delivered; those must be produced after correction and complete verification. The environment reports no usable execution environment. Main and Issue1 were rechecked remotely: exact4517854407bdb8058fafe06c09e8616978f364c2 and open, respectively.
