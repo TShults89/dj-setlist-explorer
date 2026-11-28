@@ -35,7 +35,7 @@ async function readRecoveryRecord(id){return recoveryTransaction('readonly',(sto
 async function validateRecoveryRecord(record,staged=false){
  if(!record||record.schema!==1||(!staged&&record.verified!==true)||typeof record.verified!=='boolean'||!Number.isSafeInteger(record.id)||record.id<1||typeof record.workspace!=='string'||record.workspace.length>16384||!Number.isFinite(record.savedAt)||!Number.isFinite(new Date(record.savedAt).getTime()))throw Error('Invalid recovery checkpoint.');
  const payload=parseSessionPayload(record.text);await verifySessionIntegrity(payload);
- if(!payload.session||record.scope!==await recoveryStoreScope(payload.library)||record.group!==recoveryGroup(record.workspace,record.scope,payload.version))throw Error('Recovery checkpoint collection or format mismatch.');
+ if(!payload.session||record.scope!==await recoveryStoreScope(payload.library)||record.group!==recoveryGroup(record.workspace,record.scope,payload.version))throw Error('Recovery checkpoint collection mismatch or format mismatch.');
  return {record,payload};
 }
 function sameRecoveryRecord(current,checked){
