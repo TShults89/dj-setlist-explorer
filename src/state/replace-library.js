@@ -31,7 +31,7 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false,{onHis
    // Import is not a request to commit an ambiguous starter selection. Keep
    // every XML entry available, defer the starter set, and retain Import Undo.
    // All other planning/import failures keep the original rollback boundary.
-   if(confirmedUpdate||!(error instanceof CreditAmbiguityError))throw error;
+   if(confirmedUpdate||before.playlist.length||!(error instanceof CreditAmbiguityError))throw error;
    cfg.manualOrder=[];clearAutoSnapshot();updateSelection();
    selectionDiagnostics.push('Starter set cancelled: '+error.message);render();
    onStarterCancelled?.(error.message);requestAutoSave();
