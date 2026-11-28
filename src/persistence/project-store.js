@@ -48,7 +48,7 @@ function validateProjectHead(head){
   ['automatic','saved','checkpoint','before restore'].includes(v.kind)&&
   (v.collection==null||typeof v.collection.scope==='string'&&/^[a-zA-Z0-9-]{1,128}$/.test(v.collection.scope)&&
    Number.isFinite(v.collection.importedAt)&&/^v1-sha256-[a-f0-9]{64}$/.test(v.collection.revision));
- if(!head||head.schema!==1||!validId(head.id)||!validId(head.token)||projectName(head.name)!==head.name||
+ if(!head||![1,2].includes(head.schema)||!validId(head.id)||!validId(head.token)||projectName(head.name)!==head.name||
     !version(head.current)||!Array.isArray(head.versions)||head.versions.length>PROJECT_AUTOMATIC_LIMIT+PROJECT_EXPLICIT_LIMIT||!head.versions.every(version)||
     !Number.isFinite(head.modifiedAt)||head.modifiedAt<0||head.modifiedAt>8640000000000000||
     new Set([head.current.id,...head.versions.map(v=>v.id)]).size!==head.versions.length+1)throw Error('Saved project metadata is damaged.');
@@ -203,13 +203,17 @@ async function planProjectRetention(expected,restoring,prepared){
 async function writeProjectRevision(prepared,expected,name,{kind='automatic',restoring=false}={}){
  const time=Date.now(),next={id:projectId(),integrity:prepared.integrity,catalogs:[...prepared.catalogs.keys()],savedAt:time,kind,duration:prepared.duration,tracks:prepared.tracks,collection:prepared.collection??null};
  // Hashing/decoding is deliberately outside all live readwrite transactions.
- await unpackProjectRevision({text:prepared.text},prepared.catalogs,next);
+ const payload=await unpackProjectRevision({text:prepared.text},prepared.catalogs,next);
  const plan=await planProjectRetention(expected,restoring,prepared);
  return changeProjectHead(expected,(stores,existing,abort)=>{
   if(JSON.stringify(existing)!==JSON.stringify(plan.head))throw Error('Project history changed before saving. Retry or use Save As.');
   const {previous,versions}=plan;
   const kept=new Set(versions.map(version=>version.id));
-  const head=validateProjectHead({schema:1,id:expected.id,token:projectId(),name:projectName(name),modifiedAt:time,current:next,versions});
+  // Capability is derived from validated data, never a caller-supplied flag.
+  // Keep it sticky: restoring v1 must not expose retained v2 history to old
+  // metadata-only writers or their unsupported-revision garbage collection.
+  const schema=payload.version===2||existing?.schema===2?2:1;
+  const head=validateProjectHead({schema,id:expected.id,token:projectId(),name:projectName(name),modifiedAt:time,current:next,versions});
   function publish(){
    try{
     for(const version of previous)if(!kept.has(version.id))stores.revisions.delete(version.id);

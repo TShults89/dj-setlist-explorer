@@ -83,3 +83,17 @@ test('C05 old title-remix family rules translate without rewriting their data; n
  const a=app();a.context.evidence=ev();a.run(`library=library.map(t=>({...t,collectionId:'synthetic-old-family'}));library[0].title='Synthetic Signal';library[0].artist='Fictional Main';library[0].versionEvidence=evidence;legacyTrack={...library[0],title:'Synthetic Signal (Fictional Cobalt Remix)'};delete legacyTrack.versionEvidence;rule={mode:'recording',key:legacyRecordingKey(legacyTrack),title:legacyTrack.title,artist:legacyTrack.artist};saveExclusionEntries([rule]);original=JSON.stringify(currentExclusions())`);
  assert.equal(a.run('exclusionMatcher()(library[0])'),true);assert.equal(a.run('JSON.stringify(currentExclusions())'),a.run('original'));a.run('setRecommendationExclusion(library[0],"recording")');assert.equal(a.run('currentExclusions().version'),2);
 });
+test('C05 recovery format domains preserve the exact legacy mapping and cannot collide',()=>{
+ const a=app();a.context.workspace='file:///synthetic/C05.html';a.context.scope='synthetic-collection';
+ assert.equal(a.run('recoveryGroup(workspace,scope,1)'),JSON.stringify([a.context.workspace,a.context.scope]));
+ assert.equal(a.run('recoveryGroup(workspace,scope)'),a.run('recoveryGroup(workspace,scope,1)'));
+ assert.notEqual(a.run('recoveryGroup(workspace,scope,2)'),a.run('recoveryGroup(workspace,scope,1)'));
+});
+test('C05 legacy browser cache keeps separate v2 data and remains current after an explicit v1 restore',async()=>{
+ const a=app();a.run(`library=library.map(t=>({...t,collectionId:'synthetic-cache-scope'}));manualChange(['1','2','3'],'Synthetic legacy cache');old=payloadFromSession()`);await a.run('cacheSession(old)');
+ a.context.evidence=ev();a.run('library[0].versionEvidence=evidence;modern=payloadFromSession()');assert.equal(await a.run('cacheSession(modern)'),true);
+ const protectedText=a.run('localStorage.getItem(SESSION_CACHE_V2_KEY+collectionScope())');assert.equal(JSON.parse(protectedText).version,2);
+ a.run(`localStorage.setItem(SESSION_CACHE_KEY+collectionScope(),'older writer')`);assert.equal(a.run('localStorage.getItem(SESSION_CACHE_V2_KEY+collectionScope())'),protectedText);
+ a.run(`old.session.frame.cfg.setName='Synthetic newer deliberate v1 restore'`);assert.equal(await a.run('cacheSession(old)'),true);
+ assert.deepEqual(JSON.parse(a.run('localStorage.getItem(SESSION_CACHE_V2_KEY+collectionScope())')),plain(a.run('old')));
+});

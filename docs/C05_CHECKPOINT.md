@@ -1,3 +1,15 @@
+# C05 continuation status — November 27, 2026
+
+The execution environment is available again. Resumed the exact draft PR56 head1770306 and accepted main4517854; did not restart completed identity work. The original checkpoint below is retained as historical evidence, not current instructions to implement an already completed correction.
+
+Both migration blockers were reproduced locally before changes (2/2 failing). Format-separated recovery pruning, sticky schema2 project-head capability, and isolated legacy cache are implemented. The original2 probes pass; the complete C05 Chromium file currently passes18/18, including actual accepted-old/new HTML at the same URL, corruption and native quota/abort rollback. Full verification and independent review are pending at this source checkpoint. No merge, final acceptance or Alpha clearance.
+
+See C05_RECORDING_VERSION_EVIDENCE.md for the precise compatibility contract, including the explicit limitation on unpublished pre-safety experimental rows. All previous master findings/tests remain. The proposed ledger changes only WC-VERSION-01.status; it proposes a correction subject to final verification/review, never an accepted closure.
+
+---
+
+## Historical interruption checkpoint
+
 # C05 blocked execution checkpoint — November 27, 2026
 
 **Do not merge PR #56 or distribute its review build. WC-VERSION-01 is not resolved/closed. Shared Alpha remains blocked; Issue #1 stays open. No C06 or new feature work.**

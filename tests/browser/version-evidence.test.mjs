@@ -1,5 +1,6 @@
 import test,{before,after} from 'node:test';import assert from 'node:assert/strict';
-import {chromium,firefox,webkit} from 'playwright';import {readFile,mkdtemp,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {tmpdir} from 'node:os';import {join} from 'node:path';import {pathToFileURL} from 'node:url';
+import {chromium,firefox,webkit} from 'playwright';import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';import {createHash} from 'node:crypto';import {tmpdir} from 'node:os';import {join} from 'node:path';import {pathToFileURL} from 'node:url';
+import {c05LegacyHtml,C05_BASELINE} from '../helpers/c05-legacy-reader.mjs';
 import {build} from '../../scripts/build-offline.mjs';import {makeCatalog} from '../helpers/synthetic.mjs';import {versionXml,versionCatalog,versionPairs} from '../helpers/version-evidence.mjs';
 const engine=process.env.DJ_C05_ENGINE||'chromium';let browser,url,offline=true,artifactSha;
 before(async()=>{url=process.env.DJ_C05_HTML?pathToFileURL(process.env.DJ_C05_HTML).href:(await build()).href;artifactSha=createHash('sha256').update(await readFile(new URL(url))).digest('hex');browser=await {chromium,firefox,webkit}[engine].launch({headless:true,...(engine==='chromium'?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});if(engine==='webkit')for(const mode of[true,false]){const c=await browser.newContext({offline:mode});await c.route(/^https?:\/\//,r=>r.abort());try{await(await c.newPage()).goto(url);offline=mode;break;}catch(e){if(!mode)throw e;}finally{await c.close();}}});
@@ -128,4 +129,82 @@ test('C05 BLOCKER: v2 project history must be protected from v1 metadata-only wr
  await p.evaluate(id=>restoreSavedProjectVersion(activeProject.id,id),oldVersion);await pause(p);assert.equal(await p.evaluate(()=>payloadFromSession().version),1);
  assert.ok(await p.evaluate(async()=>{for(const version of activeProject.versions)if((await readProject(activeProject.id,version.id)).payload.version===2)return true;return false;}),'Displaced v2 history must still exist after v1 restoration');
  check=await oldWriter();assert.ok(check.error,'Retained v2 history must keep the project write-protected from v1 applications');assert.equal(check.after,check.before);
+});
+test('C05 actual accepted old and new applications share a URL without pruning or managing unsupported data',{timeout:120000},async t=>{
+ const {p,c}=await open(t),dir=await mkdtemp(join(tmpdir(),'dj-c05-readers-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const file=join(dir,'Synthetic-shared-application.html'),href=pathToFileURL(file).href;
+ await writeFile(file,await readFile(new URL(url)));await p.goto(href);await ready(p);
+ const tracks=makeCatalog(36);tracks[0].title+=' (Fictional Cobalt Remix)';await upload(p,tracks);await pause(p);
+ await p.evaluate(()=>manualChange(['1','2','3','4','5','6','7'],'Synthetic shared reader'));
+ const v1=await p.evaluate(()=>payloadFromSession());await p.evaluate(()=>saveProjectAs('Synthetic protected project'));const first=await p.evaluate(()=>activeProject.current.id);
+ tracks[0].xml={Remixer:'Fictional Cobalt',Mix:'Extended Remix'};await upload(p,tracks,'update');await pause(p);
+ await p.evaluate(async()=>{await saveActiveProjectRevision(payloadFromSession(),'saved');await cacheSession();});
+ const before=await exact(p),head=await p.evaluate(()=>activeProject),checkpoint=await p.evaluate(()=>storeRecoveryPayload(payloadFromSession(),'Synthetic v2 protected'));
+ assert.equal(head.schema,2);
+ await writeFile(file,c05LegacyHtml());const old=await c.newPage();await old.goto(href);await ready(old);await pause(old);
+ assert.equal(await old.evaluate(()=>typeof validateVersionEvidence),'undefined','The older tab runs actual accepted pre-C05 code');
+ await old.evaluate(v=>sessionTransaction(()=>applyPortableSession(v,true)),v1);
+ const exercise=async expected=>old.evaluate(async expected=>{
+  const out={};
+  for(const operation of ['rename','delete','save'])try{
+   if(operation==='rename')await renameStoredProject(expected,'Synthetic unsupported rename');
+   if(operation==='delete')await deleteStoredProject(expected);
+   if(operation==='save')await writeProjectRevision(await packProjectRevision(payloadFromSession()),expected,'Synthetic unsupported save');
+   out[operation]='allowed';
+  }catch(e){out[operation]=e.message;}
+  return out;
+ },expected);
+ let refused=await exercise(head);for(const value of Object.values(refused))assert.notEqual(value,'allowed');
+ // Interleave actual old v1 and new v2 writers. Each has its own queue and
+ // live connection; neither can prune the other's incompatible format domain.
+ await Promise.all([
+  old.evaluate(async()=>{for(let i=0;i<7;i++)await storeRecoveryPayload(payloadFromSession(),'Synthetic accepted old writer');await cacheSession();}),
+  p.evaluate(async()=>{for(let i=0;i<3;i++)await storeRecoveryPayload(payloadFromSession(),'Synthetic current writer');})
+ ]);
+ assert.equal(await p.evaluate(async id=>!!await readRecoveryRecord(id),checkpoint.id),true);
+ assert.equal(await p.evaluate(async()=>{const data=localStorage.getItem(SESSION_CACHE_V2_KEY+collectionScope());return JSON.parse(data).version;}),2);
+ assert.equal(await p.evaluate(async()=>{const state=(await readProject(activeProject.id)).payload;delete state.integrity;return JSON.stringify(state);}),before);
+ // Old global catalog GC must fail closed on the schema2 head, even when
+ // invoked by deleting an unrelated v1 project in the same database.
+ await old.evaluate(async()=>{const h=await writeProjectRevision(await packProjectRevision(payloadFromSession()),{id:projectId(),token:null},'Synthetic old independent set');await deleteStoredProject(h);});
+ assert.equal(await p.evaluate(async()=>{const state=(await readProject(activeProject.id)).payload;delete state.integrity;return JSON.stringify(state);}),before);
+ await p.evaluate(id=>restoreSavedProjectVersion(activeProject.id,id),first);await pause(p);assert.equal(await p.evaluate(()=>payloadFromSession().version),1);const restored=await p.evaluate(()=>activeProject);assert.equal(restored.schema,2);
+ refused=await exercise(restored);for(const value of Object.values(refused))assert.notEqual(value,'allowed');
+ assert.ok(await p.evaluate(async()=>{for(const v of activeProject.versions)if((await readProject(activeProject.id,v.id)).payload.version===2)return true;return false;}));
+ const listed=await p.evaluate(()=>listRecoveryCheckpoints({summaries:false}));assert.equal(listed.invalid,0);assert.equal(listed.valid.filter(v=>v.payload.version===1).length,5);assert.equal(listed.valid.filter(v=>v.payload.version===2).length,4);
+ t.diagnostic(JSON.stringify({engine,artifactSha256:artifactSha,acceptedOldCommit:C05_BASELINE,actualSameUrl:true,retainedV2Checkpoint:true,oldRenameDeleteSaveRefused:true,retainedV2HistoryAfterV1Restore:true,requests:0}));
+});
+test('C05 v2 browser cache resists an old writer and explicit restore keeps its exact editing state',async t=>{
+ const {p}=await open(t);await upload(p,versionCatalog());await pause(p);
+ await p.evaluate(async()=>{undoState=null;manualChange(['1','2','3','4','5','6','7'],'Synthetic cache order');setSongLock('1','keep');setTrackEnergy('1','8');await cacheSession();});
+ const before=await exact(p);await freeMove(p);
+ await p.evaluate(()=>localStorage.setItem(SESSION_CACHE_KEY+collectionScope(),'{old writer damaged data'));
+ await p.evaluate(()=>restoreBrowserSession());await pause(p);const restored=await exact(p);if(restored!==before){const changes=[];function diff(a,b,path=''){if(JSON.stringify(a)===JSON.stringify(b))return;if(a&&b&&typeof a==='object'&&typeof b==='object')for(const key of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[key],b[key],path+'/'+key);else changes.push({path,before:a,after:b});}diff(JSON.parse(before),JSON.parse(restored));t.diagnostic(JSON.stringify(changes));}assert.equal(restored,before);assert.match(await p.locator('#sessionPersistenceStatus').textContent(),/restored explicitly/);
+ await p.evaluate(()=>localStorage.setItem(SESSION_CACHE_V2_KEY+collectionScope(),'{corrupt v2'));
+ await p.evaluate(()=>restoreBrowserSession());assert.equal(await exact(p),before);assert.match(await p.locator('#sessionPersistenceStatus').textContent(),/failed.*Current session unchanged/);
+});
+test('C05 v2 corrupt checkpoints cannot evict the last valid checkpoint or pass a forged v1 group',{timeout:120000},async t=>{
+ const {p}=await open(t);await upload(p,versionCatalog());await pause(p);
+ const result=await p.evaluate(async()=>{
+  const data=payloadFromSession(),first=await storeRecoveryPayload(data,'Synthetic known-good'),text=(await readRecoveryRecord(first.id)).text;
+  for(let i=0;i<4;i++){
+   const next=await storeRecoveryPayload(data,'Synthetic later corrupt');
+   await recoveryTransaction('readwrite',(s,done)=>{const get=s.get(next.id);get.onsuccess=()=>{s.put({...get.result,text:'{corrupt'});done();};});
+  }
+  await storeRecoveryPayload(data,'Synthetic next good');const retained=(await readRecoveryRecord(first.id))?.text===text;
+  const row=await readRecoveryRecord(first.id);let message='';try{await validateRecoveryRecord({...row,group:recoveryGroup(row.workspace,row.scope,1)});}catch(e){message=e.message;}
+  const choices=await listRecoveryCheckpoints();return {retained,message,valid:choices.valid.length,invalid:choices.invalid};
+ });assert.equal(result.retained,true);assert.match(result.message,/format mismatch/);assert.equal(result.valid,2);assert.equal(result.invalid,4);
+});
+test('C05 v2 capability publication rolls back quota and abort failures without changing a v1 project',{timeout:120000},async t=>{
+ const {p}=await open(t);await upload(p,makeCatalog(36));await pause(p);await p.evaluate(()=>manualChange(['1','2','3','4','5','6','7'],'Synthetic v1 durable'));await p.evaluate(()=>saveProjectAs('Synthetic upgrade durability'));
+ const before=await p.evaluate(async()=>JSON.stringify(await readProject(activeProject.id)));
+ await p.evaluate(async()=>{library[0].versionEvidence={version:1,source:'rekordbox-xml',remixer:'Fictional Cobalt',mix:'Extended Remix'};libraryInfo.revision=await catalogRevision(library);});const working=await exact(p);
+ for(const mode of ['quota','abort']){
+  const out=await p.evaluate(async mode=>{
+   const put=IDBObjectStore.prototype.put;let message='';try{IDBObjectStore.prototype.put=function(...args){if(this.name==='projects'){if(mode==='quota')throw new DOMException('Synthetic upgrade quota','QuotaExceededError');this.transaction.abort();}return put.apply(this,args);};await saveActiveProjectRevision(payloadFromSession(),'saved');}catch(e){message=e.message;}finally{IDBObjectStore.prototype.put=put;}
+   return {message,head:activeProject.schema,stored:JSON.stringify(await readProject(activeProject.id))};
+  },mode);assert.ok(out.message);assert.equal(out.head,1);assert.equal(out.stored,before);assert.equal(await exact(p),working);
+ }
+ await p.evaluate(()=>saveActiveProjectRevision(payloadFromSession(),'saved'));assert.equal(await p.evaluate(()=>activeProject.schema),2);
 });

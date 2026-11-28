@@ -2105,7 +2105,7 @@
         }
       ],
       "evidence_class": "Confirmed",
-      "status": "PROPOSED C05 — BLOCKED / NOT RESOLVED. Draft PR #56 reproduces and corrects the original Remixer/Mix loss and changed-version acceptance cases, but its v2 migration introduces C05-OBS-CROSSVERSION-01 (P1): older writers may prune unsupported recovery/project history. Two unskipped blocker regressions are committed; correction, complete final-head verification and independent review remain outstanding. No merge or release clearance.",
+      "status": "PROPOSED C05 CORRECTION — Draft PR #56 preserves explicit Remixer/Mix evidence, version-aware families and atomic referenced-version conflict rejection. C05-OBS-CROSSVERSION-01 is corrected with format-separated recovery pruning, sticky validated schema2 project heads and isolated browser-cache writes; original failures and actual accepted-old/new app interaction probes pass locally. Full final verification and independent review remain pending; not merged, not accepted closed, and no shared Alpha clearance.",
       "wd_verification": "Combined XML/edit/project/checkpoint workflow still accepts dedicated Cobalt→Violet change and retains lock/rating; richer standalone equal-revision proof inherited from W-C.",
       "prior_evidence": "xml-audit-final.json WC-VERSION-01 and WC-VERSION-UPDATE; xml-audit.mjs",
       "affected_data_or_gate": "Legitimate remixes distinguished only by supported XML attributes may be suppressed together; an old protected source ID can retain annotations after explicit version evidence changes. The fixtures declare different versions, not different audio bytes: no listening/audio identity proof is claimed.",
