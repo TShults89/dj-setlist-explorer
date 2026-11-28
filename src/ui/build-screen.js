@@ -149,20 +149,20 @@ function initializeBuildScreen(host,onCommitted){
   const s=settings();
   el('buildArtistChoices').innerHTML=s.preferredArtists.map((name,index)=>{
    const key=artistNorm(name),label=escapeHTML(name);
-   const hasReference=(artistTracks.get(key)||[]).some(track=>track.seconds>=90&&track.bpm>=108&&track.bpm<=150);
+   const hasReference=(artistTracks.get(creditText(name))||[]).some(track=>track.seconds>=90&&track.bpm>=108&&track.bpm<=150);
    const proxy=hasReference?'':`<label>Genre proxy for ${label}
     <select data-build-proxy="${index}"><option value="">No style profile</option>
      ${Object.entries(genreChoices).map(([value,title])=>`<option value="${value}" ${s.manualStyles[key]===value?'selected':''}>${title}</option>`).join('')}
     </select></label>`;
-   return `<div class="build-artist-choice"><strong>${label}</strong><button type="button" data-build-remove-artist="${index}" aria-label="Remove ${label}">Remove</button>${proxy}</div>`;
+   return `<div class="build-artist-choice"><strong>${label}</strong>${hasReference?'':'<small>'+escapeHTML(artistCreditExplanation(name))+'</small>'}<button type="button" data-build-remove-artist="${index}" aria-label="Remove ${label}">Remove</button>${proxy}</div>`;
   }).join('');
  }
  function renderArtistResults(){
   const query=artistNorm(el('buildArtistSearch').value);
-  const selected=new Set(settings().preferredArtists.map(artistNorm));
+  const selected=new Set(settings().preferredArtists.map(creditText));
   const matches=query?searchArtists(query,settings().preferredArtists,20):[];
   el('buildArtistResults').innerHTML=matches.map(artist=>`<button type="button" data-build-artist="${escapeHTML(artist.id)}">${escapeHTML(artist.name)} · ${artist.count} tracks</button>`).join('');
-  el('buildUseArtist').disabled=!query||selected.has(query);
+  el('buildUseArtist').disabled=!query||selected.has(creditText(el('buildArtistSearch').value));
  }
  function renderTrackResults(){
   const s=settings(),{rows,message}=mustPlaySearchResults(el('buildTrackSearch').value,s.mustPlay,s);
@@ -203,8 +203,8 @@ function initializeBuildScreen(host,onCommitted){
   render();
  }
  function addArtist(value){
-  const name=artistFriendly(value),key=artistNorm(name),s=settings();
-  if(!key||s.preferredArtists.some(artist=>artistNorm(artist)===key))return;
+  const name=artistFriendly(value),key=creditText(name),s=settings();
+  if(!key||s.preferredArtists.some(artist=>creditText(artist)===key))return;
   if(s.preferredArtists.length>=12){
    el('buildArtistStatus').textContent='Choose up to 12 artist references.';
    return;

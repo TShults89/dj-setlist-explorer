@@ -24,7 +24,7 @@ function swapEligibility(t,slot){
  if(playlist[slot]&&String(playlist[slot].id)===String(t.id))return 'Already at this position';
  if(playlist[slot]&&recordingKey(playlist[slot])===recordingKey(t))return 'Equivalent recording already at this position';
  if(playlist.some((p,i)=>i!==slot&&(String(p.id)===String(t.id)||recordingKey(p)===recordingKey(t))))return 'Already in the running order';
- return '';
+ return unresolvedCreditAdditionIssue(t,playlist.filter((_,i)=>i!==slot));
 }
 function swapMetric(t,slot){
  const prev=playlist[slot-1],next=playlist[slot+1];const pos=slot/Math.max(1,playlist.length-1),b=desiredBpm(pos),e=desiredEnergy(pos);

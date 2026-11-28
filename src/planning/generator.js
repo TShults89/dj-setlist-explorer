@@ -31,7 +31,7 @@ function planGeneratedSet(){buildProfiles();const eligible=filterPool(),excluded
  const missingArtists=includePreferredTracks(out,pool,capacity.requests,recency);
  smoothUnprotectedOrder(out,pins);
  const repeated=out.filter((track,index)=>!pins.slots.has(index)&&recency.has(recordingKey(track))).length;
- assertProtectedSet(out,capacity.requests,requested);assertRecordingSet(out);
+ assertProtectedSet(out,capacity.requests,requested);assertRecordingSet(out);assertCreditRiskSet(out);
  const exclusionNote=exclusionFeedback(excluded,eligible,pool,[...pins.slots.values()].map(pin=>pin.track));
  return {tracks:out,pool:eligible,pins:pins.slots,diagnostics:[...mustPlayPlacementFeedback(out),...(recency.size?['Discovery: '+(count-pins.slots.size-repeated)+' selections outside recent history; '+repeated+' recent recordings reused; '+pins.slots.size+' protected.'+(repeated?' Repeats may help maintain musical fit, satisfy preferred-artist inclusion or fill a limited pool.':'')]:[]),...(missingArtists.length?['Could not include a distinct eligible track for '+missingArtists.join('; ')+'.']:[]),...(capacity.shortfall?['Short set: '+count+' of '+requested+' requested tracks; all protected songs retained.']:[]),...(capacity.outside.length?['Protected songs retained outside current pool filters: '+capacity.outside.join(', ')]:[]),...(exclusionNote?[exclusionNote]:[])]};
 }
