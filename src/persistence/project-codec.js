@@ -24,7 +24,7 @@ function validateProjectSession(payload){
   if(Object.keys(part).some(key=>!['format','version','library','info','session','importUndo','integrity','exclusions'].includes(key)))throw Error('Unexpected project session fields.');
   if(Object.keys(part.info).some(key=>!PROJECT_INFO_FIELDS.has(key)))throw Error('Unexpected project collection information.');
   validateFrames(part.session);
-  if(part.library.some(track=>Object.keys(track).some(key=>!PROJECT_TRACK_FIELDS.has(key))||(track.sourceId!=null&&track.sourceId!==track.id)))throw Error('Unexpected track metadata in project. Reimport the XML to remove unsupported fields.');
+  if(part.library.some(track=>Object.keys(track).some(key=>!PROJECT_TRACK_FIELDS.has(key)&&!(part.version===2&&key==='versionEvidence'))||(track.sourceId!=null&&track.sourceId!==track.id)))throw Error('Unexpected track metadata in project. Reimport the XML to remove unsupported fields.');
  }
  return payload;
 }
@@ -34,7 +34,7 @@ async function shaProjectData(text){
 }
 async function encodeProjectFile(name,payload){
  validateProjectSession(payload);
- const value=await sealSessionPayload({format:PROJECT_FORMAT,version:PROJECT_VERSION,name:projectName(name),payload});
+ const value=await sealSessionPayload({format:PROJECT_FORMAT,version:payload.version===2?2:PROJECT_VERSION,name:projectName(name),payload});
  const text=JSON.stringify(value);
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error('The project exceeds the 45 MB file limit.');
  return text;
@@ -43,7 +43,7 @@ async function decodeProjectFile(text){
  if(typeof text!=='string'||text.length>PROJECT_LIMIT)throw Error('The project exceeds the 45 MB file limit.');
  let value;
  try{value=JSON.parse(text);}catch{throw Error('This file is not valid DJ set project data.');}
- if(!value||value.format!==PROJECT_FORMAT||value.version!==PROJECT_VERSION)throw Error('Unsupported DJ set project format or version.');
+ if(!value||value.format!==PROJECT_FORMAT||![PROJECT_VERSION,2].includes(value.version)||value.version!==value.payload?.version)throw Error('Unsupported DJ set project format or version.');
  if(Object.keys(value).sort().join(',')!=='format,integrity,name,payload,version')throw Error('Unexpected project file fields.');
  if(projectName(value.name)!==value.name)throw Error('Invalid project name.');
  validateProjectSession(value.payload);

@@ -8,7 +8,7 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false,{onHis
    try{
     const referenced=historyReferences(historyFrame(),library);
     reconcileReferences(library,newLibrary,{savedPlaylist:referenced});
-   }catch{historyReset=true;}
+   }catch(error){if(error instanceof RecordingVersionConflict)throw error;historyReset=true;}
   }
   const scope=confirmedUpdate?collectionScope():(globalThis.crypto?.randomUUID?.()||'collection-'+Date.now()+'-'+Math.random().toString(36).slice(2));
   const candidate=newLibrary.map(t=>({...t,sourceId:t.id,collectionId:scope}));

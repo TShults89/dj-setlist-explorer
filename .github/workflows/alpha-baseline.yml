@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0 # C05 exercises the exact accepted older application.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -34,6 +36,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0 # Preserve the pinned historical reader for C05 tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -76,4 +80,12 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/mixed-protections.test.mjs
         env:
           DJ_C04_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/version-evidence.test.mjs
+        env:
+          DJ_C05_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/version-evidence.test.mjs
+        env:
+          DJ_C05_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.

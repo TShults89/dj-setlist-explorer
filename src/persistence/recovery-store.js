@@ -1,9 +1,9 @@
 // Append-only, verified checkpoints. No musical state is read from storage unless
-// the user explicitly resumes. The portable version-1 payload remains unchanged.
+// the user explicitly resumes. Older writers must not prune newer payloads.
 const RECOVERY_DB='dj_setlist_recovery_v1',RECOVERY_STORE='checkpoints',RECOVERY_LIMIT=5,RECOVERY_TIMEOUT=5000;
 let recoveryWriteQueue=Promise.resolve();
 function recoveryWorkspace(href=globalThis.location?.href||'standalone'){return String(href).split('#')[0].split('?')[0];}
-function recoveryGroup(workspace,scope){return JSON.stringify([workspace,scope]);}
+function recoveryGroup(workspace,scope,version=1){return JSON.stringify(version===1?[workspace,scope]:[workspace,scope,'session-v'+version]);}
 async function recoveryStoreScope(items){return items[0]?.collectionId||'legacy-'+await catalogRevision(items);}
 function openRecoveryDatabase(){
  return new Promise((resolve,reject)=>{
@@ -35,7 +35,7 @@ async function readRecoveryRecord(id){return recoveryTransaction('readonly',(sto
 async function validateRecoveryRecord(record,staged=false){
  if(!record||record.schema!==1||(!staged&&record.verified!==true)||typeof record.verified!=='boolean'||!Number.isSafeInteger(record.id)||record.id<1||typeof record.workspace!=='string'||record.workspace.length>16384||!Number.isFinite(record.savedAt)||!Number.isFinite(new Date(record.savedAt).getTime()))throw Error('Invalid recovery checkpoint.');
  const payload=parseSessionPayload(record.text);await verifySessionIntegrity(payload);
- if(!payload.session||record.scope!==await recoveryStoreScope(payload.library)||record.group!==recoveryGroup(record.workspace,record.scope))throw Error('Recovery checkpoint collection mismatch.');
+ if(!payload.session||record.scope!==await recoveryStoreScope(payload.library)||record.group!==recoveryGroup(record.workspace,record.scope,payload.version))throw Error('Recovery checkpoint collection mismatch or format mismatch.');
  return {record,payload};
 }
 function sameRecoveryRecord(current,checked){
@@ -91,7 +91,7 @@ function storeRecoveryPayload(payload,reason='automatic',onProtected){
 }
 async function performStoreRecovery(payload,reason,onProtected){
  const sealed=await sealSessionPayload(payload),text=encodeSessionPayload(sealed);await verifySessionIntegrity(parseSessionPayload(text));
- const workspace=recoveryWorkspace(),scope=await recoveryStoreScope(sealed.library),group=recoveryGroup(workspace,scope);
+ const workspace=recoveryWorkspace(),scope=await recoveryStoreScope(sealed.library),group=recoveryGroup(workspace,scope,sealed.version);
  const record={schema:1,workspace,scope,group,savedAt:Date.now(),reason,text,verified:false};
  // Stage without deleting anything. Interrupted/unreadable writes never prune
  // the previous known-good checkpoints.

@@ -1,4 +1,5 @@
 const SESSION_CACHE_KEY='dj_setlist_session_v1:';
+const SESSION_CACHE_V2_KEY='dj_setlist_session_v2:';
 let legacyRestoreRequest=0,legacyRestoreActive=0;
 function persistenceNotice(message){document.getElementById('sessionPersistenceStatus').textContent=message;}
 async function cacheSession(payload=null){
@@ -6,7 +7,9 @@ async function cacheSession(payload=null){
   const data=payload||await sealSessionPayload(payloadFromSession());
   const text=encodeSessionPayload(data);
   // One atomic browser write; never a mixture of separately saved settings.
-  localStorage.setItem(SESSION_CACHE_KEY+collectionScope(data.library),text);
+  const scope=collectionScope(data.library),key=SESSION_CACHE_V2_KEY+scope;
+  // Keep the newer cache domain after a deliberate v1 restoration, too.
+  localStorage.setItem(data.version===2||localStorage.getItem(key)!==null?key:SESSION_CACHE_KEY+scope,text);
   persistenceNotice('Browser session saved. Keep a downloaded HTML for a portable copy.');
   return true;
  }catch(err){persistenceNotice('Browser session could not be saved: '+err.message+'. Download HTML to retain your work.');return false;}
@@ -23,7 +26,7 @@ async function restoreBrowserSession(){
   const revision=sessionChangeRevision,buildRevision=buildDraftRevision;
   const projectRevision=activeProjectRevision,preferenceRevision=sessionPreferenceRevision;
   const stamp=autosaveStamp();
-  const raw=localStorage.getItem(SESSION_CACHE_KEY+collectionScope());
+  const raw=localStorage.getItem(SESSION_CACHE_V2_KEY+collectionScope())??localStorage.getItem(SESSION_CACHE_KEY+collectionScope());
   if(!raw)throw Error('No browser session exists for this collection.');
   const data=parseSessionPayload(raw);await verifySessionIntegrity(data);
   if(request!==legacyRestoreRequest)return;

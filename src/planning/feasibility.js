@@ -46,7 +46,11 @@ function generationCapacity(pool,requested){
 function assertProtectedSet(tracks,requests=protectedRequests(),referenceCount=tracks.length){
  const ids=tracks.map(t=>String(t.id));
  if(new Set(ids).size!==ids.length)throw new ConstraintError('The set contains a duplicate TrackID.');
- if(new Set(tracks.map(normalize)).size!==tracks.length)throw new ConstraintError('The set contains duplicate exact track metadata.');
+ // Credited versions can have identical legacy title/artist/time projections.
+ // Retain the old exact guard for v1; evidence-bearing identities also include
+ // their conservative family key. Same-version copies still collide.
+ const exactIdentity=t=>{const key=normalize(t);if(!t.versionEvidence)return key;const v=recordingVersion(t);return v.status==='unspecified'||v.anonymousPackaging?key:JSON.stringify([key,recordingKey(t)]);};
+ if(new Set(tracks.map(exactIdentity)).size!==tracks.length)throw new ConstraintError('The set contains duplicate exact track metadata.');
  for(const lock of requests){
   const index=ids.indexOf(lock.id);if(index<0)throw new ConstraintError('Protected song '+lock.id+' would disappear. '+(lock.mustPlay?'Remove its Must-Play requirement before replacing or removing it.':'Unlock it before replacing or removing it.'));
   if(lock.mode==='position'&&index!==fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?tracks.length:referenceCount))throw new ConstraintError('Track '+lock.id+' must stay at locked slot '+(fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?tracks.length:referenceCount)+1)+'. Unlock it before moving or shifting it.');
