@@ -1,4 +1,5 @@
 class ConstraintError extends Error{constructor(message){super(message);this.name='ConstraintError';}}
+class CreditAmbiguityError extends ConstraintError{constructor(message){super(message);this.name='CreditAmbiguityError';}}
 function protectedRequests(){
  const req=[],seen=new Set();
  for(const raw of (cfg.locks||[])){

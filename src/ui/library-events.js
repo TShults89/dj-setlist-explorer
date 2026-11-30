@@ -26,12 +26,13 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(mode==='update'&&!matches)throw Error('No corroborated TrackIDs match the active collection. Choose New collection for an unrelated library.');
   const update=mode==='update'||(mode==='review'&&matches>0&&confirm('Treat this XML as an update to the SAME collection? '+matches+' corroborated TrackIDs. OK preserves the prior set only if every referenced track matches. Cancel imports as a NEW collection, with no inherited locks, order or ratings. Undo restores the previous session.'));
   if(activeProject&&!update)throw Error('Start a new set before importing a different collection. Your named set stays saved.');
-  let historyReset=false;
-  applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update,{onHistoryReset:()=>{historyReset=true;}});
+  let historyReset=false,starterCancelled='';
+  applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update,{onHistoryReset:()=>{historyReset=true;},onStarterCancelled:message=>{starterCancelled=message;}});
   const summary=catalogStats(library);
 
   let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks · '+summary.apple.toLocaleString()+' Apple Music refs (was '+oldApple+'). '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music entries from imported XML. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
   const unknown=library.filter(t=>!t.bpm||!t.key||t.title==='Untitled').length;
+  if(starterCancelled)note+=' No starter set was created. '+starterCancelled+' Build a Set lets you choose requirements before retrying; Import Undo retains the previous collection/session.';
   if(historyReset)note+=' Some prior edits could not be verified against this XML. Editing history was cleared. Undo last XML import restores that history and its catalog.';
   if(unknown)note+=' '+unknown+' tracks have missing BPM, key or title; unknown BPM stays 0, unknown key stays blank, missing title is Untitled.';
   const unresolvedVersion=library.filter(t=>t.versionEvidence&&['unknown','conflict'].includes(recordingVersion(t).status)).length;

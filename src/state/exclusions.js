@@ -9,7 +9,18 @@ const recommendationSkips={next:new Map(),swap:new Map(),neighbor:new Map()};
 const exclusionKey=entry=>JSON.stringify([entry.mode,entry.key]);
 const exclusionTime=value=>value?.updatedAt??0;
 const exclusionNeedsV2=entry=>Object.hasOwn(entry,'versionEvidence')||entry.mode==='recording'&&/^\["(?:credited-version-v1|uncertain-version-v1)"/.test(entry.key);
-function resolvedRecordingExclusionKey(entry){return entry.key===legacyRecordingKey(entry)?recordingKey(entry):entry.key;}
+function resolvedRecordingExclusionKey(entry){
+ if(entry.key===legacyRecordingKey(entry))return recordingKey(entry);
+ // Translate only a corroborated C05 base projection. Keep its version tuple
+ // verbatim; never infer remixer evidence from a similar title/artist string.
+ try{
+  const key=JSON.parse(entry.key);
+  if(key.length===3&&['credited-version-v1','uncertain-version-v1'].includes(key[0])&&typeof key[1]==='string'&&typeof key[2]==='string'){
+   for(const title of [entry.title,recordingVersion(entry).rootTitle])if(key[1]===legacyRecordingKey(entry,title))return JSON.stringify([key[0],creditFamilyBase(entry,title),key[2]]);
+  }
+ }catch{}
+ return entry.key;
+}
 
 function validateExclusions(value,items){
  if(!value||![1,2].includes(value.version)||!items[0]?.collectionId||value.scope!==items[0].collectionId||

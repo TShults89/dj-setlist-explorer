@@ -72,7 +72,7 @@ function performReflowAroundMoved(){
   if(chosen){output[i]=chosen;usedIds.add(String(chosen.id));usedNames.add(recordingKey(chosen));}
  }
  const rebuilt=output.filter(Boolean);if(rebuilt.length!==n)throw new ConstraintError('Not enough eligible songs to rebuild all positions. Review library filters or recommendation exclusions.');
- assertRecordingSet(rebuilt);
+ assertRecordingSet(rebuilt);assertCreditRiskSet(rebuilt,playlist);
  pushManualUndo();cfg.manualOrder=rebuilt.map(t=>String(t.id));
  // Save the fixed moved track at its new relative position, and keep all other pinned songs at their existing slots.
  cfg.pins=pinSnapshot().filter(p=>slots.has(prior.findIndex(t=>String(t.id)===p.id))).map(p=>({...p,position:rebuilt.findIndex(t=>String(t.id)===p.id)/(n-1)}));cfg.locks=lockSnapshot().map(l=>({...l,position:rebuilt.findIndex(t=>String(t.id)===l.id)/(n-1),slot:rebuilt.findIndex(t=>String(t.id)===l.id)}));if(!selectedLock(anchor.id))cfg.locks.push({id:String(anchor.id),mode:'position',position:index/(n-1),slot:index});

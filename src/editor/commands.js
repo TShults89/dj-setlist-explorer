@@ -7,7 +7,7 @@ function runEditorCommand(action,label='track edit'){
  }
  const manualTail=manualUndo.at(-1),swapTail=swapUndo.at(-1);
  try{return applySessionChange(before=>{
-  action();assertProtectedSet(playlist);assertRecordingSet(playlist,before.playlist);
+  action();assertProtectedSet(playlist);assertRecordingSet(playlist,before.playlist);assertCreditRiskSet(playlist,before.playlist);
   recordEditAction(before,manualTail,swapTail,label);
   renderUndoAction();saveSongLocks();keepSwaps();saveManualOrder();return true;
  });}

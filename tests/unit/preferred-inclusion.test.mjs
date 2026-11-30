@@ -62,7 +62,7 @@ test('sound influence changes the scoring without enabling direct inclusion',()=
 
 test('compound credits cover both artists, and BPM-less or filtered credits are explained',()=>{
  const tracks=preferredArtistCatalog(180);
- Object.assign(tracks[0],{artist:'Fictional Aster / Fictional Béacon (UK)',bpm:128,key:'8A'});
+ Object.assign(tracks[0],{artist:'Fictional Aster; Fictional Beacon',bpm:128,key:'8A'});
  tracks[1].bpm=0;
  tracks[2].genre='Drum & Bass';
  const app=makeAlpha(tracks);

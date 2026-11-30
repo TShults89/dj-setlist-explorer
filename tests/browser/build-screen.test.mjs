@@ -358,13 +358,13 @@ test('Build artist picker puts an exact name before popular longer names and sel
  await page.locator('#appStartNewSet').click();
  await openDialog(page,'buildArtists');
  await page.locator('#buildArtistSearch').fill('Fictional Echo');
- assert.deepEqual(await page.locator('#buildArtistResults button').evaluateAll(buttons=>buttons.map(button=>button.dataset.buildArtist)),['fictional echo','fictional echo music']);
- await page.locator('[data-build-artist="fictional echo"]').click();
+ assert.deepEqual(await page.locator('#buildArtistResults button').evaluateAll(buttons=>buttons.map(button=>button.dataset.buildArtist)),['fictional écho','fictional écho music']);
+ await page.locator('[data-build-artist="fictional écho"]').click();
  await page.locator('#buildArtistSearch').fill('夜');
- await page.locator('[data-build-artist="夜"]').click();
+ await page.locator('[data-build-artist="夜/音"]').click();
  assert.match(await page.locator('#buildArtistChoices').textContent(),/夜/);
  await done(page,'buildArtists');
- assert.equal(await page.locator('#buildArtistSummary').textContent(),'Fictional Écho, 夜');
+ assert.equal(await page.locator('#buildArtistSummary').textContent(),'Fictional Écho, 夜 / 音');
 });
 
 test('Build exposes the actual tempo target range and no ineffective genre toggle',async t=>{

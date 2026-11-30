@@ -60,7 +60,7 @@ function recordingKey(track){
  const cached=recordingKeys.get(track);
  if(cached&&cached.hasEvidence===(evidence!==undefined)&&cached.title===track.title&&cached.artist===track.artist&&cached.id===track.id&&cached.remixer===evidence?.remixer&&cached.mix===evidence?.mix&&cached.version===evidence?.version&&cached.source===evidence?.source)return cached.key;
  const version=recordingVersion(track);
- let key=legacyRecordingKey(track,version.rootTitle);
+ let key=creditFamilyBase(track,version.rootTitle);
  if(version.status==='credited')key=JSON.stringify(['credited-version-v1',key,version.signature]);
  else if(evidence&&['unknown','conflict'].includes(version.status)&&!version.anonymousPackaging)key=JSON.stringify(['uncertain-version-v1',key,version.signature]);
  recordingKeys.set(track,{hasEvidence:evidence!==undefined,title:track.title,artist:track.artist,id:track.id,remixer:evidence?.remixer,mix:evidence?.mix,version:evidence?.version,source:evidence?.source,key});return key;

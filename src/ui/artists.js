@@ -1,5 +1,5 @@
-function artistFriendly(s){const norm=artistNorm(s);return artistDisplay.get(norm)||s.trim()}
-function addArtist(s){const raw=String(s||'').trim();if(!raw)return;const name=artistFriendly(raw),n=artistNorm(name);if(!n||cfg.preferredArtists.some(x=>artistNorm(x)===n))return;
+function artistFriendly(s){const norm=creditText(s);return artistDisplay.get(norm)||s.trim()}
+function addArtist(s){const raw=String(s||'').trim();if(!raw)return;const name=artistFriendly(raw),n=creditText(name);if(!n||cfg.preferredArtists.some(x=>creditText(x)===n))return;
  if(cfg.preferredArtists.length>=12){document.querySelector('#artistSearch').setCustomValidity('Up to 12 references at once');document.querySelector('#artistSearch').reportValidity();return;}
  if(!changeSettings(()=>{cfg.preferredArtists.push(name);}))return;document.querySelector('#artistSearch').value='';document.querySelector('#artistSearch').setCustomValidity('');document.querySelector('#artistSuggestions').innerHTML='';savePrefs();}
 function renderSuggestions(){const q=artistNorm(document.querySelector('#artistSearch').value);const el=document.querySelector('#artistSuggestions');if(!q){el.innerHTML='';return;}
@@ -14,7 +14,7 @@ function renderArtists(){document.querySelector('#influenceV').textContent=forma
  const counted=soundProfiles.reduce((sum,p)=>sum+p.directCount,0);const combined={};for(const p of soundProfiles)for(const [k,v] of Object.entries(p.genres))combined[k]=(combined[k]||0)+v;
  const top=Object.entries(combined).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>genreChoices[k]||k).join(' · ');
  const profiles=soundProfiles.map(p=>{if(p.directCount)return `<div style="margin-top:6px"><strong>${escapeHTML(p.name)}</strong> · ${p.directCount} reference track${p.directCount===1?'':'s'}${p.center?' · typical '+p.center+' BPM':''}</div>`;
- return `<div class="artist-fallback"><strong>${escapeHTML(p.name)}</strong> · No artist tracks found. Use a genre proxy: <select data-manual-artist="${escapeHTML(p.norm)}"><option value="">No style profile</option>${Object.entries(genreChoices).map(([k,v])=>`<option value="${k}" ${p.manual===k?'selected':''}>${v}</option>`).join('')}</select></div>`;}).join('');
+ return `<div class="artist-fallback"><strong>${escapeHTML(p.name)}</strong> · ${escapeHTML(p.creditStatus)} Use a genre proxy: <select data-manual-artist="${escapeHTML(p.manualKey)}"><option value="">No style profile</option>${Object.entries(genreChoices).map(([k,v])=>`<option value="${k}" ${p.manual===k?'selected':''}>${v}</option>`).join('')}</select></div>`;}).join('');
  profile.innerHTML=`<strong>${soundProfiles.length} sound reference${soundProfiles.length===1?'':'s'}</strong> · ${counted} track references · <span class="fit-stat">${escapeHTML(top||'No genre data')}</span>${profiles}`;
  profile.querySelectorAll('select').forEach(s=>s.addEventListener('change',()=>{if(changeSettings(()=>{cfg.manualStyles[s.dataset.manualArtist]=s.value;})){savePrefs();const next=[...profile.querySelectorAll('select')].find(el=>el.dataset.manualArtist===s.dataset.manualArtist);if(next)next.focus({preventScroll:true});}}));
 }

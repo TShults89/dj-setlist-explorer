@@ -23,7 +23,7 @@ function includePreferredTracks(set,pool,requests,recency){
   if(counts.get(profile.norm)>0)continue;
   const artistCandidates=candidates.filter(candidate=>candidate.artists.includes(profile.norm));
   if(!artistCandidates.length){
-   const reason=artistTracks.has(profile.norm)?'no credited recordings pass the current generation filters':'no matching artist credit in this collection';
+   const reason=artistTracks.has(profile.norm)?'no credited recordings pass the current generation filters':artistCreditExplanation(profile.name).replace(/\.$/,'').replace(/^./,c=>c.toLowerCase());
    missing.push({profile,reason});
    continue;
   }

@@ -1,0 +1,3 @@
+import{makeCatalog}from'./synthetic.mjs';
+export function ambiguousCredits(n=90){const rows=makeCatalog(n).map(t=>({...t,bpm:126,key:'8A'}));Object.assign(rows[0],{title:'Synthetic Signal (Extended Mix)',artist:'Fictional Aster & Fictional Beacon'});Object.assign(rows[1],{title:'Synthetic Signal (Radio Edit)',artist:'Fictional Beacon & Fictional Aster'});return rows;}
+export function explicitCredits(n=180){const rows=ambiguousCredits(n);rows[0].artist='Fictional Aster; Fictional Beacon';rows[1].artist='Fictional Beacon; Fictional Aster';rows[2].artist='Fictional Aster';rows[3].artist='Fictional Beacon';rows[4].artist='Above & Beyond';rows[5].artist='AC/DC';rows[6].artist='Fictional Écho feat. 夜';return rows;}

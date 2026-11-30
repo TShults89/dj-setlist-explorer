@@ -244,7 +244,7 @@ for(const engine of engines){
  for(const count of [3206,10000])test(`platform ${engine}: narrow 70-track pool trades repetition for a mixable set in a ${count}-track library`,async t=>{
   const page=await open(t,engine,1050,false);
   const tracks=narrowRotationCatalog(count);
-  tracks[0].artist='Fictional Aster / Fictional Écho (UK)';
+  tracks[0].artist='Fictional Aster; Fictional Écho (UK)';
   tracks[1].artist='Fictional Beacon';
   tracks[2].artist='Fictional Cinder';
   await importTracks(page,tracks);

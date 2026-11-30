@@ -60,7 +60,7 @@ test('manual energy ratings override estimates and auto removes override', () =>
 });
 test('artist search ranks exact and prefix names and recognizes Unicode and multi-artist XML credits',()=>{
  const tracks=makeCatalog(6);
- const names=['Fictional Écho; Fictional Second','Fictional Écho Music','Fictional Écho Music','Synthetic Fictional Echo','夜 / 音','AC/DC'];
+ const names=['Fictional Écho; Fictional Second','Fictional Écho Music','Fictional Écho Music','Synthetic Fictional Echo','夜; 音','AC/DC'];
  tracks.forEach((track,index)=>track.artist=names[index]);
  const a=makeAlpha(tracks);
  assert.deepEqual(plain(a.run("searchArtists(artistNorm('Fictional Echo'),[],8).map(v=>v.name)")),['Fictional Écho','Fictional Écho Music','Synthetic Fictional Echo']);
