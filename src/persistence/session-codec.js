@@ -152,7 +152,7 @@ function applyPortableSession(payload,replaceCatalog=false){
 function undoManualEdit(){
  if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing edits.');
  if(!manualUndo.length)return;
- sessionTransaction(()=>{
+ restoreEditorHistory(()=>{
   const entry=manualUndo.pop(),locks=lockUndo.pop();
   discardLaterEdits(entry?.editOrder);
   if(entry&&Object.hasOwn(entry,'editLastReflow'))lastReflow=cloneSessionValue(entry.editLastReflow);
@@ -165,7 +165,7 @@ function undoManualEdit(){
 function undoSwapEdit(){
  if(importBusy||projectBusy||autoRecovering)throw Error('Finish the current library, project or recovery operation before undoing a swap.');
  if(!swapUndo.length)return;
- sessionTransaction(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(Object.hasOwn(entry,'editLastReflow'))lastReflow=cloneSessionValue(entry.editLastReflow);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
+ restoreEditorHistory(()=>{const entry=swapUndo.pop();discardLaterEdits(entry.editOrder);if(Object.hasOwn(entry,'editLastReflow'))lastReflow=cloneSessionValue(entry.editLastReflow);if(entry.editOrder)moveAssist=cloneSessionValue(entry.editMoveAssist??null);if(entry.frame)applySelectionFrame(entry.frame);else{cfg.pins=entry.pins;cfg.locks=entry.locks||[];cfg.manualOrder=entry.manualOrder;clearAutoSnapshot();updateAndRender();}});
  saveSongLocks();keepSwaps();saveManualOrder();
 }
 

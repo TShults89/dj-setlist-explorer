@@ -86,7 +86,7 @@ function performReflowAroundMoved(){
 function restorePreReflow(){
  if(!lastReflow)return;
  try{
-  sessionTransaction(()=>{
+  restoreEditorHistory(()=>{
    const saved=cloneSessionValue(lastReflow);
    if(!saved.frame||!saved.history)throw Error('This old rebuild history has no exact session frame.');
    const h=saved.history;manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;
