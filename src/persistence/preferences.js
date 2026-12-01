@@ -1,8 +1,16 @@
 const PREF_KEY='offline_dj_set_preferred_artists_v1';
 let preferenceImportRequest=0,sessionPreferenceRevision=0;
+function startupPreferenceCopy(){
+ return JSON.stringify({artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles});
+}
 function savePrefs(){
  sessionPreferenceRevision++;
- try{localStorage.setItem(PREF_KEY,JSON.stringify({artists:cfg.preferredArtists,influence:cfg.influence,feature:cfg.featureArtists,manualStyles:cfg.manualStyles}))}catch{persistenceNotice('Artist preferences could not be saved in this browser. Save HTML to retain them.');}
+ try{localStorage.setItem(PREF_KEY,startupPreferenceCopy());}catch{persistenceNotice('Artist preferences could not be saved in this browser. Save HTML to retain them.');}
+}
+function restoreEditorHistory(action){
+ const before=startupPreferenceCopy();
+ sessionTransaction(action);
+ if(before!==startupPreferenceCopy())savePrefs();
 }
 function loadPrefs(){
  try{

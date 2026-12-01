@@ -83,7 +83,10 @@ function initializeStudio(){
  on('studioTracks','click',e=>{const target=e.target.closest('[data-studio-select]');if(target)select(target.dataset.studioSelect);});
  on('studioTracks','change',e=>{if(e.target.dataset.studioLock){studioSelectedId=e.target.dataset.studioLock;command(()=>setSongLock(studioSelectedId,e.target.value));}});
  on('studioLock','change',e=>command(()=>setSongLock(studioSelectedId,e.target.value)));
- on('studioRating','change',e=>command(()=>setTrackEnergy(studioSelectedId,e.target.value)));
+ on('studioRating','change',e=>command(()=>{
+  const id=studioSelectedId;
+  if(!setTrackEnergy(id,e.target.value))e.target.value=String(cfg.energyRatings?.[id]??'auto');
+ }));
  on('studioSwap','click',()=>{if(index()>=0)openSwapPicker(index());});
  on('studioRemove','click',()=>command(()=>{
   const at=index();

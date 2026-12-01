@@ -121,3 +121,11 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/new-set-boundary.test.mjs
         env:
           DJ_C08_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/transaction-preferences.test.mjs
+        env:
+          DJ_C09_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/transaction-preferences.test.mjs
+        env:
+          DJ_C09_ENGINE: webkit

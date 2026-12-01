@@ -46,7 +46,7 @@ function refreshEntireSet(){
 function restoreLastFullSet(){
  if(!lastFullRefresh)return;
  try{
-  sessionTransaction(()=>{
+  restoreEditorHistory(()=>{
    const saved=cloneSessionValue(lastFullRefresh),h=saved.history;
    if(!saved.frame)throw Error('This old refresh history cannot restore an exact session.');
    manualUndo=h.manualUndo;lockUndo=h.lockUndo;swapUndo=h.swapUndo;lastFullRefresh=h.lastFullRefresh;lastReflow=h.lastReflow;moveAssist=h.moveAssist;
