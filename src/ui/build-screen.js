@@ -53,7 +53,9 @@ function initializeBuildScreen(host,onCommitted){
     <select data-build-field="discovery"><option value="balanced">Balanced</option><option value="fresh">Fresh</option><option value="deep">Deep discovery</option></select>
    </label>
    <p class="hint">Sound / Style controls the genres used for generation. Set target tempos from 110 to 150 BPM.</p>
-   <label class="build-check"><input type="checkbox" data-build-field="allowStreams"> Include Apple Music references</label>
+   <label class="build-check"><input type="checkbox" data-build-field="allowStreams" aria-describedby="buildAppleImportStatus buildAppleReimport"> Include Apple Music references</label>
+   <p id="buildAppleImportStatus" class="hint" role="status"></p>
+   <p id="buildAppleReimport" class="hint"></p>
    <label class="build-check"><input type="checkbox" data-build-field="allowSamples"> Include short / sampler tracks</label>
    <label class="build-check"><input type="checkbox" id="buildResetRotation"> Reset track rotation history when generating</label>
    <button type="button" id="buildResetControls">Reset musical controls</button>
@@ -109,6 +111,11 @@ function initializeBuildScreen(host,onCommitted){
    el('buildDraftSummary').textContent+=' Includes queued Must-Play choices from Compatibility.';
   }
   el('buildGenerate').textContent=pending.mode==='edit'?'Apply & rebuild':'Generate Set';
+  el('buildAppleImportStatus').textContent=`Apple Music retention on XML import is ${cfg.allowStreams?'on':'off'}.`+
+   (s.allowStreams!==cfg.allowStreams?` This change is pending until ${el('buildGenerate').textContent} succeeds.`:'');
+  el('buildAppleReimport').textContent=library.length
+   ?'To recover previously excluded references, enable this setting and apply the draft. Then go to Home / My Music → Import / update XML and reimport the original XML.'
+   :EMPTY_LIBRARY_APPLE_REIMPORT+'.';
   el('buildGenerate').disabled=!library.length;
   el('buildDiscard').disabled=!cfg.buildDraft;
   el('buildProfileHint').textContent=profileDescriptions[s.profile]||'';

@@ -11,14 +11,16 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(file.size>45000000)throw Error('XML exceeds the 45 MB limit.');
   const xml=await file.text();
   const allParsed=extractRekordboxXML(xml);
-  const excludedApple=cfg.allowStreams?0:allParsed.filter(t=>t.stream).length;
-  const next=cfg.allowStreams?allParsed:allParsed.filter(t=>!t.stream);
-  if(!next.length)throw Error('No non-Apple Music tracks were found. Your existing library has not been changed.');
+  const keepApple=cfg.allowStreams;
+  const appleTotal=allParsed.filter(t=>t.stream).length;
+  const excludedApple=keepApple?0:appleTotal;
+  const next=keepApple?allParsed:allParsed.filter(t=>!t.stream);
+  const reimportApple='Apply Include Apple Music references in Build → Advanced Settings, then return to Home / My Music → Import / update XML and reimport the original XML';
+  if(!next.length)throw Error('All '+excludedApple.toLocaleString()+' source entries are Apple Music references and the applied setting excludes them. '+(library.length?reimportApple:EMPTY_LIBRARY_APPLE_REIMPORT));
    const oldIds=new Set(library.map(t=>t.id));
   const newIds=new Set(next.map(t=>t.id));
   const added=next.filter(t=>!oldIds.has(t.id)).length;
   const removed=library.filter(t=>!newIds.has(t.id)).length;
-  const oldApple=catalogStats(library).apple;
   const revision=await catalogRevision(next);
   if(originalStamp!==autosaveStamp())throw Error('Working changes arrived while reading the XML. Review the current draft and retry');
   const priorById=new Map(library.map(t=>[t.id,t]));
@@ -30,7 +32,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update,{onHistoryReset:()=>{historyReset=true;},onStarterCancelled:message=>{starterCancelled=message;}});
   const summary=catalogStats(library);
 
-  let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks · '+summary.apple.toLocaleString()+' Apple Music refs (was '+oldApple+'). '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music entries from imported XML. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
+  let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks indexed · '+summary.apple.toLocaleString()+' of '+appleTotal.toLocaleString()+' source Apple Music references indexed. '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music '+(excludedApple===1?'entry':'entries')+' from imported XML. '+reimportApple+'. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
   const unknown=library.filter(t=>!t.bpm||!t.key||t.title==='Untitled').length;
   if(starterCancelled)note+=' No starter set was created. '+starterCancelled+' Build a Set lets you choose requirements before retrying; Import Undo retains the previous collection/session.';
   if(historyReset)note+=' Some prior edits could not be verified against this XML. Editing history was cleared. Undo last XML import restores that history and its catalog.';
@@ -38,8 +40,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   const unresolvedVersion=library.filter(t=>t.versionEvidence&&['unknown','conflict'].includes(recordingVersion(t).status)).length;
   if(library.some(t=>t.versionEvidence))note+=' Remixer/Mix credits are XML metadata, not verified audio identity.';
   if(unresolvedVersion)note+=' '+unresolvedVersion+' tracks have unresolved or conflicting version credits; identical unresolved metadata copies retain conservative duplicate grouping. Review their Remixer/Mix and title metadata.';
-  if(summary.apple)note+=' The selected XML itself contains Apple Music references; these are searchable but excluded from auto-generated sets unless enabled.';
-  else note+=' No Apple Music references remain in the active catalog.';
+  if(summary.apple)note+=' Indexed Apple Music references are searchable. Automatic selection still uses the applied settings and musical eligibility.';
   importNotice(note+' See AutoSave for browser recovery status, or use Save Set or Export .djset to keep this work.','success');
  }catch(err){importNotice('Import cancelled: '+(err.message||String(err))+'. Your previous library is unchanged.','error');}
  finally{importBusy=false;btn.style.pointerEvents='';btn.textContent='Choose Rekordbox XML';}

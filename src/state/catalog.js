@@ -3,6 +3,7 @@
 // === Rekordbox XML library replacement (no changes to Rekordbox or device files) ===
 let libraryInfo={...EMBEDDED_LIBRARY_INFO},undoState=null;
 let importBusy=false;
+const EMPTY_LIBRARY_APPLE_REIMPORT='From Home / My Music, open Temporary Compatibility view and choose Configure → Discovery & library exclusions → Advanced library exclusions. Enable Keep Apple Music references when importing XML, then return to Home / My Music → Import / update XML and reimport the original XML';
 function catalogFingerprint(items){
  let hash=2166136261>>>0;
  for(const t of items){
@@ -12,7 +13,8 @@ function catalogFingerprint(items){
  return (hash>>>0).toString(16).toUpperCase().padStart(8,'0');
 }
 function catalogStats(items){
- return {count:items.length,apple:items.filter(t=>t.stream).length,local:items.filter(t=>!t.stream).length,fingerprint:catalogFingerprint(items)};
+ const apple=items.filter(t=>t.stream).length;
+ return {count:items.length,apple,other:items.length-apple,fingerprint:catalogFingerprint(items)};
 }
 
 function updateLibraryImportStatus(){
@@ -21,7 +23,7 @@ function updateLibraryImportStatus(){
  document.getElementById('libraryImportCount').textContent=library.length.toLocaleString()+' indexed entries';
  document.getElementById('libraryImportOrigin').textContent='Active XML source: '+name+when;
  const stats=catalogStats(library);
- document.getElementById('libraryAuditNumbers').textContent=stats.count.toLocaleString()+' total · '+stats.local.toLocaleString()+' local references · '+stats.apple.toLocaleString()+' Apple Music references';
+ document.getElementById('libraryAuditNumbers').textContent=stats.count.toLocaleString()+' total · '+stats.other.toLocaleString()+' other references · '+stats.apple.toLocaleString()+' Apple Music references';
  document.getElementById('libraryAuditSignature').textContent='Catalog signature: '+stats.fingerprint+' · This fingerprint changes when the indexed track catalog changes.';
  const originalCatalog=!libraryInfo?.importedAt&&!libraryInfo?.filteredSnapshot;
  const sourceTitle=String(name);

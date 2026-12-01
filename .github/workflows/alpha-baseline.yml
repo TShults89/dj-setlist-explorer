@@ -104,4 +104,12 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/rekordbox-numeric.test.mjs
         env:
           DJ_C07A_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/rekordbox-media.test.mjs
+        env:
+          DJ_C07B_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/rekordbox-media.test.mjs
+        env:
+          DJ_C07B_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.

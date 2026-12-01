@@ -32,26 +32,35 @@ function observeAutoSave(force=false){
  }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);}
 }
 async function flushAutoSave(force=false,kind='automatic'){
- clearTimeout(autoSaveTimer);autoSaveTimer=null;
- if(!autoSaveReady||autoRecovering||projectSaveAsOpen||projectBusy&&!force)return false;
- if(autoSaveBusy()){autoSaveTimer=setTimeout(()=>flushAutoSave(),100);return false;}
- if(autoSaving)return autoSaving;
- observeAutoSave(force);clearTimeout(autoSaveTimer);autoSaveTimer=null;if(!autoDirty)return true;
- const revision=autoRevision;
- if(activeProject)setAutoSaveStatus('saving','Saving…');
- autoSaving=(async()=>{
-  try{
-   // Capture/validate the complete stable session, not individual UI fields.
-   const payload=payloadFromSession();validateSessionPayload(payload);
-   const saved=activeProject?await saveActiveProjectRevision(payload,kind):await storeRecoveryPayload(payload);
-   autoLastSaved=saved;autoStorageFailure=false;
-   if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved',(activeProject?'Saved · ':'All Changes Saved · ')+new Date(saved.savedAt).toLocaleTimeString()+(saved.cleanupPending?' · Older checkpoint cleanup pending':''));
-   }
-   else{requestAutoSave();setAutoSaveStatus('saving','Saving…');}
-   return true;
-  }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);return false;}
-  finally{autoSaving=null;if(autoDirty&&!autoStorageFailure)autoSaveTimer=setTimeout(()=>flushAutoSave(),AUTO_SAVE_DELAY);}
- })();return autoSaving;
+ do{
+  clearTimeout(autoSaveTimer);autoSaveTimer=null;
+  if(!autoSaveReady||autoRecovering||projectSaveAsOpen||projectBusy&&!force)return false;
+  if(autoSaveBusy()){autoSaveTimer=setTimeout(()=>flushAutoSave(),100);return false;}
+  if(!autoSaving){
+   observeAutoSave(force);clearTimeout(autoSaveTimer);autoSaveTimer=null;
+   if(!autoDirty)return true;
+   const revision=autoRevision;
+   if(activeProject)setAutoSaveStatus('saving','Saving…');
+   autoSaving=(async()=>{
+    try{
+     // Capture and validate the entire working session for this revision.
+     const payload=payloadFromSession();validateSessionPayload(payload);
+     const saved=activeProject?await saveActiveProjectRevision(payload,kind):await storeRecoveryPayload(payload);
+     autoLastSaved=saved;autoStorageFailure=false;
+     if(revision===autoRevision&&autosaveStamp()===autoObservedStamp){autoDirty=false;setAutoSaveStatus('saved',(activeProject?'Saved · ':'All Changes Saved · ')+new Date(saved.savedAt).toLocaleTimeString()+(saved.cleanupPending?' · Older checkpoint cleanup pending':''));}
+     else{requestAutoSave();setAutoSaveStatus('saving','Saving…');}
+     return true;
+    }catch(error){autoDirty=true;autoStorageFailure=true;setAutoSaveStatus('failed','Save Failed · '+error.message);return false;}
+   })().finally(()=>{
+    autoSaving=null;
+    if(autoDirty&&!autoStorageFailure)autoSaveTimer=setTimeout(()=>flushAutoSave(),AUTO_SAVE_DELAY);
+   });
+  }
+  if(!await autoSaving)return false;
+  // Forced callers may leave the session next. Observe again after each write
+  // so a successful older revision cannot authorize leaving with pending edits.
+ }while(force);
+ return true;
 }
 async function refreshRecoveryChoices(){
  const revision=++recoveryListRevision,active=library;
