@@ -65,6 +65,74 @@ async function upload(page, xml, mode) {
 
 const trace = (t, detail) => t.diagnostic(JSON.stringify({ engine, artifactSha256, offline, ...detail }));
 
+async function holdOlderProjectSave(page, failLatest = false) {
+  await page.evaluate(async fail => {
+    if (autoSaving) await autoSaving;
+    const realSave = saveActiveProjectRevision;
+    let release, captured;
+    const gate = new Promise(resolve => { release = resolve; });
+    const entered = new Promise(resolve => { captured = resolve; });
+    const state = globalThis.c07bSaveGate = { release, writes: 0, restore: () => { saveActiveProjectRevision = realSave; } };
+    saveActiveProjectRevision = async (payload, kind) => {
+      state.writes++;
+      if (state.writes === 1) {
+        captured(JSON.stringify(payload));
+        await gate;
+      } else if (state.writes === 2 && fail) {
+        throw new DOMException('Synthetic quota refusal', 'QuotaExceededError');
+      }
+      return realSave(payload, kind);
+    };
+    autoDirty = true;
+    state.older = flushAutoSave();
+    state.captured = await entered;
+  }, failLatest);
+}
+
+test('C07b failed latest save keeps the exact working copy when leaving is declined', async t => {
+  const { page } = await open(t);
+  assert.match(await upload(page, versionXml(makeCatalog(36)), 'new'), /^ACTIVE LIBRARY VERIFIED/);
+  const { id, destination } = await page.evaluate(async () => ({
+    destination: (await saveProjectAs('Synthetic other project')).id,
+    id: (await saveProjectAs('Synthetic guarded project')).id,
+  }));
+  await holdOlderProjectSave(page, true);
+  const result = await page.evaluate(async ({ id, destination }) => {
+    const gate = globalThis.c07bSaveGate;
+    const confirmOriginally = window.confirm;
+    let prompt;
+    window.confirm = message => { prompt = message; return false; };
+    try {
+      moveTrack(6, 7);
+      const latest = JSON.stringify(payloadFromSession());
+      const permit = openSavedProject(destination);
+      gate.release();
+      const permitted = await permit;
+      const { payload: saved } = await readProject(id);
+      return {
+        permitted, latest, prompt, snapshot: JSON.stringify(payloadFromSession()), saved,
+        activeId: activeProject.id, olderSaved: await gate.older,
+        older: gate.captured, writes: gate.writes,
+        dirty: autoDirty, failed: autoStorageFailure, inFlight: !!autoSaving,
+      };
+    } finally {
+      window.confirm = confirmOriginally;
+      gate.restore();
+    }
+  }, { id, destination });
+  trace(t, { blockedNavigation: !result.permitted, workingHash: hash(result.latest), durableHash: hash(JSON.stringify(result.saved)), inFlight: result.inFlight, writes: result.writes });
+  assert.equal(result.olderSaved, true);
+  assert.equal(result.permitted, false);
+  assert.equal(result.activeId, id);
+  assert.match(result.prompt, /current set could not be saved/);
+  assert.equal(result.snapshot, result.latest);
+  assert.notEqual(result.latest, result.older);
+  assert.deepEqual(result.saved, JSON.parse(result.older));
+  assert.equal(result.dirty && result.failed && !result.inFlight, true);
+  assert.equal(result.writes, 2);
+});
+
+
 test('C07b actual XML input excludes only true Apple schemes, retaining local and unknown evidence', async t => {
   const { page } = await open(t);
   const tracks = makeCatalog(36);
@@ -190,11 +258,31 @@ for (const size of [3206, 10000]) {
       return (await saveProjectAs('Synthetic C07b protected set')).id;
     });
     const beforeEdit = await snapshot(page, false);
+    if (size === 10000) await holdOlderProjectSave(page);
     await page.evaluate(() => moveTrack(6, 7));
     const prior = await snapshot(page), priorWithoutImportUndo = await snapshot(page, false);
     assert.notEqual(priorWithoutImportUndo, beforeEdit);
-    assert.equal(await page.evaluate(() => flushAutoSave(true)), true);
-    const durable = await savedSnapshot(page, id);
+    const revision = await page.evaluate(async id => {
+      const gate = globalThis.c07bSaveGate;
+      const before = { revision: autoRevision, dirty: autoDirty, inFlight: !!autoSaving };
+      const force = flushAutoSave(true);
+      if (gate) gate.release();
+      try {
+        const saved = await force;
+        const now = { revision: autoRevision, dirty: autoDirty, inFlight: !!autoSaving };
+        return { saved, before, now, durable: JSON.stringify(await readProject(id)), older: gate?.captured, writes: gate?.writes };
+      } finally {
+        gate?.restore();
+      }
+    }, id);
+    assert.equal(revision.saved, true);
+    const durable = revision.durable;
+    if (size === 10000) {
+      trace(t, { size, forcedSave: { before: revision.before, after: revision.now, writes: revision.writes },
+        workingHash: hash(prior), olderHash: hash(revision.older), durableHash: hash(durable) });
+      assert.equal(revision.before.inFlight, true);
+      assert.notEqual(revision.older, prior);
+    }
     const priorState = JSON.parse(prior);
     assert.ok(priorState.importUndo, 'prior Import Undo must survive a rejected import');
     assert.deepEqual(priorState.session.frame.cfg.locks.map(lock => lock.mode), ['position', 'keep']);
@@ -202,6 +290,8 @@ for (const size of [3206, 10000]) {
     assert.deepEqual(Object.values(priorState.session.frame.cfg.energyRatings), [8]);
     assert.equal(priorState.session.frame.cfg.buildDraft.settings.duration, 60);
     assert.deepEqual(JSON.parse(durable).payload.session, priorState.session);
+    assert.deepEqual(JSON.parse(durable).payload, priorState);
+    if (size === 10000) assert.equal(revision.writes, 2);
 
     for (const [badLocation, err] of [['https://synthetic/track', /Unsupported media location scheme/], ['file:/synthetic/%5/track', /Malformed media location/]]) {
       const bad = xml.replace(`apple-music:${appleId}`, badLocation);

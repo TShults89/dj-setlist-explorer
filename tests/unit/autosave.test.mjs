@@ -41,3 +41,69 @@ test('legacy checksum collisions never authorize a different catalog, and recove
  assert.equal(a.run('recoveryCompatibility(saved).compatible'),true);assert.equal(a.run('recoveryCompatibility(saved,other).compatible'),false);
  assert.notEqual(await a.run('recoveryStoreScope(library)'),await a.run('recoveryStoreScope(other)'));
 });
+
+function holdProjectWrite(a) {
+ a.context.clearTimeout=()=>{};
+ const writes=[];
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ a.context.writeProject=async(payload,kind)=>{
+  writes.push({payload:JSON.stringify(payload),kind});
+  if(writes.length===1)await gate;
+  if(a.context.failNextWrite&&writes.length===2)throw Error('Synthetic quota failure');
+  a.context.durable=writes.at(-1).payload;
+  return {savedAt:1000};
+ };
+ a.run(`activeProject={id:'synthetic-project'};autoSaveReady=true;autoDirty=true;
+  autoObservedStamp=autosaveStamp();saveActiveProjectRevision=writeProject;`);
+ const older=a.run('flushAutoSave()');
+ return {writes,release,older};
+}
+
+test('forced AutoSave waits for the newest exact checkpoint behind an older write',async()=>{
+ const a=setup(),{writes,release,older}=holdProjectWrite(a);
+ assert.equal(writes.length,1);
+ a.run('manualChange(["2","1","3"],"Synthetic move","move");projectBusy=true');
+ const latest=a.run('JSON.stringify(payloadFromSession())');
+ const forced=a.run('flushAutoSave(true,"checkpoint")');
+ release();
+ assert.equal(await older,true);
+ assert.equal(await forced,true);
+ assert.equal(a.context.durable,latest);
+ assert.equal(writes.length,2);
+ assert.deepEqual(writes.map(write=>write.kind),['automatic','checkpoint']);
+ assert.equal(a.run('autoDirty||!!autoSaving'),false);
+});
+
+test('protectWorkingSet refuses navigation when the newest queued write fails',async()=>{
+ const a=setup(),{writes,release,older}=holdProjectWrite(a);
+ let prompt;
+ a.context.confirm=message=>{prompt=message;return false;};
+ a.context.failNextWrite=true;
+ a.run('manualChange(["2","1","3"],"Synthetic move","move")');
+ const latest=a.run('JSON.stringify(payloadFromSession())');
+ const protectedSession=a.run('protectWorkingSet()');
+ release();
+ assert.equal(await older,true);
+ assert.equal(await protectedSession,false);
+ assert.match(prompt,/current set could not be saved/);
+ assert.equal(a.context.durable,writes[0].payload);
+ assert.equal(a.run('JSON.stringify(payloadFromSession())'),latest);
+ assert.equal(a.run('autoDirty&&autoStorageFailure&&!autoSaving'),true);
+ assert.equal(await a.run('flushAutoSave(true)'),true);
+ assert.equal(a.context.durable,latest);
+});
+
+test('synchronous validation failure releases the write slot for a corrected retry',async()=>{
+ const a=setup();
+ a.context.clearTimeout=()=>{};
+ a.run(`activeProject={id:'synthetic-project'};autoSaveReady=true;autoDirty=true;
+  autoObservedStamp=autosaveStamp();saveActiveProjectRevision=async()=>({savedAt:1000});
+  const validateOriginal=validateSessionPayload;
+  validateSessionPayload=()=>{throw Error('Synthetic validation failure');};`);
+ assert.equal(await a.run('flushAutoSave(true)'),false);
+ assert.equal(a.run('autoDirty&&autoStorageFailure&&!autoSaving'),true);
+ a.run('validateSessionPayload=validateOriginal');
+ assert.equal(await a.run('flushAutoSave(true)'),true);
+ assert.equal(a.run('autoDirty||!!autoSaving'),false);
+});
