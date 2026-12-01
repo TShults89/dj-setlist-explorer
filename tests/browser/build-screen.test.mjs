@@ -432,16 +432,14 @@ test('Build drafts preserve live selection and commit real preferred artists and
  assert.equal(returned.scroll,view.scroll);
  await nav(page,'build');
  assert.equal(await page.locator('#buildSetName').inputValue(),'Synthetic opening set');
- const pending=await exact(page);
  await page.locator('#buildGenerate').click();
  await page.locator('#application-editor').waitFor();
  assert.equal(await page.evaluate(()=>cfg.setName),'Synthetic opening set');
  assert.deepEqual(await page.evaluate(()=>[playlist[0].id,playlist.at(-1).id,playlist[4].id]),['1','80','90']);
  assert.equal(await page.evaluate(()=>playlist.some(track=>track.id==='100')&&cfg.influence===0&&!cfg.featureArtists),true);
  assert.equal(await page.evaluate(()=>new Set(playlist.map(recordingKey)).size),await page.evaluate(()=>playlist.length));
- await page.locator('#undoOrder').click();
- // The Undo frame restores the full prior selection and its pending draft.
- assert.equal(await exact(page),pending);
+ assert.equal(await page.locator('#undoOrder').isDisabled(),true);
+ assert.equal(await page.evaluate(()=>cfg.buildDraft),undefined);
 });
 
 test('Edit Set Direction retains prior locks and editable drafts on conflicts and stale settings',async t=>{

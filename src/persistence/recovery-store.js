@@ -152,7 +152,8 @@ async function listRecoveryCheckpoints({summaries=false,active=library}={}){
    try{
     const entry=await validateRecoveryRecord(record);
     valid.push(summaries?{record:{id:record.id,workspace:record.workspace,savedAt:record.savedAt,reason:record.reason},
-     name:entry.payload.info.name,count:entry.payload.library.length,match:recoveryCompatibility(entry.payload,active)}:entry);
+     name:record.reason==='before-new-set'?entry.payload.session.frame.cfg.setName||'Untitled set':entry.payload.info.name,
+     count:entry.payload.library.length,match:recoveryCompatibility(entry.payload,active)}:entry);
    }catch{invalid++;}
   }
   if(rows.length<4)break;

@@ -1,6 +1,6 @@
 // UI commands have one rollback boundary. Planning errors do not leave partial
 // settings, histories, lock changes, or views behind.
-function runEditorCommand(action,label='track edit'){
+function runEditorCommand(action,label='track edit',{newHistory=false}={}){
  if(importBusy||projectBusy||autoRecovering){
   importNotice('Finish the active library, project or recovery operation before editing.','error');
   return false;
@@ -8,7 +8,7 @@ function runEditorCommand(action,label='track edit'){
  const manualTail=manualUndo.at(-1),swapTail=swapUndo.at(-1);
  try{return applySessionChange(before=>{
   action();assertProtectedSet(playlist);assertRecordingSet(playlist,before.playlist);assertCreditRiskSet(playlist,before.playlist);
-  recordEditAction(before,manualTail,swapTail,label);
+  if(!newHistory)recordEditAction(before,manualTail,swapTail,label);
   renderUndoAction();saveSongLocks();keepSwaps();saveManualOrder();return true;
  });}
  catch(error){syncSessionControls();importNotice('Change cancelled: '+error.message+' Previous session retained.','error');return false;}

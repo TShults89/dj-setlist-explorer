@@ -106,7 +106,7 @@ function initializeBuildScreen(host,onCommitted){
   const pending=draft(),s=pending.settings;
   el('buildDraftSummary').textContent=pending.mode==='edit'
    ?'Edit Set Direction · Changes apply together when the rebuild succeeds.'
-   :'New set draft · Generate Set replaces the working set after planning succeeds.';
+   :'Generate Set starts a new Undo history. Open a previous saved set in My Saved Sets, or find the prior working set in Browser recovery.';
   if(pending.mode==='edit'&&cfg.mustPlayDraft!=null){
    el('buildDraftSummary').textContent+=' Includes queued Must-Play choices from Compatibility.';
   }
@@ -336,13 +336,22 @@ function initializeBuildScreen(host,onCommitted){
   render();
  });
  el('buildDiscard').addEventListener('click',()=>{setBuildDraft(null);el('buildError').textContent='';render();});
- form.addEventListener('submit',event=>{
+ form.addEventListener('submit',async event=>{
   event.preventDefault();
+  const button=el('buildGenerate');
+  if(button.disabled)return;
   try{
-   if(!commitBuildDraft(draft()))throw Error(el('libraryImportMessage').textContent);
+   const pending=draft();
+   let changed;
+   if(pending.mode==='new'&&(activeProject||hasPreviousBuildSession())){
+    button.disabled=true;
+    changed=await commitProtectedNewSet(pending,()=>!host.hidden);
+   }else changed=commitBuildDraft(pending);
+   if(!changed)throw Error(el('libraryImportMessage').textContent);
    el('buildError').textContent='';
    onCommitted();
   }catch(error){el('buildError').textContent=error.message;}
+  finally{button.disabled=false;}
  });
  return {render,begin};
 }

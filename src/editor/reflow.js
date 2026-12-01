@@ -4,13 +4,13 @@ function neighborCandidates(slot){
 function renderMoveAssist(){
  if(typeof requestAutoSave==='function')requestAutoSave();
  const box=document.getElementById('moveAssist');if(!box)return;
+ document.getElementById('restoreReflow').hidden=!lastReflow;
  const index=moveAssist?playlist.findIndex(t=>String(t.id)===moveAssist.id):-1;
  if(index<0){box.hidden=true;return;}
  moveAssist.index=index;box.hidden=false;
  const t=playlist[index];
  document.getElementById('moveAnchor').textContent='Fixed at #'+(index+1)+' · '+t.bpm+' BPM · '+(camel(t.key)||'Key unknown');
  document.getElementById('moveAssistDescription').textContent='“'+t.title+'” stays at track #'+(index+1)+'. Replace just the neighboring tracks, or reselect and rearrange the rest of the set to flow into and out of this position.';
- const restore=document.getElementById('restoreReflow');restore.hidden=!lastReflow;
  const container=document.getElementById('moveNeighborSuggestions');container.hidden=!moveAssist.show;
  if(!moveAssist.show)return;
  const sides=[{label:'Before',slot:index-1},{label:'After',slot:index+1}];

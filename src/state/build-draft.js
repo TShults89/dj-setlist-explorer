@@ -57,7 +57,7 @@ function commitBuildDraft(draft){
   throw Error('Finish the current library, refresh or track operation first.');
  }
  const changed=runEditorCommand(()=>{
-  pushManualUndo();
+  if(draft.mode==='edit')pushManualUndo();
   Object.assign(cfg,cloneSessionValue(draft.settings));
   delete cfg.buildDraft;
   cfg.mustPlayDraft=null;
@@ -83,15 +83,63 @@ function commitBuildDraft(draft){
   clearAutoSnapshot();
   updateSelection();
   if(!playlist.length)throw new ConstraintError('No eligible recordings. Adjust the library filters or choose Must-Play Tracks.');
+  if(draft.mode==='new'){
+   manualUndo=[];lockUndo=[];swapUndo=[];lastFullRefresh=null;
+   // Import Undo restores a whole session, so an older import belongs to
+   // the previous set just like its order, swap and refresh histories.
+   undoState=null;document.getElementById('undoXmlImport').disabled=true;
+  }
   syncSessionControls();
   render();
- },draft.mode==='edit'?'rebuild':'configuration');
+ },draft.mode==='edit'?'rebuild':'configuration',{newHistory:draft.mode==='new'});
  if(changed){
   finishRecommendationCycle('next');
   savePrefs();
   requestAutoSave();
   const notes=selectionDiagnostics.filter(message=>message.startsWith('Could not include')||message.startsWith('Discovery: ')||message.startsWith('Recommendation exclusions')||message.startsWith('Must-Play'));
   if(notes.length)document.getElementById('notify').textContent=notes.join(' ');
+ }
+ return changed;
+}
+
+function hasPreviousBuildSession(){
+ if(!library.length)return false;
+ // An untouched starter from the first XML import has no previous set.
+ // Treat restored sessions and imports over an earlier library as work.
+ const previous=undoState?.portable||undoState;
+ const {buildDraft,...settings}=cfg;
+ if(!playlist.length&&Array.isArray(settings.manualOrder)&&!settings.manualOrder.length)settings.manualOrder=null;
+ return previous?.library.length!==0||lockUndo.length>0||undoActions().length>0||
+  JSON.stringify(settings)!==JSON.stringify(DEFAULT_SETTINGS);
+}
+
+async function commitProtectedNewSet(draft,isCurrentBuild){
+ const stamp=autosaveStamp(),projectRevision=activeProjectRevision;
+ const draftRevision=buildDraftRevision,sessionRevision=sessionChangeRevision;
+ const commit=()=>{
+  if(!isCurrentBuild()||projectBusy||projectSaveAsOpen||autoRecovering||
+     projectRevision!==activeProjectRevision||draftRevision!==buildDraftRevision||
+     sessionRevision!==sessionChangeRevision||stamp!==autosaveStamp()){
+   throw Error('The working set or draft changed during recovery protection. Review the draft and try Generate Set again.');
+  }
+  const changed=commitBuildDraft(draft);
+  // A reopened or saved pending New Set draft can have a named owner.
+  if(changed&&activeProject)setActiveProject(null);
+  return changed;
+ };
+ if(activeProject){
+  if(!await flushAutoSave(true))throw Error('Could not save the previous set. Use Save As or Export .djset before trying Generate Set again.');
+  return commit();
+ }
+ let attempted=false,changed=false;
+ try{
+  await storeRecoveryPayload(payloadFromSession(),'before-new-set',()=>{
+   attempted=true;
+   changed=commit();
+  });
+ }catch(error){
+  if(attempted)throw error;
+  throw Error('Could not protect the previous set in Browser recovery. Save a copy or restore browser storage, then try again. '+error.message);
  }
  return changed;
 }
