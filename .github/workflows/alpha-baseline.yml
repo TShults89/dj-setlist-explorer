@@ -129,3 +129,11 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/transaction-preferences.test.mjs
         env:
           DJ_C09_ENGINE: webkit
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/import-undo-retention.test.mjs
+        env:
+          DJ_C10_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/import-undo-retention.test.mjs
+        env:
+          DJ_C10_ENGINE: webkit
