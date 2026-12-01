@@ -76,7 +76,8 @@ async function refreshRecoveryChoices(){
   for(const {record,name,count,match} of valid){
    const option=document.createElement('option');option.value=record.id;option.disabled=!match.compatible;
    let file;try{file=decodeURIComponent(record.workspace.split('/').pop()||'HTML');}catch{file='HTML';}
-   option.textContent=new Date(record.savedAt).toLocaleString()+' · '+name+' · '+count.toLocaleString()+' tracks · '+file+' · '+record.reason+(match.compatible?'':' · '+match.reason);
+   const reason=record.reason==='before-new-set'?'Before New Set':record.reason;
+   option.textContent=new Date(record.savedAt).toLocaleString()+' · '+name+' · '+count.toLocaleString()+' tracks · '+file+' · '+reason+(match.compatible?'':' · '+match.reason);
    select.append(option);if(firstCompatible===null&&match.compatible)firstCompatible=record.id;
   }
   if(firstCompatible!==null)select.value=firstCompatible;

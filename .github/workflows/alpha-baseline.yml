@@ -113,3 +113,11 @@ jobs:
         env:
           DJ_C07B_ENGINE: webkit
       # Synthetic data only; no snapshots, traces or user files uploaded.
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/new-set-boundary.test.mjs
+        env:
+          DJ_C08_ENGINE: firefox
+      - if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/browser/new-set-boundary.test.mjs
+        env:
+          DJ_C08_ENGINE: webkit
