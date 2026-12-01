@@ -26,6 +26,26 @@ function readRekordboxNumber(raw, field, trackNumber) {
  return value;
 }
 
+function classifyRekordboxLocation(raw){
+ const location=raw.trim();
+ const scheme=/^([a-z][a-z0-9+.-]*):/i.exec(location);
+ const source=scheme?scheme[1].toLowerCase():'unknown';
+ if(scheme&&source!=='file'&&source!=='apple-music')throw Error('Unsupported media location scheme');
+ const reference=scheme?location.slice(scheme[0].length):location;
+ const target=reference.split(/[?#]/,1)[0];
+ if((scheme&&(!target||target==='//'))||(!scheme&&target.startsWith('//'))||
+    (!scheme&&/^[^/?#]*:/.test(reference))||/[\x00-\x1f\x7f]|%(?![0-9a-f]{2})/i.test(reference)){
+  throw Error('Malformed media location');
+ }
+ // Strip authority, query and fragment before examining the literal path.
+ const path=target.replace(/^\/\/[^/]*/,'');
+ const normalized=path.replace(/%([0-9a-f]{2})/gi,(escape,hex)=>{
+  const character=String.fromCharCode(Number.parseInt(hex,16));
+  return /^[a-z0-9._~-]$/i.test(character)?character:escape;
+ });
+ return {source,sampler:/\/Sampler\//i.test(normalized)};
+}
+
 function extractRekordboxXML(xmlText){
  if(typeof xmlText!=='string'||xmlText.length>45000000)throw Error('XML exceeds the 45 MB limit.');
  if(/<!DOCTYPE|<!ENTITY/i.test(xmlText))throw Error('DTD and entity declarations are not accepted.');
@@ -48,12 +68,11 @@ function extractRekordboxXML(xmlText){
   const a=k=>node.getAttribute(k)||'';
   const numeric=field=>readRekordboxNumber(node.getAttribute(field),field,i+1);
   const seconds=numeric('TotalTime');
-  const location=a('Location');
+  const media=classifyRekordboxLocation(a('Location'));
   const kind=a('Kind');
-  if(location&&/^[a-z][a-z0-9+.-]*:/i.test(location)&&!/^file:|^apple-music:/i.test(location))throw Error('Unsupported media location scheme.');
   return {id:a('TrackID'),title:a('Name')||'Untitled',artist:a('Artist'),genre:a('Genre'),bpm:numeric('AverageBpm'),key:a('Tonality'),seconds,
-          stream:/apple-music:/i.test(location)||(Number(a('Size'))===0&&/unknown format/i.test(kind)),
-          sample:seconds<90||/\/Sampler\//i.test(location)||a('Genre')==='Loop Samples',
+          stream:media.source==='apple-music',
+          sample:seconds<90||media.sampler||a('Genre')==='Loop Samples',
           plays:numeric('PlayCount'),bitrate:numeric('BitRate'),kind,date:a('DateAdded'),year:numeric('Year'),label:a('Label'),
           ...(node.hasAttribute('Remixer')||node.hasAttribute('Mix')?{versionEvidence:validateVersionEvidence({version:1,source:'rekordbox-xml',remixer:node.getAttribute('Remixer'),mix:node.getAttribute('Mix')})}:{})};
  });
