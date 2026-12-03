@@ -1,0 +1,52 @@
+name: C11 Mac launcher native follow-up
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-launch-native/**', '.github/workflows/c11-launch-native.yml']
+permissions:
+  contents: read
+jobs:
+  macos-launcher:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4776a7d18c571d12f76db7c9cfa9871536cf604f
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Assemble exact package on native macOS
+        run: |
+          sw_vers
+          uname -sm
+          mkdir -p "$RUNNER_TEMP/c11-vendor"
+          curl --fail --silent --show-error --location --max-time 120 https://nodejs.org/dist/v22.23.5/node-v22.23.5-darwin-arm64.tar.gz -o "$RUNNER_TEMP/c11-vendor/node-v22.23.5-darwin-arm64.tar.gz"
+          cc -Wall -Wextra -Werror -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 c11-launch-native/Launch.c -o "$RUNNER_TEMP/C11Launch"
+          file "$RUNNER_TEMP/C11Launch"
+          shasum -a 256 "$RUNNER_TEMP/C11Launch"
+          gzip -c "$RUNNER_TEMP/C11Launch" | base64 | fold -w 120 | sed 's/^/C11_LAUNCHER_B64:/'
+          cd candidate
+          npm ci --ignore-scripts
+          npm run build
+          echo '8716ea1634566531b2c765056cea9f7aacf5fd9463096eb3ffed527a713b9384  dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          cd ..
+          python3 c11-production-native/build.py
+          python3 c11-production-native/tests/fixtures.py c11-production-native/tests/production-pilot --production
+          cp c11-launch-native/C11ListeningReview c11-launch-native/build-bundle.py c11-production-native/mac/
+          python3 c11-production-native/mac/build-bundle.py --candidate candidate/dist/dj-setlist-explorer.html --modules candidate/node_modules --vendor "$RUNNER_TEMP/c11-vendor" --output "$RUNNER_TEMP/c11-app" --architecture arm64 --launcher "$RUNNER_TEMP/C11Launch"
+      - name: Verify LaunchServices invokes the complete offline pilot package
+        run: |
+          app="$RUNNER_TEMP/c11-app/C11 Listening Review.app"
+          direct="$RUNNER_TEMP/c11-direct.json"
+          opened="$RUNNER_TEMP/c11-launchservices.json"
+          "$app/Contents/MacOS/C11ListeningReview" --self-test "$direct"
+          /usr/bin/open -n -W "$app" --args --self-test "$opened"
+          if test -f "$opened.log"; then cat "$opened.log"; fi
+          cmp "$direct" "$opened"
+          cat "$opened"

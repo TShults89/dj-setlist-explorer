@@ -1,0 +1,25 @@
+#!/bin/bash
+set -eu
+resources="$(cd "$(dirname "$0")/../Resources" && pwd)"
+mac_arch="$(/usr/bin/uname -m)"
+case "$mac_arch" in
+ arm64|x86_64) ;;
+ *) exit 1 ;;
+esac
+runtime="$resources/runtime/$mac_arch/node"
+if [[ "${1:-}" == --self-test ]]; then
+ test_log=${2:-$resources/c11-launch-report.json}.log
+ if "$runtime" "$resources/src/launch-packaged.cjs" "$@" >"$test_log" 2>&1; then
+  /bin/cat "$test_log"
+  exit 0
+ fi
+ /bin/cat "$test_log"
+ exit 1
+fi
+# Keep diagnostics in a temporary local file. The utility handles review data.
+log=$(/usr/bin/mktemp -t c11-listening-review)
+trap '/bin/rm -f "$log"' EXIT
+if ! "$runtime" "$resources/src/launch-packaged.cjs" >"$log" 2>&1; then
+ /usr/bin/osascript -e 'display alert "Listening Review could not open" message "The reviewer needs to check this Mac package. No collection access is needed." as critical' || true
+ exit 1
+fi
