@@ -1,0 +1,57 @@
+name: C11 production candidate native validation
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-production-native/**', '.github/workflows/c11-production-native.yml']
+permissions:
+  contents: read
+jobs:
+  macos-production:
+    runs-on: macos-15
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4776a7d18c571d12f76db7c9cfa9871536cf604f
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Verify exact production checkout and build
+        run: |
+          sw_vers
+          uname -sm
+          test "$(git -C candidate rev-parse HEAD^{tree})" = "88e8e0ed45053dfb490c721b4555d2ebf8433c63"
+          cd candidate
+          npm ci --ignore-scripts
+          npm run build
+          echo '8716ea1634566531b2c765056cea9f7aacf5fd9463096eb3ffed527a713b9384  dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          npx playwright install chromium
+      - name: Run synthetic exact production utility and normal app
+        run: |
+          python3 c11-production-native/build.py
+          python3 c11-production-native/tests/fixtures.py c11-production-native/tests/pilot
+          python3 c11-production-native/tests/fixtures.py c11-production-native/tests/production-pilot --production
+          C11_PRODUCTION_ARTIFACT="$PWD/candidate/dist/dj-setlist-explorer.html" C11_PLAYWRIGHT_CHECKOUT="$PWD/candidate" node --test --test-concurrency=1 c11-production-native/tests/browser.test.cjs c11-production-native/tests/persistence.test.cjs
+          cd candidate
+          node --test --test-concurrency=1 tests/browser/musical-evidence.test.mjs
+      - name: Run the packaged launcher
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/c11-vendor"
+          curl --fail --silent --show-error --location --max-time 120 https://nodejs.org/dist/v22.23.5/node-v22.23.5-darwin-arm64.tar.gz -o "$RUNNER_TEMP/c11-vendor/node-v22.23.5-darwin-arm64.tar.gz"
+          python3 c11-production-native/mac/build-bundle.py --candidate candidate/dist/dj-setlist-explorer.html --modules candidate/node_modules --vendor "$RUNNER_TEMP/c11-vendor" --output "$RUNNER_TEMP/c11-app" --architecture arm64
+          app="$RUNNER_TEMP/c11-app/C11 Listening Review.app"
+          "$app/Contents/MacOS/C11ListeningReview" --self-test "$RUNNER_TEMP/c11-direct.json"
+          /usr/bin/open -n -W "$app" --args --self-test "$RUNNER_TEMP/c11-launchservices.json"
+          cat "$RUNNER_TEMP/c11-direct.json" "$RUNNER_TEMP/c11-launchservices.json"
+      - name: Exercise Safari file origin and directory input
+        if: ${{ !cancelled() }}
+        run: |
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+          python3 c11-production-native/mac/safari-probe.py c11-production-native
