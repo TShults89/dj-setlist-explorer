@@ -23,6 +23,7 @@ jobs:
           uname -sm
           python3 c11-validation-native/build.py
           python3 c11-validation-native/tests/fixtures.py c11-validation-native/tests/pilot
+          cp c11-native-chromium-retry/package.json c11-validation-native/package.json
           node c11-native-chromium-retry/capture-smoke.cjs
           cp c11-native-chromium-retry/browser.test.cjs c11-validation-native/tests/browser.test.cjs
           C11_PLAYWRIGHT_CHECKOUT="$PWD" node --test --test-concurrency=1 c11-validation-native/tests/browser.test.cjs c11-validation-native/tests/persistence.test.cjs
