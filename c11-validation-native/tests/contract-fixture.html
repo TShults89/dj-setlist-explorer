@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Independent fixture application</title>
+<body>
+<h1>Fictional evidence viewer</h1>
+<output id="c11-review-version" data-contract="C11 candidate review v1">Synthetic contract v1</output>
+<input type="file" id="c11-local-case">
+<output id="c11-observed-input" hidden></output>
+<output id="c11-observed-profile" hidden></output>
+<output id="c11-fit-mapping">{"strong":"Strong metadata relation","plausible":"Plausible metadata relation","weak":"Weak metadata relation"}</output>
+<section id="c11-energy-evidence"><strong data-wording></strong><small data-source></small></section>
+<section id="c11-fit-evidence"><strong data-wording></strong><small data-source></small></section>
+<label>Personal rating <input type="number" id="c11-personal-rating" min="1" max="10"></label>
+<button id="c11-save-rating">Save rating</button>
+<script>
+'use strict';
+const find=id=>document.getElementById(id);
+const encode=async input=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',input)),
+  x=>x.toString(16).padStart(2,'0')).join('');
+function display(id,value,source,wording) {
+  const card=find(id);
+  card.dataset.value=value===null?'unknown':value;
+  card.dataset.qualified=String(value===null);
+  card.querySelector('[data-source]').textContent=source;
+  card.querySelector('[data-wording]').textContent=wording;
+}
+find('c11-local-case').addEventListener('change',async event=>{
+  const input=await event.target.files[0].arrayBuffer();
+  const packet=JSON.parse(new TextDecoder().decode(input));
+  if(packet.phase==='reference'){
+    if(Object.hasOwn(packet,'case'))throw Error('Assessment input reached fixture profiling');
+    const sources=packet.references.map(row=>row.caseId);
+    const result=find('c11-observed-profile');
+    result.textContent=JSON.stringify({inputSha256:await encode(input),references:sources,
+      profile:{sources,tempoCenter:packet.references.reduce((a,r)=>a+r.bpm,0)/packet.references.length}});
+    result.hidden=false;
+    return;
+  }
+  if(packet.phase!=='evaluation'||Object.hasOwn(packet,'references'))throw Error('Expected the isolated fit profile');
+  const item=packet.case;
+  const number=Number(item.caseId.split('-').at(-1));
+  const intensity=item.bpm===null?null:2+number%8;
+  const fit=item.bpm===null?null:['strong','plausible','weak'][number%3];
+  display('c11-energy-evidence',intensity,intensity===null?'unknown':'metadata estimate',
+    intensity===null?'Synthetic energy unknown':'Synthetic metadata estimate '+intensity);
+  display('c11-fit-evidence',fit,'synthetic metadata comparison',
+    fit===null?'Synthetic fit unknown':'Synthetic '+fit+' fit');
+  const receipt=find('c11-observed-input');
+  receipt.textContent=JSON.stringify({caseId:item.caseId,trackId:item.trackId,inputSha256:await encode(input),
+    profileSha256:await encode(new TextEncoder().encode(JSON.stringify(packet.profile)))});
+  receipt.hidden=false;
+});
+find('c11-save-rating').addEventListener('click',()=>{
+  const x=Number(find('c11-personal-rating').value);
+  display('c11-energy-evidence',x,'personal rating','Synthetic personal rating '+x);
+});
+</script></body></html>
