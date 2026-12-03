@@ -1,0 +1,28 @@
+name: C11 isolated macOS Chromium follow-up
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-native-chromium-retry/**', '.github/workflows/c11-native-chromium-retry.yml']
+permissions:
+  contents: read
+jobs:
+  macos-chromium:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium
+      - run: |
+          sw_vers
+          uname -sm
+          python3 c11-validation-native/build.py
+          python3 c11-validation-native/tests/fixtures.py c11-validation-native/tests/pilot
+          node c11-native-chromium-retry/capture-smoke.cjs
+          cp c11-native-chromium-retry/browser.test.cjs c11-validation-native/tests/browser.test.cjs
+          C11_PLAYWRIGHT_CHECKOUT="$PWD" node --test --test-concurrency=1 c11-validation-native/tests/browser.test.cjs c11-validation-native/tests/persistence.test.cjs
