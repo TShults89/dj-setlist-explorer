@@ -1,0 +1,23 @@
+name: C11 isolated Safari follow-up
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-native-safari-retry/**', '.github/workflows/c11-native-safari-retry.yml']
+permissions:
+  contents: read
+jobs:
+  native-safari:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sw_vers
+          uname -sm
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+          python3 c11-validation-native/build.py
+          python3 c11-validation-native/tests/fixtures.py c11-validation-native/tests/pilot
+          python3 c11-native-safari-retry/safari-smoke.py c11-validation-native
