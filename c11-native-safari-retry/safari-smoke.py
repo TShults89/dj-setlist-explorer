@@ -108,12 +108,15 @@ with ThreadingHTTPServer(("127.0.0.1", 0), ExactDocument) as server, \
         wait(lambda: js("return window.c11NativePrivacy===true"))
         if "/forbidden-privacy-diagnostic" in requests:
             raise AssertionError("Blocked Safari probe reached the local server")
+        print(dumps({"nativeLoad":"passed","version":capabilities.get("browserVersion"),
+                     "fileOrigin":native_file,"fileOriginDiagnostic":file_origin_diagnostic,
+                     "utilitySha256":sha256(artifact).hexdigest(),"cspBlockedProbe":True}),flush=True)
         xml = (fixture / "Synthetic Collection.xml").read_text()
-        js("""const make=(data,name)=>new File([data], name, {type:'text/xml'});
-          const transfer=new DataTransfer(); transfer.items.add(make(arguments[0],'Synthetic Collection.xml'));
-          document.querySelector('#xml').files=transfer.files;
-          document.querySelector('#xml').dispatchEvent(new Event('change'));
-          window.c11TestFiles=new DataTransfer();
+        js("""const input=document.querySelector('#xml');
+          const file=new File([arguments[0]], 'Synthetic Collection.xml', {type:'text/xml'});
+          Object.defineProperty(input,'files',{value:[file]});
+          input.dispatchEvent(new Event('change'));
+          window.c11ExactSyntheticFiles=[];
           return true;""", [xml])
         audio = sorted((fixture / "SyntheticAudio").rglob("*.wav"))
         for index in range(0, len(audio), 2):
@@ -123,11 +126,20 @@ with ThreadingHTTPServer(("127.0.0.1", 0), ExactDocument) as server, \
               const bytes=Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
               const file=new File([bytes],name,{type:'audio/wav'});
               Object.defineProperty(file,'webkitRelativePath',{value:path});
-              window.c11TestFiles.items.add(file);
+              window.c11ExactSyntheticFiles.push(file);
             } return true;""", [batch])
-        js("""document.querySelector('#folder').files=window.c11TestFiles.files;
-          document.querySelector('#folder').dispatchEvent(new Event('change'));return true;""")
-        wait(lambda: js("return document.querySelector('#begin').disabled===false"))
+        js("""const input=document.querySelector('#folder');
+          Object.defineProperty(input,'files',{value:window.c11ExactSyntheticFiles});
+          input.dispatchEvent(new Event('change'));return true;""")
+        try:
+            wait(lambda: js("return document.querySelector('#begin').disabled===false"))
+        except TimeoutError as error:
+            state = js("""return {status:document.getElementById('status')?.textContent,
+              guidance:document.querySelector('#suggestion')?.textContent,
+              xml:document.querySelector('#xml').files.length,
+              audio:document.querySelector('#folder').files.length,
+              first:document.querySelector('#folder').files[0]?.webkitRelativePath};""")
+            raise RuntimeError(f"Native simulated collection setup was incomplete: {state}") from error
         click("#pilot")
         click("#begin")
         wait(lambda: js("return !!document.querySelector('#labelForm')"), 45)
