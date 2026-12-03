@@ -1,11 +1,17 @@
 const AUTO_SAVE_DELAY=650;
 let autoSaveReady=false,autoObserveTimer=null,autoSaveTimer=null,autoSaving=null,autoRecovering=false;
-let autoUndoReference=null,autoUndoToken=0;
+// Track checkpoint identity without owning a retired checkpoint.
+const autoUndoIdentities=new WeakMap();
+let observedUndoIdentity=null,autoUndoToken=0;
 let autoObservedStamp=null,autoDirty=false,autoRevision=0,autoLastSaved=null,autoStorageFailure=false;
 let recoveryListRevision=0;
 let autoStatusCurrent={state:'ready',message:'AutoSave starting…'};
 function autosaveStamp(){
- if(undoState!==autoUndoReference){autoUndoReference=undoState;autoUndoToken++;}
+ const identity=undoState?(autoUndoIdentities.get(undoState)??Symbol()):null;
+ if(identity!==observedUndoIdentity){
+  if(undoState)autoUndoIdentities.set(undoState,identity);
+  observedUndoIdentity=identity;autoUndoToken++;
+ }
  return JSON.stringify([cfg,playlist.map(t=>String(t.id)),{manualUndo,lockUndo,swapUndo,lastFullRefresh,lastReflow,moveAssist},
   libraryInfo,library.length,autoUndoToken,currentExclusions()]);
 }

@@ -36,7 +36,9 @@ function applyLibrary(newLibrary,info,makeUndo=true,confirmedUpdate=false,{onHis
    selectionDiagnostics.push('Starter set cancelled: '+error.message);render();
    onStarterCancelled?.(error.message);requestAutoSave();
   }
-  if(makeUndo)undoState=before;
+  // Keep the transaction's rollback snapshot intact. Only the published
+  // Import Undo checkpoint drops the older Undo reference.
+  if(makeUndo)undoState={...before,undoState:null};
   document.getElementById('undoXmlImport').disabled=!undoState;
   if(historyReset)onHistoryReset?.();
   return library;
