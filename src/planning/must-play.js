@@ -92,7 +92,10 @@ function mustPlayPlacementFeedback(set){
     ' because protected songs occupy the preferred region. Free a nearby slot or choose another placement; use Lock Position for an exact slot.');
   }
   const neighbors=[set[slot-1],set[slot+1]].filter(Boolean);
-  if(neighbors.some(other=>Math.abs(other.bpm-track.bpm)>6||(camel(other.key)&&camel(track.key)&&!match(other.key,track.key)))){
+  if(neighbors.some(other=>{
+   const change=tempoDelta(other,track);
+   return (change!==null&&Math.abs(change)>6)||keyTransition(other,track).state==='incompatible';
+  })){
    notes.push('Must-Play transition: audition “'+track.title+'” at #'+(slot+1)+
     '. The selected neighboring tracks have a tempo or key mismatch. Swap a neighbor, adjust BPM settings or change the preferred region.');
   }

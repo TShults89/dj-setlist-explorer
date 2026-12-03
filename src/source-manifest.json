@@ -81,6 +81,7 @@
     "ui/home-screen.js",
     "ui/saved-projects.js",
     "ui/application-shell.js",
+    "ui/evidence-observer.js",
     "ui/startup.js"
   ]
 }

@@ -33,32 +33,67 @@ function artistCreditExplanation(name){
  const similar=artistNames.some(artist=>artistNorm(artist.name)===artistNorm(name));
  return similar?'Unresolved artist credit spelling: select the exact library credit; no alias was inferred.':'No matching artist credit in this collection.';
 }
-function buildProfiles(){soundProfiles.length=0;preferredDirectIds.clear();for(const preferred of cfg.preferredArtists){const norm=creditText(preferred),manualKey=artistNorm(preferred),credited=artistTracks.get(norm)||[];const direct=credited.filter(t=>t.seconds>=90&&t.bpm>=108&&t.bpm<=150);
- for(const t of credited)preferredDirectIds.add(t.id);
+function makeSoundProfile(preferred,credited,manual=''){
+ const norm=creditText(preferred),manualKey=artistNorm(preferred);
+ const direct=credited.filter(t=>t.seconds>=90&&t.bpm>=108&&t.bpm<=150);
  const genres={},families={},labels={},bpms=[];
  for(const t of direct){const family=genreFamily(t);if(family!=='unknown'&&family!=='outside')families[family]=(families[family]||0)+1;const k=tagType(t);const weight=['tech','house','groovy','bass'].includes(k)?1:.5;genres[k]=(genres[k]||0)+weight;bpms.push(t.bpm);const l=String(t.label||'').toLowerCase().trim();if(l&&l!=='unknown'&&l!=='none')labels[l]=(labels[l]||0)+weight;}
- let manual=Object.prototype.hasOwnProperty.call(cfg.manualStyles,manualKey)?cfg.manualStyles[manualKey]:(optionalFallback[manualKey]||'');
  if(!direct.length&&manual){
   genres[manual]=1;
   for(const family of genreProxyFamilies[manual]||[])families[family]=1;
  }
  const count=Object.values(genres).reduce((a,b)=>a+b,0);
- for(const k of Object.keys(genres))genres[k]/=count||1;const famN=Object.values(families).reduce((a,b)=>a+b,0);for(const k of Object.keys(families))families[k]/=famN||1;
+ for(const k of Object.keys(genres))genres[k]/=count||1;
+ const famN=Object.values(families).reduce((a,b)=>a+b,0);
+ for(const k of Object.keys(families))families[k]/=famN||1;
  const center=bpms.length?bpms.sort((a,b)=>a-b)[Math.floor(bpms.length/2)]:null;
- soundProfiles.push({name:preferred,norm,manualKey,creditStatus:artistCreditExplanation(preferred),directCount:direct.length,genres,families,labels,center,manual:!direct.length?manual:null});
- }}
-function artistSimilarity(t){if(!soundProfiles.length)return {score:0,label:'',direct:false};let best=0,bestLabel='',bestDirect=false;
+ return {name:preferred,norm,manualKey,directCount:direct.length,genres,families,labels,center,manual:!direct.length?manual:null};
+}
+function buildProfiles(){
+ soundProfiles.length=0;
+ preferredDirectIds.clear();
+ for(const preferred of cfg.preferredArtists){
+  const manualKey=artistNorm(preferred),credited=artistTracks.get(creditText(preferred))||[];
+  const manual=Object.hasOwn(cfg.manualStyles,manualKey)?cfg.manualStyles[manualKey]:(optionalFallback[manualKey]||'');
+  for(const track of credited)preferredDirectIds.add(track.id);
+  soundProfiles.push({...makeSoundProfile(preferred,credited,manual),creditStatus:artistCreditExplanation(preferred)});
+ }
+}
+function artistSimilarity(t,profiles=soundProfiles,featureArtists=cfg.featureArtists){if(!profiles.length)return {score:0,label:'',direct:false};let best=0,bestLabel='',bestDirect=false;
  const cat=tagType(t),lab=String(t.label||'').toLowerCase().trim(),parts=trackArtistParts(t).map(creditText);
- for(const p of soundProfiles){if(!Object.keys(p.genres).length)continue;let direct=parts.includes(p.norm);
+ for(const p of profiles){if(!Object.keys(p.genres).length)continue;let direct=parts.includes(p.norm);
  const own=p.genres[cat]||0;
  const adjacent=(cat==='tech'?(p.genres.house||0)*.24+(p.genres.bass||0)*.18:(cat==='house'?(p.genres.tech||0)*.26+(p.genres.groovy||0)*.3:(cat==='groovy'?(p.genres.house||0)*.26:cat==='bass'?(p.genres.tech||0)*.2:0)));
  const genre=Math.min(1,own+adjacent);
  const tempo=p.center?Math.exp(-Math.pow((t.bpm-p.center)/6.5,2)/2):0.48;
  const sharedLabel=p.labels[lab]&&lab?Math.min(1,p.labels[lab]/2):0;
- const score=genre*.63+tempo*.18+sharedLabel*.19+(direct&&cfg.featureArtists?.24:0);
+ const score=genre*.63+tempo*.18+sharedLabel*.19+(direct&&featureArtists?.24:0);
  if(score>best){best=score;bestDirect=direct;bestLabel=direct?'Preferred artist':sharedLabel>0?'Related label':genre>.45?'Related genre + tempo':'Related tempo / style';}
  }
  return {score:Math.min(1.18,best),label:bestLabel,direct:bestDirect};
+}
+const ARTIST_EVIDENCE_LABELS=Object.freeze({
+ strong:'Strong metadata relation',plausible:'Plausible metadata relation',weak:'Weak metadata relation'
+});
+function artistFitEvidence(track,profiles=soundProfiles,featureArtists=cfg.featureArtists){
+ const usable=profiles.filter(profile=>Object.keys(profile.genres).length);
+ const missing=[];
+ if(!profiles.length)missing.push('select artist guidance');
+ else if(!usable.length)missing.push('no usable artist reference metadata');
+ if(trackTempo(track)===null)missing.push('missing tempo');
+ if(!String(track.artist||'').trim())missing.push('missing artist credit');
+ if(tagType(track)==='unknown')missing.push('no usable genre');
+ if(missing.length)return {value:null,source:'unknown',wording:'Artist fit unknown · '+missing.join(', '),qualified:true};
+
+ // Display bands for the existing heuristic. The lower cut is the existing
+ // preference baseline; the upper cut exceeds the maximum genre term alone.
+ const fit=artistSimilarity(track,usable,featureArtists);
+ const value=fit.score>=.65?'strong':fit.score>=.35?'plausible':'weak';
+ const manualOnly=usable.every(profile=>profile.manual);
+ const source=manualOnly?'manual genre guidance':'metadata comparison';
+ const direct=usable.some(profile=>trackArtistParts(track).map(creditText).includes(profile.norm));
+ const basis=manualOnly?'manual genre guidance':'genre, tempo, label and credit where available';
+ return {value,source,wording:ARTIST_EVIDENCE_LABELS[value]+' · '+basis+(direct?' · Preferred artist credit':''),qualified:true};
 }
 function preferenceImpact(t){if(!soundProfiles.length||cfg.influence===0)return 0;const fit=artistSimilarity(t);let impact=(fit.score-.35)*31;
  if(fit.direct&&cfg.featureArtists)impact+=9;

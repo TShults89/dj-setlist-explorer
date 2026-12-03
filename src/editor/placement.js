@@ -9,10 +9,10 @@ function placeAnalysis(t,index){const n=playlist.length;const prev=index>0?playl
  if(prev&&next){const existingCompatible=match(prev.key,next.key);if(existingCompatible)score-=9;}
  if(index===0&&t.bpm>cfg.start+6)score-=10;
  if(index===n&&t.bpm<cfg.peak-7)score-=10;
- const fmt=(x)=>x.title+' ('+x.bpm+' BPM, '+(camel(x.key)||'?')+')';
+ const fmt=(x)=>x.title+' ('+tempoLabel(x)+', '+(camel(x.key)||'?')+')';
  details.push(prev?'After '+fmt(prev):'Opening track');details.push(next?'Before '+fmt(next):'Closing track');
- details.push(`${compatible}/${neighbors.length} neighboring keys compatible`);
- if(neighbors.length)details.push('BPM gap'+(neighbors.length>1?'s':'')+': '+neighbors.map(x=>Number(Math.abs(x.bpm-t.bpm).toFixed(1))).join(' / '));
+ details.push(keyEvidenceLabel({compatible,known,unknown:neighbors.length-known},'neighboring'));
+ if(neighbors.length)details.push('BPM gap'+(neighbors.length>1?'s':'')+': '+neighbors.map(x=>{const gap=tempoDelta(x,t);return gap===null?'unknown':Number(Math.abs(gap).toFixed(1));}).join(' / '));
  return {index,score,details:details.join(' · '),compatible,known};
 }
 function addEligibility(t){if(!t)return 'Track not found';if(!Number.isFinite(t.bpm)||t.bpm<=0)return 'No usable BPM';
@@ -44,7 +44,7 @@ function openAddPicker(trackId,fromLibrary=false){const t=library.find(x=>String
  for(let i=0;i<=playlist.length;i++)if(insertionIssue(t,i))blocked.add(i);
  const picks=getPlacementChoices(t).filter(choice=>!blocked.has(choice.index)),options=document.getElementById('addPosition');
  document.getElementById('addTitle').textContent='Where should it go?';
- document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${t.bpm} BPM · ${camel(t.key)||t.key||'Unknown key'}`;
+ document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${tempoLabel(t)} · ${camel(t.key)||'Unknown key'}`;
  options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}" ${blocked.has(i)?'disabled':''}>Position ${i+1} · ${i===0?'Before '+escapeHTML(playlist[0]?.title||'start'):'After '+escapeHTML(playlist[i-1].title)}${blocked.has(i)?' · unavailable':''}</option>`).join('');
  const best=picks.slice(0,3);document.getElementById('addPlacements').innerHTML=best.map((p,j)=>`<button type="button" class="placement-option" data-recommended-position="${p.index}"><div><strong>${j===0?'★ Best fit':`Option ${j+1}`} · Position ${p.index+1}</strong><small>${escapeHTML(p.details)}</small></div></button>`).join('');
  options.value=picks.length?String(picks[0].index):'';showPositionDetail();document.getElementById('addBackdrop').hidden=false;document.body.style.overflow='hidden';document.getElementById('closeAdd').focus();

@@ -1,3 +1,5 @@
+const MUSICAL_EVIDENCE_VERSION='C11 metadata evidence v1';
+// Keep the established planning weights. User-facing evidence requires usable inputs.
 function energyGuess(t){
  const rated=cfg.energyRatings&&Number(cfg.energyRatings[String(t.id)]);
  if(Number.isFinite(rated)&&rated>=1&&rated<=10)return rated;
@@ -16,7 +18,22 @@ function sectionLabel(i,n){
  if(delta<-.28)return 'Release / breather';
  return desiredEnergy(p)>cfg.energy-.6?'Peak / sustain':'Groove / hold';
 }
-function energyIsRated(t){return Object.hasOwn(cfg.energyRatings||{},String(t.id))}
+function energyIsRated(t){
+ const rating=cfg.energyRatings?.[String(t.id)];
+ return Number.isInteger(rating)&&rating>=1&&rating<=10;
+}
+function energyEvidence(track){
+ if(energyIsRated(track)){
+  const value=energyGuess(track);
+  return {value,source:'personal rating',wording:'Your rating · '+value+'/10',qualified:false};
+ }
+ if(trackTempo(track)===null||tagType(track)==='unknown'){
+  const missing=[trackTempo(track)===null?'tempo':null,tagType(track)==='unknown'?'usable genre':null].filter(Boolean);
+  return {value:null,source:'unknown',wording:'Energy unknown · missing '+missing.join(' and '),qualified:true};
+ }
+ const value=energyGuess(track);
+ return {value,source:'metadata estimate',wording:'About '+value.toFixed(1)+'/10 · genre, title and BPM metadata',qualified:true};
+}
 function setTrackEnergy(id,value){
  let changed=false;
  const committed=runEditorCommand(()=>{
