@@ -1,0 +1,21 @@
+name: C11 native Safari exact-file short-audio isolation
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['.github/workflows/c11-owner-safari-short.yml']
+permissions:
+  contents: read
+jobs:
+  safari-local-short-fixture:
+    runs-on: macos-15-intel
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Keep the exact utility and use the short native-loopback fixture on file origin
+        run: |
+          python3 c11-owner-native/evaluator/build.py
+          echo '461f44c27de78f564102154b8a414ae47b4d8046532108c4995a11cab6202ce0  c11-owner-native/evaluator/dist/C11_Local_Listening_Review.html' | shasum -a 256 -c
+          python3 c11-targeted-native/tests/fixtures.py "$RUNNER_TEMP/c11-short-pilot"
+          python3 c11-owner-native/native/safari-chooser.py c11-owner-native/evaluator/dist/C11_Local_Listening_Review.html "$RUNNER_TEMP/c11-short-pilot"
