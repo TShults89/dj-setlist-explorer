@@ -1,0 +1,40 @@
+name: C11 native installed browser route follow-up
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-owner-native-followup/**', '.github/workflows/c11-owner-route-native-followup.yml']
+permissions:
+  contents: read
+jobs:
+  reviewer-provisioned-browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d05c23354c97c3a0d052a696cc644a59b60f3a2
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Rebuild the pinned candidate and generated payload
+        run: |
+          sw_vers
+          uname -sm
+          test "$(git -C candidate rev-parse HEAD^{tree})" = 5bb0aa4b4801361e51545b0f3b7c8f874f4f2e6c
+          (cd candidate && npm ci --ignore-scripts && npm run build)
+          echo '4364f65382d77da5f6861e55d1dd8b92fedf5b1617cb7838fd40947b79cb698c  candidate/dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          python3 c11-owner-native/evaluator/build.py
+          python3 c11-targeted-native/tests/fixtures.py "$RUNNER_TEMP/c11-public-pilot" --production
+          python3 c11-owner-native/build-package.py candidate/dist/dj-setlist-explorer.html candidate/node_modules "$RUNNER_TEMP/c11-public-pilot" "$RUNNER_TEMP/c11-owner-package" "$RUNNER_TEMP/C11_Owner_Workflow_Synthetic.zip"
+          echo "b0a09a6989fbd149d32eacf43ee0dffe38821d318ae1033d2c700f94b9fc9f10  $RUNNER_TEMP/c11-owner-package/MANIFEST-SHA256.txt" | shasum -a 256 -c
+      - name: Download, expand and provision the synthetic native bookmark
+        run: python3 c11-owner-native-followup/native-route.py "$RUNNER_TEMP/C11_Owner_Workflow_Synthetic.zip" "$(command -v node)"
