@@ -33,7 +33,9 @@ function swapMetric(t,slot){
  if(['tech','house','groovy','bass'].includes(tagType(t)))score+=7;else if(tagType(t)==='other')score-=28;
  let hits=0,total=0;
  for(const neighbor of [prev,next])if(neighbor){total++;const keyGood=match(neighbor.key,t.key);if(keyGood){score+=38;hits++;}else score-=camel(t.key)&&camel(neighbor.key)?16:4;
-   const delta=Math.abs(neighbor.bpm-t.bpm);score-=Math.max(0,delta-1)*6;
+   // Every eligible candidate at this slot has the same missing neighbors.
+   const delta=tempoDelta(neighbor,t);
+   if(delta!==null)score-=Math.max(0,Math.abs(delta)-1)*6;
  }
  const artist=(t.artist||'').split(/[,/&]/)[0].toLowerCase().trim();
  if(artist.length>4&&[prev,next].some(n=>n&&n.artist.toLowerCase().includes(artist)))score-=10;

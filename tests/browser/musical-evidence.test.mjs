@@ -333,3 +333,53 @@ test('WA-INS-08 portable reopen preserves all-unknown tempos, exact order and ra
   assert.deepEqual(undone.rowEvidence.map(row=>row.energy),[null,null,null]);
   assert.equal(undone.legacySpan,'Unknown BPM');
 });
+
+test('Add and Swap score known tempo gaps and keep unknown edges unmeasured',async t=>{
+ const context=await open(t),{page}=context;
+ const initial=tracks(4,{4:{Artist:'Synthetic Alternate Artist',Name:'Synthetic Alternative Four'}});
+ // Build only the first three into the active set, then add the fourth to the same catalog.
+ await importXML(page,'initial.xml',initial.slice(0,3),'new');
+ await explicitOrder(page);
+ const read=()=>page.evaluate(()=>{
+   const track=library.find(row=>String(row.id)==='4');
+   const swap=swapMetric(track,0);
+   const add=placeAnalysis(track,1);
+   return {ids:playlist.map(row=>String(row.id)), tempo:playlist[1].bpm, add, swap,
+     placementOrder:getPlacementChoices(track).map(p=>[p.index,p.unknownTempo]),swapReason:swapReason(track,0,swap)};
+ });
+ await importXML(page,'known.xml',initial,'update');
+ const known=await read();
+ await importXML(page,'gap.xml',initial.map((row,i)=>i===1?{...row,AverageBpm:136}:row),'update');
+ const gap=await read();
+ await importXML(page,'missing.xml',initial.map((row,i)=>i===1?{...row,AverageBpm:undefined}:row),'update');
+ const missing=await read();
+ assert.deepEqual(known.ids,['1','2','3']);
+ assert.deepEqual(missing.ids,known.ids);
+ assert.equal(missing.tempo,0);
+ assert.match(missing.add.details,/BPM gaps: 0 \/ unknown/);
+ assert.match(missing.swapReason,/BPM change unknown into next/);
+ assert.equal(known.add.score-missing.add.score,0);
+ assert.equal(known.swap.score-missing.swap.score,0);
+ assert.equal(known.add.score-gap.add.score,72);
+ assert.equal(known.swap.score-gap.swap.score,54);
+ assert.deepEqual(gap.ids,known.ids);
+ assert.deepEqual(missing.placementOrder.map(([,unknown])=>unknown),[0,0,1,1]);
+ assert.ok(missing.placementOrder.some(([index])=>index===1),'uncertain placement remains available');
+ await nav(page,'editor');
+ await page.locator('#editorAdd').click();
+ await page.locator('#findTrack').fill('Synthetic Alternative Four');
+ await page.locator('[data-add-track="4"]').first().click();
+ await page.locator('#addPosition').selectOption('1');
+ const addText=await page.locator('#addPlacementReason').innerText();
+ assert.match(addText,/BPM gaps: 0 \/ unknown/);
+ await page.locator('#closeAdd').click();
+ await close(page,'editorLibraryDialog');
+ await page.locator('[data-studio-select="1"]').click();
+ await page.locator('#editorSwap').click();
+ const swapContext=await page.locator('#swapContext').innerText();
+ assert.match(swapContext,/Unknown BPM/);
+ const swapText=await page.locator('.swap-choice', {hasText:'Synthetic Alternative Four'}).locator('.swap-reason').innerText();
+ assert.match(swapText,/BPM change unknown into next/);
+ assert.deepEqual(await order(page),known.ids);
+ await record('add-swap-tempo', {known,gap,missing,addText,swapContext,swapText}, context);
+});
