@@ -1,0 +1,20 @@
+name: C11 targeted Safari file-origin playback
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-safari-file-audio/**', '.github/workflows/c11-safari-file-audio.yml']
+permissions:
+  contents: read
+jobs:
+  safari-file:
+    runs-on: macos-15-intel
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 c11-targeted-native/build.py
+          echo "dad5c20f7b8b442c65e128c4203a6b028767602aa403879814e81a8f4c5cf0a7  c11-targeted-native/dist/C11_Local_Listening_Review.html" | shasum -a 256 -c
+          python3 c11-targeted-native/tests/fixtures.py c11-targeted-native/tests/production-pilot --production
+          python3 c11-safari-file-audio/safari-file-audio.py c11-targeted-native/dist/C11_Local_Listening_Review.html c11-targeted-native/tests/production-pilot
