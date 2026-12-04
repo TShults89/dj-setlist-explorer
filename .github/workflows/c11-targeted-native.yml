@@ -1,0 +1,62 @@
+name: C11 targeted evaluator and browser distribution
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-targeted-native/**', '.github/workflows/c11-targeted-native.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d05c23354c97c3a0d052a696cc644a59b60f3a2
+          fetch-depth: 0
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Build the frozen artifacts from reviewed sources
+        run: |
+          sw_vers
+          uname -sm
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 5bb0aa4b4801361e51545b0f3b7c8f874f4f2e6c
+          (cd candidate && npm ci --ignore-scripts && npm run build)
+          git -C candidate worktree add --detach "$RUNNER_TEMP/c11-c10" dc9ffa931cf0cae10a90bc1ab150a7d205c1a9f0
+          (cd "$RUNNER_TEMP/c11-c10" && npm run build)
+          echo "4364f65382d77da5f6861e55d1dd8b92fedf5b1617cb7838fd40947b79cb698c  candidate/dist/dj-setlist-explorer.html" | shasum -a 256 -c
+          python3 c11-targeted-native/build.py
+          echo "dad5c20f7b8b442c65e128c4203a6b028767602aa403879814e81a8f4c5cf0a7  c11-targeted-native/dist/C11_Local_Listening_Review.html" | shasum -a 256 -c
+          python3 c11-targeted-native/tests/fixtures.py c11-targeted-native/tests/pilot
+          python3 c11-targeted-native/tests/fixtures.py c11-targeted-native/tests/production-pilot --production
+      - name: Download and launch the checksummed synthetic browser package
+        run: |
+          mkdir -p "$RUNNER_TEMP/c11-browser-download"
+          package="$RUNNER_TEMP/c11-browser-download/C11_Browser_Reviewer_Rehearsal.zip"
+          python3 c11-targeted-native/native/build-browser-package.py candidate/dist/dj-setlist-explorer.html candidate/node_modules "$package"
+          echo "7a792c75d5cc96b1dd4c14ff2ed2e48b499d8aee1f06e623ac2b5d89a81ba2f8  $package" | shasum -a 256 -c
+          python3 c11-targeted-native/native/native-download.py "$package" "$(command -v node)"
+      - name: Run native authentic adapter and evaluator checks
+        if: ${{ !cancelled() }}
+        run: |
+          export C11_PLAYWRIGHT_CHECKOUT="$PWD/candidate"
+          export C11_C10_HTML="$RUNNER_TEMP/c11-c10/dist/dj-setlist-explorer.html"
+          export C11_PRODUCTION_ARTIFACT="$PWD/candidate/dist/dj-setlist-explorer.html"
+          export C11_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          node --test --test-concurrency=1 c11-targeted-native/tests/*.test.cjs
+      - name: Exercise exact Safari playback and persisted response recovery
+        if: ${{ !cancelled() && matrix.runner == 'macos-15' }}
+        run: |
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+          python3 c11-targeted-native/native/safari-probe.py c11-targeted-native
