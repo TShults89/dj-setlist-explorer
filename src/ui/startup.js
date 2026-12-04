@@ -12,4 +12,4 @@ async function startApplication(){
  if(typeof initializePortableStatus==='function')initializePortableStatus(!!payload?.session);
  document.body.dataset.sessionReady='true';
 }
-startApplication();
+if(!initializeMusicalEvidenceObserver())startApplication();

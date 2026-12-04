@@ -90,7 +90,7 @@ function initializeContextualEditor(root,returnToEditor){
   summary.textContent=playlist.length+' tracks · '+cfg.duration+' min · '+(Array.isArray(cfg.manualOrder)?'Manual order':'Automatic order');
   if(track){
    el('editorSelectedTitle').textContent='#'+(index+1)+' · '+track.title;
-   el('editorSelectedFacts').textContent=(track.artist||'Artist not provided')+' · '+track.bpm+' BPM · '+(camel(track.key)||track.key||'Unknown key');
+   el('editorSelectedFacts').textContent=(track.artist||'Artist not provided')+' · '+tempoLabel(track)+' · '+(camel(track.key)||'Unknown key');
   }
   for(const button of root.querySelectorAll('[data-editor-command]')){
    const command=el(button.dataset.editorCommand);
