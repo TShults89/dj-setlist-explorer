@@ -1,0 +1,20 @@
+name: C11 Safari graphical picker probe
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-safari-ax/**']
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read native Safari file origin and attempt picker using existing accessibility permissions
+        run: |
+          python3 c11-production-native/build.py
+          echo '4a95e2cd29f2d353b81569fb5f05dc0dc2a7bf86d1aed18d6c77e81e2317e6d4  c11-production-native/dist/C11_Local_Listening_Review.html' | shasum -a 256 -c
+          python3 c11-safari-ax/safari-accessibility.py c11-production-native/dist/C11_Local_Listening_Review.html
