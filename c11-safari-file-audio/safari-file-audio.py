@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 utility, fixtures=map(lambda p:Path(p).resolve(),sys.argv[1:])
@@ -58,8 +59,18 @@ def choose(label,target):
 
 proof={}
 try:
-    proof["open"]=command("open","-a","Safari",str(utility))
-    proof["ready"]=wait_text("Ready for local preparation.")
+    with TemporaryDirectory(prefix="c11-safari-startup-") as scratch:
+        warmup=Path(scratch,"browser-warmup.html")
+        warmup.write_text("<!doctype html><title>C11 Safari warmup</title><p>C11 Safari warmup</p>")
+        proof["warmupOpen"]=command("open","-a","Safari",str(warmup))
+        proof["frontmost"]=ax("set frontmost to true")
+        proof["warmup"]=wait_text("C11 Safari warmup",8)
+        proof["open"]=command("open","-a","Safari",str(utility))
+        proof["ready"]=wait_text("Ready for local preparation.",12)
+        if not proof["ready"]["matched"]:
+            proof["initialReady"]=proof["ready"]
+            proof["reloadUtility"]=ax('keystroke "r" using command down')
+            proof["ready"]=wait_text("Ready for local preparation.",12)
     if not proof["ready"]["matched"]:
         raise RuntimeError("Exact utility never reached file-origin setup.")
     proof["xml"]=choose("no file selected",fixtures/"Synthetic Collection.xml")
