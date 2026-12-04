@@ -29,9 +29,9 @@ report['exactOpen'] = run('open', '-a', 'Safari', str(Path(sys.argv[1]).resolve(
 time.sleep(3)
 title = ['return name of front window']
 report['exactTitle'] = front(title)
-walk = '''set items to entire contents of front window
+walk = '''set elementList to entire contents of front window
 set descriptions to {}
-repeat with obj in items
+repeat with obj in elementList
   try
     set end of descriptions to (role of obj as text) & "|" & (description of obj as text) & "|" & (name of obj as text) & "|" & (value of obj as text)
   on error
@@ -50,13 +50,13 @@ with TemporaryDirectory(prefix='c11-native-safari-') as directory:
     page = Path(directory, 'C11 native picker.html')
     page.write_text('''<!doctype html><meta charset="utf-8"><title>C11 picker waiting</title>
     <label>Generated folder <input id="c11Folder" type="file" webkitdirectory multiple></label>
-    <script>const picker=document.getElementById('c11Folder');picker.addEventListener('change',()=>{
+    <script>const picker=document.getElementById('c11Folder');picker.focus();picker.addEventListener('change',()=>{
     document.title='C11 picked '+picker.files.length+' '+Array.from(picker.files).map(f=>f.webkitRelativePath).sort().join(',');});</script>''')
     report['probeOpen'] = run('open', '-a', 'Safari', str(page))
     time.sleep(2)
     report['probeTree'] = front([walk], 16)
-    click = '''set items to entire contents of front window
-    repeat with obj in items
+    click = '''set elementList to entire contents of front window
+    repeat with obj in elementList
       try
         if role of obj is "AXButton" then
           set raw to (name of obj as text) & "|" & (description of obj as text)
@@ -70,6 +70,9 @@ with TemporaryDirectory(prefix='c11-native-safari-') as directory:
     return "No accessible directory input button"'''
     report['pickerClick'] = front([click], 16)
     report['pickerSheet'] = front(['return count sheets of front window'])
+    if report['pickerSheet'].get('stdout') == '0':
+        report['keyboardClick'] = front(['set frontmost to true', 'key code 49'])
+        report['pickerSheet'] = front(['return count sheets of front window'])
     if report['pickerSheet'].get('stdout') == '1':
         report['enterFolder'] = front(['keystroke "g" using {command down, shift down}', 'delay 0.5',
             'keystroke ' + json.dumps(str(folder)), 'key code 36', 'delay 1', 'key code 36'])
