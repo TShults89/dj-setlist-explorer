@@ -55,8 +55,8 @@ repeat with obj in elementList
     if role of obj is "AXButton" and name of obj is "no files selected" then set end of matchingButtons to obj
   end try
 end repeat
-if (count of matchingButtons) is not 2 then return "Expected XML and directory controls; got " & (count matchingButtons)
-click item 2 of matchingButtons
+if (count of matchingButtons) is not 1 then return "Expected one plural directory control; got " & (count matchingButtons)
+click item 1 of matchingButtons
 return "Activated directory control through Accessibility"
 """
 with TemporaryDirectory(prefix='c11-exact-safari-') as directory:
