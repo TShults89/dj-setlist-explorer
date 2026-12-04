@@ -1,0 +1,47 @@
+name: C11 Intel and Safari readiness
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['c11-readiness-native/**', '.github/workflows/c11-readiness-native.yml']
+permissions:
+  contents: read
+jobs:
+  intel-validation:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4776a7d18c571d12f76db7c9cfa9871536cf604f
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Reconstruct and compare preserved bundle
+        run: |
+          sw_vers
+          uname -sm
+          test "$(uname -m)" = x86_64
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 88e8e0ed45053dfb490c721b4555d2ebf8433c63
+          mkdir -p "$RUNNER_TEMP/c11-vendor"
+          for architecture in arm64 x64; do
+            curl --fail --silent --show-error --location --max-time 120 "https://nodejs.org/dist/v22.23.5/node-v22.23.5-darwin-$architecture.tar.gz" -o "$RUNNER_TEMP/c11-vendor/node-v22.23.5-darwin-$architecture.tar.gz"
+          done
+          base64 -D < c11-readiness-native/launcher.gz.b64 | gzip -dc > "$RUNNER_TEMP/C11Launch"
+          echo "3a932b6b9c9e42fc2cb1b0ac5a60a1d19c59189f734edc449819161f22236b0e  $RUNNER_TEMP/C11Launch" | shasum -a 256 -c
+          (cd candidate && npm ci --ignore-scripts && npm run build)
+          echo '8716ea1634566531b2c765056cea9f7aacf5fd9463096eb3ffed527a713b9384  candidate/dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          python3 c11-production-native/build.py
+          echo '4a95e2cd29f2d353b81569fb5f05dc0dc2a7bf86d1aed18d6c77e81e2317e6d4  c11-production-native/dist/C11_Local_Listening_Review.html' | shasum -a 256 -c
+          python3 c11-production-native/tests/fixtures.py c11-production-native/tests/production-pilot --production
+          cp c11-launch-native/C11ListeningReview c11-launch-native/build-bundle.py c11-production-native/mac/
+          python3 c11-production-native/mac/build-bundle.py --candidate candidate/dist/dj-setlist-explorer.html --modules candidate/node_modules --vendor "$RUNNER_TEMP/c11-vendor" --output "$RUNNER_TEMP/c11-app" --launcher "$RUNNER_TEMP/C11Launch" --zip "$RUNNER_TEMP/C11_Mac_Review_Launch.zip"
+          fingerprint="$(python3 c11-readiness-native/bundle-fingerprint.py "$RUNNER_TEMP/C11_Mac_Review_Launch.zip")"
+          echo "$fingerprint"
+          test "$fingerprint" = "c688cac9057ed762bb0803950058f4c8705b299fd27a9c5b99a8f073dcf2950f 247"
+      - name: Observe Intel launch, Safari and Gatekeeper using generated files
+        run: python3 c11-readiness-native/macos-readiness.py "$RUNNER_TEMP/C11_Mac_Review_Launch.zip" "$RUNNER_TEMP/c11-app/C11 Listening Review.app"
