@@ -41,48 +41,35 @@ repeat with obj in elementList
   end try
 end repeat
 return descriptions'''
-report['exactTree'] = front([walk], 21)
-with TemporaryDirectory(prefix='c11-native-safari-') as directory:
+report['exactTrees'] = []
+for _ in range(8):
+    tree = front([walk], 12)
+    report['exactTrees'].append(tree)
+    if 'Local music folder' in tree.get('stdout',''):
+        break
+    time.sleep(1)
+click = """set elementList to entire contents of front window
+set matchingButtons to {}
+repeat with obj in elementList
+  try
+    if role of obj is "AXButton" and name of obj is "no files selected" then set end of matchingButtons to obj
+  end try
+end repeat
+if (count of matchingButtons) is not 2 then return "Expected XML and directory controls; got " & (count matchingButtons)
+click item 2 of matchingButtons
+return "Activated directory control through Accessibility"
+"""
+with TemporaryDirectory(prefix='c11-exact-safari-') as directory:
     folder = Path(directory, 'Generated')
     folder.mkdir()
-    (folder/'first.wav').write_bytes(b'RIFF test fixture one')
-    (folder/'second.wav').write_bytes(b'RIFF test fixture two')
-    page = Path(directory, 'C11 native picker.html')
-    page.write_text('''<!doctype html><meta charset="utf-8"><title>C11 picker waiting</title>
-    <label>Generated folder <input id="c11Folder" type="file" webkitdirectory multiple></label>
-    <script>const picker=document.getElementById('c11Folder');picker.focus();picker.addEventListener('change',()=>{
-    document.title='C11 picked '+picker.files.length+' '+Array.from(picker.files).map(f=>f.webkitRelativePath).sort().join(',');});</script>''')
-    report['probeOpen'] = run('open', '-a', 'Safari', str(page))
-    time.sleep(2)
-    report['probeTree'] = front([walk], 16)
-    click = '''set elementList to entire contents of front window
-    repeat with obj in elementList
-      try
-        if role of obj is "AXButton" then
-          set raw to (name of obj as text) & "|" & (description of obj as text)
-          if raw contains "Choose File" or raw contains "Generated folder" then
-            click obj
-            return raw
-          end if
-        end if
-      end try
-    end repeat
-    return "No accessible directory input button"'''
-    report['pickerClick'] = front([click], 16)
-    report['pickerSheet'] = front(['return count sheets of front window'])
-    if report['pickerSheet'].get('stdout') == '0':
-        report['keyboardClick'] = front(['set frontmost to true', 'key code 49'])
-        report['pickerSheet'] = front(['return count sheets of front window'])
-    if report['pickerSheet'].get('stdout') == '1':
-        report['enterFolder'] = front(['keystroke "g" using {command down, shift down}', 'delay 0.5',
+    for name in ('first.wav', 'second.wav'):
+        (folder/name).write_bytes(b'RIFF generated file-picker placeholder')
+    report['actualPickerClick'] = front([click], 14)
+    report['actualPickerSheet'] = front(['return count sheets of front window'])
+    if report['actualPickerSheet'].get('stdout') == '1':
+        report['actualPickerSelection'] = front(['keystroke "g" using {command down, shift down}', 'delay 0.5',
             'keystroke ' + json.dumps(str(folder)), 'key code 36', 'delay 1', 'key code 36'])
-        for _ in range(4):
-            time.sleep(1)
-            report['pickerTitle'] = front(title)
-            if re.search(r'C11 picked 2 .*Generated/first.wav.*Generated/second.wav', report['pickerTitle'].get('stdout','')):
-                break
-        report['pickerVerified'] = bool(re.search(r'C11 picked 2 .*Generated/first.wav.*Generated/second.wav',
-                                                    report.get('pickerTitle',{}).get('stdout','')))
-    else:
-        report['pickerVerified'] = False
+        time.sleep(2)
+        report['actualPickerAfter'] = front([walk], 14)
+        report['actualPickerVerified'] = bool(re.search(r'2 files',report['actualPickerAfter'].get('stdout',''),re.I))
 print('C11_SAFARI_AX', json.dumps(report), flush=True)
