@@ -32,6 +32,7 @@ jobs:
           test "$(git -C c11-owner/package rev-parse HEAD^{tree})" = 5bb0aa4b4801361e51545b0f3b7c8f874f4f2e6c
           (cd c11-owner/package && npm ci --ignore-scripts)
           mkdir -p c11-owner/package/src
+          printf '%s\n' '{"type":"commonjs"}' > c11-owner/package/src/package.json
           cp c11-owner-native/evaluator/src/{logic.js,evidence-inputs.js,adapter.cjs} c11-owner/package/src/
           node -e 'const fs=require("fs"), r=require("./c11-split-native/local/synthetic/receipt.json"); const h=require("crypto").createHash("sha256").update(fs.readFileSync("c11-split-native/local/synthetic/C11_Offline_Listening.html")).digest("hex"); if(h!==r.artifactSha256) process.exit(1); console.log(h)'
       - name: Open exact generated standalone HTML in native Chrome and run the complete split route
