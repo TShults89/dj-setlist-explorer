@@ -1,0 +1,514 @@
+{
+  "schema": 2,
+  "rubric": "C11-Rev2",
+  "synthetic": true,
+  "context": "House / Tech House set planning",
+  "referenceBrief": "Fictional Producer B",
+  "collectionSha256": "34330a84d327c8ecbd2e2d1f6bcf4191b36fcd33be1d638e8934eafcf0d0d3c0",
+  "round": 1,
+  "references": [
+    {
+      "caseId": "reference-01",
+      "trackId": "00017",
+      "title": "Synthetic C11 Track 17",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 133,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "901e8b22b2f17594fa93bfc9ef720d69e07d0344cade12d46f63fe30015e6365",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 17"
+      },
+      "role": "reference"
+    },
+    {
+      "caseId": "reference-02",
+      "trackId": "00014",
+      "title": "Synthetic C11 Track 14",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 130,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "5a015e1beda8db76d55f1834eb4aaf8cbd84818798099c5afddbb8b6cb8dfd01",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 14"
+      },
+      "role": "reference"
+    }
+  ],
+  "rows": [
+    {
+      "caseId": "heldOut-07",
+      "trackId": "00006",
+      "title": "Synthetic C11 Track 06",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": null,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": false,
+        "fit": false
+      },
+      "sourceSha256": "3a6b65a32c197023e407322049ab532d8db5d2ee1576c736d3cd4af509dc3b6f",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 6"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-08",
+      "trackId": "00019",
+      "title": "Synthetic C11 Track 19",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": null,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": false,
+        "fit": false
+      },
+      "sourceSha256": "373162bfe06bbc56285dd7aafe6e7dc051d9ceee09dfc04a8c6c88c5c75d8c25",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 19"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-09",
+      "trackId": "00002",
+      "title": "Synthetic C11 Track 02",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 118,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "c75f6eda55bf8f8b8b4e6ddc88d95980314f2ae6a80f6eb6cf699e3dc98733cf",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 2"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-10",
+      "trackId": "00011",
+      "title": "Synthetic C11 Track 11",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 127,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "33ef16f35d5943e90ba154780df67b3c275b1c281bf4c71ea16a108e640f807f",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 11"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-11",
+      "trackId": "00005",
+      "title": "Synthetic C11 Track 05",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 121,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "c3c14dd9cc55551abcdbab1754aa7b436b27074a9e85f6fafc79143e4256ddc7",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 5"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-12",
+      "trackId": "00015",
+      "title": "Synthetic C11 Track 15",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 131,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "a5aae85cafbbd21200e87d45a1c51a2f6d4e7e8db74ed812acb0f05f572a1d2e",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 15"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-13",
+      "trackId": "00004",
+      "title": "Synthetic C11 Track 04",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 120,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "81dce22c5366121b6809a9fcd8ef4cb11330bcfcbef0e33edae63d9f16bdf8ef",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 4"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-14",
+      "trackId": "00038",
+      "title": "Synthetic C11 Track 38",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 132,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "0e1d7d9d39b0452eaeea9742c4bf729d84fd8c36dcce61ccea294549d931349d",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 38"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-15",
+      "trackId": "00007",
+      "title": "Synthetic C11 Track 07",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 123,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "bcbbaf3c3a251ca15a0858cd65146786706cad9566c036207507b66209642176",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 7"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-16",
+      "trackId": "00029",
+      "title": "Synthetic C11 Track 29",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 123,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "ed411d89053b914bbbeafb9ba06bba68b4d7d5491588068a861fba8496ccdac7",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 29"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-17",
+      "trackId": "00009",
+      "title": "Synthetic C11 Track 09",
+      "artist": "Fictional Producer A",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 125,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "9f3608b3979a3f9def967d9cb6f55638cb793f365bdb8860bad2740d850c0a20",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 9"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "heldOut-18",
+      "trackId": "00028",
+      "title": "Synthetic C11 Track 28",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 122,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "f6a2f63e35e1a43ce89a72dcf9236d5054b4b8820d36dbae7acac6fc6234002a",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 28"
+      },
+      "role": "heldOut"
+    },
+    {
+      "caseId": "supplement-31",
+      "trackId": "00036",
+      "title": "Synthetic C11 Track 36",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 130,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "9a10ac814677df6904f00784ddf8eab606baacbf56c252e6937c2c7eecc6390c",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 36"
+      },
+      "role": "supplement"
+    },
+    {
+      "caseId": "supplement-32",
+      "trackId": "00020",
+      "title": "Synthetic C11 Track 20",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 136,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "81a1aff6baaec747280e9339aee58127b148bbc70814e1502a58a4dc53e9d8e0",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 20"
+      },
+      "role": "supplement"
+    },
+    {
+      "caseId": "supplement-33",
+      "trackId": "00044",
+      "title": "Synthetic C11 Track 44",
+      "artist": "Fictional Producer B",
+      "genre": "House",
+      "label": "",
+      "bpm": 116,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "8cfc0f45431ff40d7dfb580009ba456ec89a4909ad2e3c68b670d5bd9a26387c",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 44"
+      },
+      "role": "supplement"
+    },
+    {
+      "caseId": "supplement-34",
+      "trackId": "00037",
+      "title": "Synthetic C11 Track 37",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 131,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "0105927bdcb676f11b417b49ef97e4b16c3eca79ef0e80c0f39ba07a3b905275",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 37"
+      },
+      "role": "supplement"
+    },
+    {
+      "caseId": "supplement-35",
+      "trackId": "00027",
+      "title": "Synthetic C11 Track 27",
+      "artist": "Fictional Producer B",
+      "genre": "Tech House",
+      "label": "",
+      "bpm": 121,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "6a35be41dbb0f8dd3ab6bf6008eb5c2efd3733a9c016614da038b5e6007acc47",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 27"
+      },
+      "role": "supplement"
+    },
+    {
+      "caseId": "supplement-36",
+      "trackId": "00047",
+      "title": "Synthetic C11 Track 47",
+      "artist": "Fictional Producer B",
+      "genre": "House",
+      "label": "",
+      "bpm": 119,
+      "key": "8A",
+      "mix": "",
+      "remixer": "",
+      "duration": 108,
+      "inputs": {
+        "energy": true,
+        "fit": true
+      },
+      "sourceSha256": "0505b2301f889174b28db2c7fa7641c8f6fa0f0014b3aef3d2316cb7a8e92d53",
+      "version": {
+        "state": "verified",
+        "method": "rights-cleared release asset",
+        "evidence": "Deterministic 108-second tonal fixture · https://fixture.invalid/authorized-rehearsal · Generated original-file proof",
+        "recordingId": "Generated recording 47"
+      },
+      "role": "supplement"
+    }
+  ],
+  "digest": "3a23d8767c5d40448016ad619710aaebaebb917a9c571fbef48e1465fc0f5f56"
+}

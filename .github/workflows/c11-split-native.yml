@@ -1,0 +1,40 @@
+name: C11 split offline file-origin rehearsal on native Chrome
+on:
+  push:
+    branches: [c11-validation-native-pilot]
+    paths: ['.github/workflows/c11-split-native.yml','c11-split-native/**']
+permissions:
+  contents: read
+jobs:
+  exact-offline-generated:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d05c23354c97c3a0d052a696cc644a59b60f3a2
+          path: c11-owner/package
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - name: Install the reviewer test harness and verify the frozen candidate
+        run: |
+          sw_vers
+          uname -m
+          test "$(git -C c11-owner/package rev-parse HEAD^{tree})" = 5bb0aa4b4801361e51545b0f3b7c8f874f4f2e6c
+          (cd c11-owner/package && npm ci --ignore-scripts)
+          mkdir -p c11-owner/package/src
+          cp c11-owner-native/evaluator/src/{logic.js,evidence-inputs.js,adapter.cjs} c11-owner/package/src/
+          node -e 'const fs=require("fs"), r=require("./c11-split-native/local/synthetic/receipt.json"); const h=require("crypto").createHash("sha256").update(fs.readFileSync("c11-split-native/local/synthetic/C11_Offline_Listening.html")).digest("hex"); if(h!==r.artifactSha256) process.exit(1); console.log(h)'
+      - name: Open exact generated standalone HTML in native Chrome and run the complete split route
+        env:
+          C11_CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: node --test --test-reporter=spec c11-split-native/tests/offline.test.cjs

@@ -1,0 +1,36 @@
+{
+  "scope": "synthetic",
+  "candidateSha256": "4364f65382d77da5f6861e55d1dd8b92fedf5b1617cb7838fd40947b79cb698c",
+  "evidenceVersion": "C11 metadata evidence v1",
+  "cohortCommitment": "bde2512d4df10cd9f77d15b66b217ef4b5a21b6ba66ad476e0fc1e261c30eb6e",
+  "manifestSha256": "3a23d8767c5d40448016ad619710aaebaebb917a9c571fbef48e1465fc0f5f56",
+  "planCommitment": "d686fca64fb354a8f5af0c00e313ca1ed2c8b836142ed106b46f6989c7651a76",
+  "artifactSha256": "351f8813c6cb5a5da8c7ccd08d9da10290b8fcdf73413488af29ac032cdd85c2",
+  "candidateReleaseSha256": "224be65d33a4555344fb14e94a420f6481830ba08ed5fe64d5597e13463e1fc7",
+  "capture": {
+    "method": "isolated rendered DOM v1",
+    "transcriptSha256": "0d31bc890f927fbd46bd0eda01733b8cc1497022654ccc5c65a6a94f4f2afbec",
+    "loadedSha256": "4364f65382d77da5f6861e55d1dd8b92fedf5b1617cb7838fd40947b79cb698c",
+    "zeroOutbound": true
+  },
+  "profileReferenceIds": [
+    "reference-01",
+    "reference-02"
+  ],
+  "observedCases": 18,
+  "personalRatingChecks": [
+    true,
+    true
+  ],
+  "wordingIndependentlyReviewed": 0,
+  "roles": {
+    "reference": 2,
+    "development": 4,
+    "heldOut": 12,
+    "reserve": 12,
+    "supplement": 6,
+    "reserveSupplement": 6
+  },
+  "reserveInArtifact": false,
+  "ownerLabelsInCapture": false
+}
