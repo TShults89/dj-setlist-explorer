@@ -24,12 +24,14 @@ test('C12 exact XML and Suggested Swap expose explicit Explore candidates withou
  await page.locator('.application-nav [data-application-screen="home"]').click();
  await page.locator('[data-home-task="homeImportDialog"]').click();
  await page.locator('#xmlImportMode').selectOption('new');
- const genres=['Tech House','Tech House','Tech House','Techno','Trance','Drum & Bass','Trance / Rock'];
+ const genres=['Tech House','Tech House','Tech House','Techno','Trance','Drum & Bass','Trance / Rock','Country','Country','Country',''];
  const tracks=replacementCatalog().slice(0,genres.length).map((track,i)=>({
   ...track,id:String(i+1),genre:genres[i],title:'Synthetic Explore case '+i,bpm:126,
  }));
+ const xml=toXml(tracks).replace('TrackID="9"','TrackID="9" Remixer="Fictional Remixer" Mix="Tech House Mix"')
+  .replace('TrackID="10"','TrackID="10" Remixer="Fictional Remixer" Mix="Extended Remix"');
  await page.locator('#newXmlFile').setInputFiles({
-  name:'synthetic-c12-explicit.xml',mimeType:'text/xml',buffer:Buffer.from(toXml(tracks)),
+  name:'synthetic-c12-explicit.xml',mimeType:'text/xml',buffer:Buffer.from(xml),
  });
  await page.waitForFunction(()=>!importBusy&&libraryInfo.name==='synthetic-c12-explicit.xml');
  await page.locator('#homeImportDialog [data-editor-close]').click();
@@ -40,7 +42,13 @@ test('C12 exact XML and Suggested Swap expose explicit Explore candidates withou
  await page.locator('[data-studio-select="2"]').click();
  await page.locator('#editorSwap').click();
  const options=await page.locator('#swapResults [data-use-track]').evaluateAll(nodes=>nodes.map(node=>node.dataset.useTrack).sort());
- assert.deepEqual(options,['4','5','6']);
+ assert.deepEqual(options,['11','4','5','6','9']);
+ assert.deepEqual(await page.evaluate(()=>Array.from(lastPool,t=>t.id).sort()),['1','11','2','3','4','5','6','9']);
+ await page.locator('[data-swap-tab="manual"]').click();
+ await page.locator('#findTrack').fill('Synthetic Explore case 6');
+ const ambiguous=page.locator('#catalogue [data-discovery-id="7"]');
+ assert.match(await ambiguous.innerText(),/Genre uncertain/);
+ assert.equal(await ambiguous.locator('[data-discover-action="swap"]').isEnabled(),true);
  assert.equal(await snapshot(),before);
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);

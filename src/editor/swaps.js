@@ -54,32 +54,26 @@ function swapReason(t,slot,metric){
 function rankedReplacementCandidates(slot,include=()=>true,limit=12,cycle='swap'){
  if(!Number.isInteger(slot)||!playlist[slot])return [];
  const families=new Set(),ids=new Set();
- return filterRecommendationPool(cycle).filter(t=>!swapEligibility(t,slot)&&include(t))
+ return filterRecommendationPool(cycle).filter(t=>!swapEligibility(t,slot)&&suggestedSwapGenreAllowed(t)&&include(t))
   .map(track=>({track,metric:swapMetric(track,slot)}))
   .sort((a,b)=>b.metric.score-a.metric.score)
   .filter(({track})=>{const family=recordingKey(track),id=String(track.id);if(families.has(family)||ids.has(id))return false;families.add(family);ids.add(id);return true;})
   .slice(0,limit);
-}
-function suggestedSwapGenreAllowed(track){
- if(['tech','house','groovy','bass','unknown'].includes(tagType(track)))return true;
- // Explore already admits these explicit tags in its generation pool. Keep
- // legacy filters, mixed tags, and the broader taxonomy on their current policy.
- return cfg.style==='explore'&&cfg.allGenres&&
-  /^(techno|trance|drum (?:&|and) bass)$/i.test(track.genre.trim());
 }
 function showSwapOptions(){
  if(swapSlot===null||!playlist[swapSlot])return;
  const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim();
  let candidates;
  if(swapTab==='suggested'){
-  candidates=rankedReplacementCandidates(swapSlot,suggestedSwapGenreAllowed).map(({track:t,metric})=>({t,metric}));
+  candidates=rankedReplacementCandidates(swapSlot).map(({track:t,metric})=>({t,metric}));
  }else{
   if(!query){results.innerHTML='<div class="swap-empty">Search by song or artist to browse all '+library.length.toLocaleString()+' Rekordbox entries.</div>';return;}
   candidates=searchLibraryTracks(query,{metadata:true}).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));
  }
  results.innerHTML=candidates.length?candidates.map(({t,metric})=>{
   const reason=swapReason(t,swapSlot,metric),disabled=swapEligibility(t,swapSlot);
-  const label=disabled?disabled:reason;
+  const genre=swapTab==='manual'&&genreClassification(t).state==='ambiguous'?' · Genre uncertain':'';
+  const label=disabled||reason+genre;
   return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div>${swapTab==='suggested'?exclusionActions(t,'swap'):''}</div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
  }).join(''):'<div class="swap-empty">No matching alternatives. Try another artist or title.</div>';
 }

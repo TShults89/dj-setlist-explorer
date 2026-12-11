@@ -31,26 +31,26 @@ test('Explore Suggested Swap exposes explicit supported-tempo electronic tags',(
  assert.equal(a.run('JSON.stringify(payloadFromSession())'),snapshot);
 });
 
-test('House, DJ-led and the saved narrow filter retain their option scope',()=>{
+test('House remains narrow, DJ-led follows electronic eligibility and the saved narrow filter remains effective',()=>{
  const a=setup(cases.filter(c=>['10','11','12','13','14','17'].includes(c.id)));
  for(const [settings,expected] of [
   ['cfg.style="blend"',['10']],
-  ['cfg.style="auto"',['10','14']],
-  ['cfg.style="explore";cfg.allGenres=false',['10','14']],
+  ['cfg.style="auto"',['10','11','12','13','14']],
+  ['cfg.style="explore";cfg.allGenres=false',['10']],
  ]){
   a.run(settings);
   assert.deepEqual([...options(a)].sort(),expected);
  }
 });
 
-test('Preflight records both existing projections and the Country fallback without changing generation',()=>{
+test('Canonical eligibility rejects explicit outside and ambiguous tags while keeping both scoring projections',()=>{
  const a=setup();
  assert.deepEqual(asJSON(a.run('library.slice(3).map(t=>[t.id,tagType(t),genreFamily(t)])')),
   cases.map(c=>[c.id,c.legacy,c.family]));
  const eligible=asJSON(a.run('filterPool().map(t=>t.id)'));
- assert.ok(eligible.includes('15'),'baseline witness: explicit Country currently reaches the unknown fallback');
+ assert.ok(!eligible.includes('15'),'explicit Country cannot enter via the unknown fallback');
  assert.ok(!eligible.includes('16'),'known outside control');
- assert.ok(eligible.includes('17'),'ambiguous hybrid needs a policy decision');
+ assert.ok(!eligible.includes('17'),'ambiguous hybrid remains outside automatic suggestions');
 });
 
 test('Explore suggestions retain exclusions, dedupe, protected slots and manual lookup',()=>{
@@ -63,7 +63,7 @@ test('Explore suggestions retain exclusions, dedupe, protected slots and manual 
  assert.equal(ids.includes('12')||ids.includes('13'),false);
  a.run('notThisTime(library.find(t=>t.id==="11"),"swap")');
  assert.ok(options(a).every(id=>id!=='11'&&id!=='110'));
- a.run('swapTab="browse"');
+ a.run('swapTab="manual"');
  a.elements.get('swapSearch').value='Synthetic genre case 11';
  assert.ok(options(a).includes('11'));
  a.run('swapTab="suggested"; cfg.locks=[{id:"2",mode:"keep",slot:1,position:.5}]');

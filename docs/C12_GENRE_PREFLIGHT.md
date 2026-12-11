@@ -1,15 +1,13 @@
-# C12 genre eligibility preflight
+# C12 genre classification and compatibility
 
-The bounded change adds three literal electronic labels to Suggested Swap under the existing unrestricted Explore direction. Supported Drum & Bass spelling includes the existing “Drum and Bass” alias. The new path runs only after existing recommendation-pool and command eligibility checks. Existing ordering, scoring, caps, family dedupe, exclusions, protected-slot checks, Browse and House/DJ-led behavior retain their original paths.
+The original preflight isolated three missing Explore suggestions while preserving both historical scoring projections. Its 52-case comparison remains in the preceding handoff. This qualification adds the owner-authorized genre policy.
 
-The synthetic table in `tests/fixtures/c12/genre-cases.json` assigns evidence classes from the literal tags before evaluating either classifier. These are lexical test controls. They do not represent independent listening judgments or real Rekordbox coverage. The observed columns preserve both historical projections.
-
-| Surface | Existing input and contract |
+| Surface | Contract |
 | --- | --- |
-| Generation pool and direction | `genreFamily` and `filterPool` use fine families and retain the legacy unknown fallback. |
-| Suggested Swap | `filterRecommendationPool`, `swapEligibility`, a suggestion-only predicate, then existing score and recording dedupe. |
-| Browse and manual Swap | Full-library search and existing command refusal reasons. The suggestion predicate is absent. |
-| Energy and artist guidance | The coarse `tagType` projection remains part of the historical heuristic. `buildProfiles` uses both projections for different purposes. |
-| Neighbor suggestions and Add | Existing operation-specific policies remain in force. |
+| Genre classification v1 | A normalized lexical alias table returns electronic family, outside, ambiguous or unknown. Recognized compound aliases are evaluated before split labels. Conflicting or partial mixed labels stay uncertain. An auxiliary, explicit electronic `Mix` label is usable with a dedicated XML remixer and corroborated C05 version status. A title keyword, generic remix label or conflicting credit supplies insufficient evidence. |
+| Generation and recommendation pools | Explicit outside and ambiguous labels are excluded from automatic pool entry. Recognized electronic families obey the active direction and existing tempo, duration and media rules. Unknown inputs retain the historical fallback. Fixed Keep Song, Must-Play, pins and explicit source identity keep their existing contracts. |
+| Suggested Swap and neighbor recommendations | Both take the same automatic genre policy through the recommendation pool. The legacy restrictive settings, exact replacement protections, exclusions, dedupe, scoring and limit still apply. |
+| Manual Browse and replacement commands | Existing full-library search, Add rules, command validation and protected-slot refusal remain. Mixed or conflicting labels display genre uncertainty. |
+| Scoring and portable compatibility | C10 `tagType` and `genreFamily` still feed the same scoring, energy, profiles and artist-fit calculations. Canonical eligibility is a separate projection. No saved field, recording identity or weight changes. |
 
-The executable preflight records Country entering the pool through unknown metadata, Rock excluded as outside, and the mixed Trance/Rock tag remaining ambiguous. It also records Electro House and UK Garage moving through different coarse and fine projections. No pool membership changes in this tranche. The full WA-GEN-01 and WA-ARCH-02 change still requires the agreed outside and hybrid policy, a versioned mapping with separate consumer projections, impact evidence and the frozen baseline checks. This evidence establishes only the literal positive slice of WA-SEL-01.
+`tests/fixtures/c12/classification-v1.json` declares lexical expectations before evaluation. The fixtures cover aliases, outside and hybrid labels, uncertain evidence, credited mix and contradictory version cases. They make no claim about perceived musical similarity. Keep the historical TrackID, raw source genre and version evidence exact.

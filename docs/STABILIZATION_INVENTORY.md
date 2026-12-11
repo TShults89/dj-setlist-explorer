@@ -2,6 +2,48 @@
 
 Baseline `d596c075dad766bd9efd9819222bba6f2d045d36`, verified tree `08a5bc830782962b71cddcf48c780b784f65424c`. The merged review passed 129 Node, 131 Chromium, 13 Firefox, 13 WebKit and 3 standalone smoke cases. [Issue #1](https://github.com/TShults89/dj-setlist-explorer/issues/1) stays open pending independent review and owner acceptance. The historical audit maps the Clean Alpha, Studio 2 RC1, four-screen migration, and #21 search hotfix.
 
+## Current accepted checkpoint
+
+The tables below preserve the dispositions recorded during the earlier stabilization audit. Acceptance subsequently advanced through C10 at main commit `dc9ffa931cf0cae10a90bc1ab150a7d205c1a9f0`, tree `2ded4d26f105e726503a2df46ed04e4b8db36ef0`. [Post-merge CI 47033636645](https://github.com/TShults89/dj-setlist-explorer/actions/runs/47033636645) reported 797/797. The reconciled post-C10 ledger tracks 48 records, including 18 merged and 30 outstanding. Its SHA-256 is `be54544681b50bd41ccf6a5624fc27b159454a0bcb605a40fc067e012467851d` in JSON and `908959d91abedfb06eed30f4ba30d30646a3ef81df9ebf34b4b3b98a3c0d4595` in Markdown.
+
+[C11 draft PR #63](https://github.com/TShults89/dj-setlist-explorer/pull/63) is preserved at `3d05c23354c97c3a0d052a696cc644a59b60f3a2`. Its [CI 47413665398](https://github.com/TShults89/dj-setlist-explorer/actions/runs/47413665398) reported 822/822 for the combined candidate. C11A technical verification and C11B musical evidence remain separate. The frozen C11B evaluation failed feasibility and development annotation availability is blocked. All four C11 findings remain open. GiantSteps remains FAILED and DEAM remains INSUFFICIENT.
+
+The following cross-reference ties every historical AUD and STAB row to the reconciled ledger. A merged linked record establishes the scoped correction only. The independent native Safari, real Rekordbox, private-library applicability, listener, resource and release requirements remain applicable. Issue #1 stays open.
+
+| Historical record | Scoped merged ledger evidence | Open ledger dependencies |
+| --- | --- | --- |
+| AUD-01 | `WB-LEGACY-RACE` ([#52](https://github.com/TShults89/dj-setlist-explorer/pull/52)), `WC-VERSION-01` ([#56](https://github.com/TShults89/dj-setlist-explorer/pull/56)) | Applicable verification and release gates remain |
+| AUD-02 | Earlier evidence in its original row | `WB-COV-CHAOS` |
+| AUD-03 | `WA-ART-01` ([#57](https://github.com/TShults89/dj-setlist-explorer/pull/57)) | `INS-MODEL` |
+| AUD-04 | `WA-PROT-01` ([#54](https://github.com/TShults89/dj-setlist-explorer/pull/54)) | Applicable verification and release gates remain |
+| AUD-05 | `TXN-SIDEEFFECT` ([#61](https://github.com/TShults89/dj-setlist-explorer/pull/61)) | `WA-INS-09` |
+| AUD-06 | Earlier evidence in its original row | `INS-06` |
+| AUD-07 | `WA-ART-01` ([#57](https://github.com/TShults89/dj-setlist-explorer/pull/57)), `WA-ID-01` ([#57](https://github.com/TShults89/dj-setlist-explorer/pull/57)) | Applicable verification and release gates remain |
+| AUD-08 | `LIB-01` ([#59](https://github.com/TShults89/dj-setlist-explorer/pull/59)) | Applicable verification and release gates remain |
+| AUD-09 | Earlier evidence in its original row | `INS-MODEL` |
+| AUD-10 | Earlier evidence in its original row | `WA-COUNT-01`, `WA-ENERGY-01`, `WA-DIR-01` |
+| AUD-11 | `WC-VERSION-01` ([#56](https://github.com/TShults89/dj-setlist-explorer/pull/56)), `WB-IMPORT-CHAIN` ([#62](https://github.com/TShults89/dj-setlist-explorer/pull/62)) | Applicable verification and release gates remain |
+| AUD-12 | `LIB-01` ([#59](https://github.com/TShults89/dj-setlist-explorer/pull/59)) | `DOC-ROADMAP` |
+| AUD-13 | Earlier evidence in its original row | `INS-06`, `INS-07`, `WA-INS-09`, `WA-INS-08` |
+| AUD-14 | Earlier evidence in its original row | `WA-SEL-01`, `WA-INS-10` |
+| AUD-15 | `WA-PROT-01` ([#54](https://github.com/TShults89/dj-setlist-explorer/pull/54)) | Applicable verification and release gates remain |
+| AUD-16 | `WB-HTML-ISOLATION` ([#51](https://github.com/TShults89/dj-setlist-explorer/pull/51)) | Applicable verification and release gates remain |
+| AUD-17 | `TXN-SIDEEFFECT` ([#61](https://github.com/TShults89/dj-setlist-explorer/pull/61)), `WB-LEGACY-RACE` ([#52](https://github.com/TShults89/dj-setlist-explorer/pull/52)) | Applicable verification and release gates remain |
+| AUD-18 | `WB-PROJECT-RETAIN-CORRUPT` ([#53](https://github.com/TShults89/dj-setlist-explorer/pull/53)), `WB-IMPORT-CHAIN` ([#62](https://github.com/TShults89/dj-setlist-explorer/pull/62)) | `WB-COV-CHAOS` |
+| AUD-19 | Earlier evidence in its original row | `WA-COV-01` |
+| AUD-20 | Earlier evidence in its original row | `WA-INS-10` |
+| AUD-21 | Earlier evidence in its original row | `WA-COV-01` |
+| AUD-22 | `WC-STREAM-01` ([#59](https://github.com/TShults89/dj-setlist-explorer/pull/59)), `LIB-01` ([#59](https://github.com/TShults89/dj-setlist-explorer/pull/59)) | Applicable verification and release gates remain |
+| STAB-01 | `WA-ID-01` ([#57](https://github.com/TShults89/dj-setlist-explorer/pull/57)), `WC-VERSION-01` ([#56](https://github.com/TShults89/dj-setlist-explorer/pull/56)) | Applicable verification and release gates remain |
+| STAB-02 | `TXN-SIDEEFFECT` ([#61](https://github.com/TShults89/dj-setlist-explorer/pull/61)), `WB-LEGACY-RACE` ([#52](https://github.com/TShults89/dj-setlist-explorer/pull/52)) | Applicable verification and release gates remain |
+| STAB-03 | `WB-PROJECT-RETAIN-CORRUPT` ([#53](https://github.com/TShults89/dj-setlist-explorer/pull/53)) | Applicable verification and release gates remain |
+| STAB-04 | `WB-IMPORT-CHAIN` ([#62](https://github.com/TShults89/dj-setlist-explorer/pull/62)) | `WB-COV-CHAOS` |
+| STAB-05 | Earlier evidence in its original row | `INS-TIMING`, `INS-MODEL` |
+| STAB-06 | Earlier evidence in its original row | `WA-COV-02`, `WB-COV-ENGINES` |
+| STAB-07 | `WC-VERSION-01` ([#56](https://github.com/TShults89/dj-setlist-explorer/pull/56)) | Applicable verification and release gates remain |
+| STAB-08 | `WA-ART-01` ([#57](https://github.com/TShults89/dj-setlist-explorer/pull/57)) | `WA-GEN-01`, `WA-ARCH-02`, `INS-MODEL` |
+| STAB-09 | `WB-LEGACY-RACE` ([#52](https://github.com/TShults89/dj-setlist-explorer/pull/52)), `WB-PREF-UNDO` ([#61](https://github.com/TShults89/dj-setlist-explorer/pull/61)) | Applicable verification and release gates remain |
+
 ## Regression audit
 
 Each disposition applies to the verified baseline unless a later change is explicitly linked. Severity describes the original finding.
