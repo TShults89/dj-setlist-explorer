@@ -141,3 +141,9 @@ jobs:
         run: node --test --test-concurrency=1 tests/browser/import-undo-retention.test.mjs
         env:
           DJ_C10_ENGINE: webkit
+      - run: node --test --test-concurrency=1 tests/browser/r01-warning-focus.test.mjs
+        env:
+          DJ_R01_ENGINE: firefox
+      - run: node --test --test-concurrency=1 tests/browser/r01-warning-focus.test.mjs
+        env:
+          DJ_R01_ENGINE: webkit

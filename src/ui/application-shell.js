@@ -85,15 +85,18 @@ function initializeApplicationShell(){
    e.preventDefault();e.stopImmediatePropagation();
    editorExperience.closeTrackTool();editDirection();
   }
-  if(e.target.closest('[data-insight-track],[data-insight-swap],[data-studio-review]')){
-   queueMicrotask(()=>{
-    applicationView.editorView={...applicationView.editorView,id:studioSelectedId,index:studioSelectedIndex,editor:true};
-    navigate('editor',false);
-    editorExperience.revealSelected();
-    if(el('swapBackdrop').hidden&&el('addBackdrop').hidden)el('editorTrackMore').focus({preventScroll:true});
-   });
-  }
  },true);
+ // Run after the target has selected the track and rebuilt its editor controls.
+ document.addEventListener('click',e=>{
+  const source=e.target.closest('[data-insight-track],[data-insight-swap],[data-studio-review]');
+  if(!source||source.disabled||applicationView.screen==='compat')return;
+  const id=source.dataset.insightTrack??source.dataset.insightSwap??source.dataset.studioReview;
+  if(studioSelectedId!==id)return;
+  applicationView.editorView={...applicationView.editorView,id,index:studioSelectedIndex,editor:true};
+  navigate('editor',false);
+  editorExperience.revealSelected();
+  if(el('swapBackdrop').hidden&&el('addBackdrop').hidden)el('editorTrackMore').focus({preventScroll:true});
+ });
  // Opening an explicit saved HTML never changes or resumes session data here.
  navigate(location.hash==='#compat'?'compat':'home',false);
 }
