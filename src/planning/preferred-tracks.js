@@ -1,7 +1,12 @@
 // Treat direct inclusion as a bounded selection rule. Sound influence continues
 // to weight style similarity separately. Fixed and kept selections take priority.
 const PREFERRED_TEMPO_JUMP_LIMIT=6;
-function includePreferredTracks(set,pool,requests,recency){
+
+function currentArtistInclusionIssues(set,pool,requests){
+ if(!cfg.featureArtists||!set.length||!soundProfiles.some(profile=>!set.some(track=>preferredDirectIds.has(track.id)&&preferredCredits(track).includes(profile.norm))))return [];
+ return includePreferredTracks(set,pool,requests,new Map(),{inspectOnly:true});
+}
+function includePreferredTracks(set,pool,requests,recency,{inspectOnly=false}={}){
  if(!cfg.featureArtists||!set.length)return [];
  const protectedIds=new Set(requests.map(request=>request.id));
  const credited=new Map();
@@ -58,6 +63,10 @@ function includePreferredTracks(set,pool,requests,recency){
     !hasReplaceableSlot?'no open slot without displacing a protected or already covered artist track':
     'available placements would make too large a tempo jump';
    missing.push({profile,reason});
+   continue;
+  }
+  if(inspectOnly){
+   missing.push({profile,reason:'absent from this order; an eligible replacement can be considered'});
    continue;
   }
   const prior=set[choice.i];

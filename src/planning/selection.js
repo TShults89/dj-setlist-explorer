@@ -9,10 +9,10 @@ function updateSelection(){selectionDiagnostics=[];const edited=manualTracks();i
    const pins=pinSnapshot(),byPin=new Map(pins.map(v=>[v.id,v]));
    currentPinSlots=new Map(playlist.flatMap((t,i)=>byPin.has(String(t.id))?[[i,{track:t,pin:byPin.get(String(t.id)),mode:'position'}]]:[]));
   }else{throw new ConstraintError('Saved selections are missing from the active catalog. Restore cancelled.');}
- }else{clearAutoSnapshot();const result=planGeneratedSet();playlist=result.tracks;lastPool=result.pool;currentPinSlots=result.pins;selectionDiagnostics=result.diagnostics;}
+ }else{clearAutoSnapshot();const result=planGeneratedSet({confirmBounded:typeof document.defaultView?.confirm==='function'});playlist=result.tracks;lastPool=result.pool;currentPinSlots=result.pins;selectionDiagnostics=result.diagnostics;}
  assertProtectedSet(playlist);
  if([...recordingCounts(playlist).values()].some(n=>n>1))selectionDiagnostics.push('Saved set contains equivalent recordings. Exact selections preserved; remove or swap extra versions before generating a new set.');
- const target=minMax(Math.round(cfg.duration/cfg.interval),7,70);
+ const target=generationTrackCounts().effective;
  if(!Array.isArray(cfg.manualOrder)&&playlist.length<target&&!selectionDiagnostics.length)selectionDiagnostics.push('Short set: '+playlist.length+' of '+target+' requested tracks; all protected songs retained.');
 }
 function updateAndRender(){updateSelection();render();if(typeof requestAutoSave==='function')requestAutoSave();}

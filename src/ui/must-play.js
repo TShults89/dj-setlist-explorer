@@ -64,7 +64,7 @@ function initializeMustPlay(){
   if(field==='placement')entry.placement=event.target.value;
   if(field==='locked')entry.locked=event.target.checked;
   if(field==='slot')entry.slot=Number(event.target.value)-1;
-  if(entry.locked&&entry.slot===null&&!['opening','closing'].includes(entry.placement)){const i=playlist.findIndex(t=>String(t.id)===id);entry.slot=i>=0?i:Math.round(mustPlayHome(entry)*Math.max(0,minMax(Math.round(cfg.duration/cfg.interval),7,70)-1));}
+  if(entry.locked&&entry.slot===null&&!['opening','closing'].includes(entry.placement)){const i=playlist.findIndex(t=>String(t.id)===id);entry.slot=i>=0?i:Math.round(mustPlayHome(entry)*Math.max(0,generationTrackCounts().effective-1));}
   stageMustPlay(list);
  });
 }

@@ -25,6 +25,32 @@ function baseFixedSlot(request,count){
  const current=playlist.findIndex(t=>String(t.id)===request.id);
  return current>=0?current:Math.round(request.position*Math.max(0,count-1));
 }
+function generationTrackCounts(settings=cfg){
+ const requested=Math.round(settings.duration/settings.interval);
+ return {requested,effective:minMax(requested,7,70)};
+}
+function generationCountMessage({requested,effective}){
+ return 'Requested '+requested+' tracks. Automatic generation allows 7–70, so the effective target is '+effective+' tracks.';
+}
+function generationPoolStages(basic=filterPool()){
+ const excluded=exclusionMatcher();
+ return {basic,excluded,pool:excluded?basic.filter(track=>!excluded(track)):basic};
+}
+function canSelectFreeCandidate(track){
+ return cfg.featureArtists||!preferredDirectIds.has(track.id);
+}
+function generationPoolReadback({basic,pool},requests){
+ const protectedIds=new Set(requests.map(request=>request.id));
+ const protectedTracks=library.filter(track=>protectedIds.has(String(track.id)));
+ const reservedFamilies=new Set(protectedTracks.map(recordingKey));
+ const available=pool.filter(canSelectFreeCandidate);
+ const free=available.filter(track=>!reservedFamilies.has(recordingKey(track)));
+ const validIds=new Set(available.map(track=>String(track.id)));
+ const families=new Set(free.map(recordingKey));
+ return {basic:basic.length,candidates:free.length,families:families.size+reservedFamilies.size,
+  protected:protectedTracks.length,reserved:available.length-free.length,
+  exceptions:protectedTracks.filter(track=>!validIds.has(String(track.id))).length};
+}
 function generationCapacity(pool,requested){
  const byId=new Map(library.map(t=>[String(t.id),t])),req=protectedRequests(),protectedNames=new Set();
  for(const lock of req){
@@ -33,9 +59,9 @@ function generationCapacity(pool,requested){
   protectedNames.add(key);
  }
  const names=new Set(protectedNames);
- for(const t of pool)if(cfg.featureArtists||!preferredDirectIds.has(t.id))names.add(recordingKey(t));
+ for(const t of pool)if(canSelectFreeCandidate(t))names.add(recordingKey(t));
  const count=Math.min(requested,names.size);
- if(req.length>requested)throw new ConstraintError('Requested set has '+requested+' slots but '+req.length+' songs are protected. Increase duration, remove a Must-Play requirement or unlock songs.');
+ if(req.length>requested)throw new ConstraintError('Requested set has '+requested+' slots but '+req.length+' songs are protected. Increase duration or shorten the configured interval to request more slots, remove a Must-Play requirement, or unlock songs.');
  for(const lock of req.filter(l=>l.mode==='position')){
   const slot=fixedSlot(lock,(lock.endpoint||lock.mustFixed?.endpoint)?count:requested);
   if(slot>=requested)throw new ConstraintError('Locked slot '+(slot+1)+' exceeds the requested '+requested+' tracks. Increase duration or unlock it.');

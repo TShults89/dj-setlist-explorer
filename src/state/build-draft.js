@@ -53,6 +53,7 @@ function commitBuildDraft(draft){
   throw Error('Set the starting and peak BPM to values from 110 to 150 in Advanced Settings.');
  }
  if(draft.settings.peak<draft.settings.start)throw Error('Peak BPM must be at least the starting BPM.');
+ requirePlanningPeak(draft.settings);
  if(autoSaveBusy()||!document.getElementById('swapBackdrop').hidden||!document.getElementById('addBackdrop').hidden){
   throw Error('Finish the current library, refresh or track operation first.');
  }

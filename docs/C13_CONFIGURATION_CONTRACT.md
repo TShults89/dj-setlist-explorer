@@ -1,0 +1,11 @@
+# C13 configuration and diagnostics
+
+| Finding | Contract |
+| --- | --- |
+| INS-TIMING | The configured selection interval is saved input. The duration is a target. An editor row's implied start is its zero-based index multiplied by target duration divided by actual row count. Chart track markers are slot progress across the profile, with the first and last tracks at its endpoints. No cue-level clock is derived. Add and Remove preserve the interval, and Refresh requests the count from the saved inputs. |
+| WA-COUNT-01 | The requested count is the rounded duration/interval ratio. The effective target stays in 7–70. Build previews both values, and every actual clamped generation presents the two counts and requires confirmation before scoring or applying the result. Insufficient inventory is a separate possible shortfall. Protected capacity conflicts abort through the existing transaction. |
+| WA-ENERGY-01 | Planning can be authored from 2.8 through 10. Stored legacy values remain exact on reopen. Manual editing and 1–10 personal ratings still work. Automatic set planning and anchor rebuild require explicit correction when the planning peak is below 2.8. The flat floor chooses the earliest highest control point of the selected profile for Peak-Time Must-Play. A genuinely flat profile uses the midpoint. Existing fixed slots always take priority. |
+| WA-INS-09 | Current missing-credit reasons are computed separately from transient generation diagnostics. Inspection uses the existing artist-credit and slot-refusal rules with a non-mutating path. A currently absent artist with a viable replacement remains listed until a qualifying recording is actually included or the direct-inclusion request changes. |
+| WA-INS-10 | Basic entries reach the ordinary filtered planning pool. Candidate entries exclude cycle exclusions, disabled preferred-artist entries and reserved families. Family capacity includes distinct free families and protected families. Protected exceptions outside ordinary candidacy remain individually protected. The readback measures inputs to the operation. It does not promise that all eligible entries fit every slot. |
+
+C13 consumes C12 through the shared pool function. It does not create a taxonomy or change a ranking weight. The C13 follow-up draft is stacked on the exact reconciled C12 draft for final verification.
