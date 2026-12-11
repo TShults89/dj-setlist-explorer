@@ -1,4 +1,4 @@
-name: Native Safari file-origin diagnostic
+name: Native Safari exact-artifact loopback
 on:
   push:
     branches: [verify/c11a-native-file-origin]
@@ -16,4 +16,4 @@ jobs:
       - run: sw_vers && uname -m && /usr/bin/safaridriver --version
       - run: npm run build && shasum -a 256 dist/dj-setlist-explorer.html
       - run: sudo -n /usr/bin/safaridriver --enable
-      - run: python3 tests/native/safari-file-origin.py dist/dj-setlist-explorer.html
+      - run: python3 tests/native/safari-loopback.py dist/dj-setlist-explorer.html 4ac3b02868c420e4046fa648315058c50f1c99b8121872296ca08303a590b775
