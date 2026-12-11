@@ -1,0 +1,21 @@
+name: R01 exact native Chromium replay
+on:
+  push:
+    branches: [verify/r01-native-focus]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: sw_vers && uname -m
+      - run: npm ci --ignore-scripts && npx playwright install chromium
+      - run: npm run build
+      - run: |
+          echo '1fce5a19f6136625d47adaf4ab5cdfa2185bf2cf790cb734bc2f6f348b365935  dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          node --test tests/browser/r01-warning-focus.test.mjs
