@@ -30,7 +30,7 @@ test('all eleven profiles expose exact existing energy, tempo, keys and artist f
 test('selection diagnostics stay global and empty sets have no fabricated track data',()=>{
  const a=setup();a.run('playlist=[];selectionDiagnostics=["Short set: synthetic sparse catalog"];data=setInsightData()');
  assert.equal(a.run('data.rows.length'),0);assert.equal(a.run('data.rated'),0);
- assert.equal(a.run('JSON.stringify(data.warnings)'),JSON.stringify([{message:'Short set: synthetic sparse catalog',id:null,kind:'selection'}]));
+ assert.equal(a.run('JSON.stringify(data.warnings)'),JSON.stringify([{message:'Short set: synthetic sparse catalog',id:null,kind:'selection',severity:'warning'}]));
 });
 test('unknown keys and Unicode metadata use existing guidance unchanged',()=>{
  const a=setup();a.run('playlist=library.slice(0,3);playlist[0].key="";playlist[1].title="Synthetic 夜 <星> & \\"mix\\"";data=setInsightData()');
@@ -44,4 +44,53 @@ test('planned durations disclose short or missing metadata without implying cue-
  assert.match(a.run('plannedDurationNote([{seconds:0}],60)'),/durations are missing/);
  assert.doesNotMatch(a.run('plannedDurationNote([{seconds:4000}],60)'),/selected files total/);
  assert.equal(a.run('plannedDurationNote([],60)'),'');
+});
+
+test('C11 known key pairs exclude blank and invalid keys without altering established relations',()=>{
+ const a=setup();
+ a.context.keys=['8A','8B','2B','not a key','9A','8A',''];
+ a.run(`playlist=keys.map((key,index)=>({...library[index],key}));data=setInsightData()`);
+ assert.deepEqual(JSON.parse(a.run('JSON.stringify(data.rows.map(r=>r.keyState))')),
+  ['opening','compatible','incompatible','unknown','unknown','compatible','unknown']);
+ assert.deepEqual(JSON.parse(a.run('JSON.stringify(data.keys)')),{compatible:2,incompatible:1,unknown:3,known:3});
+ assert.match(a.run('keyEvidenceLabel(data.keys,"adjacent")'),/^2\/3 compatible adjacent keys · 3 unknown$/);
+ assert.match(a.run('keyEvidenceLabel(keyEvidence(["opening"]),"adjacent")'),/^No adjacent key transitions$/);
+ assert.match(a.run('keyEvidenceLabel(keyEvidence(["opening","unknown"]),"adjacent")'),/^No known adjacent key pairs/);
+});
+
+test('C11 preserves positive and actionable messages with explicit severity',()=>{
+ const a=setup();
+ a.run(`playlist=[];selectionDiagnostics=[
+  'Discovery: 4 selections outside recent history.','Recommendation exclusions filtered 2 eligible track(s).',
+  'Short set: library is small.','Could not include a distinct eligible track for Fictional Producer.',
+  'Starter set cancelled: constraint failure'
+ ];data=setInsightData()`);
+ assert.deepEqual(JSON.parse(a.run('JSON.stringify(data.information.map(x=>x.severity))')),['info','info']);
+ assert.deepEqual(JSON.parse(a.run('JSON.stringify(data.warnings.map(x=>x.severity))')),['warning','warning','error']);
+ assert.equal(a.run('data.rows.length'),0);
+});
+
+test('C11 missing tempo breaks the observed pair and energy estimates while a personal rating stays usable',()=>{
+ const a=setup();
+ a.run(`playlist=library.slice(0,3).map((track,index)=>({...track,genre:'Tech House',key:'8A',bpm:[124,0,135][index]}));data=setInsightData()`);
+ assert.equal(a.run('data.rows[1].energy'),null);
+ assert.equal(a.run('data.warnings.filter(w=>w.kind==="tempo").length'),0);
+ assert.match(a.run('data.rows[2].transition'),/BPM change unknown/);
+ a.run('cfg.energyRatings[playlist[1].id]=7;data=setInsightData()');
+ assert.equal(a.run('data.rows[1].energy'),7);
+ assert.equal(a.run('data.rows[1].rated'),true);
+ assert.equal(a.run('data.warnings.filter(w=>w.kind==="tempo").length'),0);
+ a.run('playlist[1].bpm=128;data=setInsightData()');
+ assert.deepEqual(JSON.parse(a.run('JSON.stringify(data.warnings.filter(w=>w.kind==="tempo").map(w=>w.message))')),
+  ['Tracks 1→2: 4.0 BPM jump','Tracks 2→3: 7.0 BPM jump']);
+});
+
+test('C11 Add and Swap describe only known key and BPM pairs and preserve known-pair metrics',()=>{
+ const a=setup();
+ a.run(`playlist=library.slice(0,3).map((track,index)=>({...track,key:['','8B','8A'][index],bpm:[0,126,129][index]}));
+ t={...library[5],key:'8A',bpm:126};placement=placeAnalysis(t,1);swap=swapMetric(t,1);reason=swapReason(t,1,swap)`);
+ assert.match(a.run('placement.details'),/1\/1 compatible neighboring keys · 1 unknown.*BPM gaps: unknown \/ 0/);
+ assert.match(a.run('reason'),/1\/1 compatible adjacent keys · 1 unknown.*BPM change unknown vs prior.*\+3 into next/);
+ assert.equal(a.run('placement.known'),1);
+ assert.equal(a.run('swap.total'),2);
 });
