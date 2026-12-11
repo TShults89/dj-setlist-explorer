@@ -54,9 +54,12 @@ function normalize(t){
  return JSON.stringify([text(t.title),text(t.artist),Number(t.seconds)||0]);
 }
 function hash(s,i,v){
- let n=Number(s);
- if(!Number.isFinite(n)){
-  n=2166136261;for(const c of String(s)){n^=c.codePointAt(0);n=Math.imul(n,16777619)>>>0;}
+ const id=String(s);
+ let n=Number(id);
+ // Preserve the historical seed for ordinary integer IDs. Other exact IDs
+ // must not be coerced to an integer or rounded to a neighboring TrackID.
+ if(!Number.isSafeInteger(n)||String(n)!==id){
+  n=2166136261;for(const c of id){n^=c.codePointAt(0);n=Math.imul(n,16777619)>>>0;}
  }else n=n||151;
  return ((Math.sin(n*.0000198+i*7.11+v*21.047)*43758.5453)%1+1)%1;
 }
