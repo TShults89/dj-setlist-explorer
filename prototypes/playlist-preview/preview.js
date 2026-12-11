@@ -125,11 +125,12 @@ async function paint() {
  byId('undo').disabled = !edit?.canUndo();
  byId('reset').disabled = !edit;
  const local = byId('showBindings').checked;
- pageIndex = Math.min(pageIndex, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+ const visibleLength = Math.max(rows.length, original?.entries.length || 0);
+ pageIndex = Math.min(pageIndex, Math.max(0, Math.ceil(visibleLength / pageSize) - 1));
  const offset = pageIndex * pageSize;
- byId('pageInfo').textContent = rows.length ? `Rows ${offset + 1}–${Math.min(offset + pageSize, rows.length)} of ${rows.length}` : 'No occurrences';
+ byId('pageInfo').textContent = visibleLength ? `Page ${pageIndex + 1} of ${Math.ceil(visibleLength / pageSize)} · Original ${original.entries.length} · Revision ${rows.length}` : 'No occurrences';
  byId('previous').disabled = !pageIndex;
- byId('next').disabled = offset + pageSize >= rows.length;
+ byId('next').disabled = offset + pageSize >= visibleLength;
  const fill = (id, entries, editing) => {
   const fragment = document.createDocumentFragment();
   entries.slice(offset, offset + pageSize).forEach((row, index) => {

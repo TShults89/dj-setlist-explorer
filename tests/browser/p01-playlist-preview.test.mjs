@@ -74,6 +74,16 @@ test('P01 opens synthetic XML offline, preserves Original, and rejects malformed
  assert.deepEqual(locations.map(row=>row.cells.slice(1,3)),[['Local reference hidden','resolved'],['Local reference hidden','resolved'],['Local reference hidden','ambiguous'],['Local reference hidden','missing']]);
  await page.locator('#showBindings').check();
  assert.match((await rows('#originalRows'))[0].cells[1], /%C3%89cho%20Remix/);
+ const many='<TRACK Key="8"/>'.repeat(101);
+ await importXml(xml.replace('Entries="5"','Entries="101"').replace(/<TRACK Key="8"\/><TRACK Key="7"\/><TRACK Key="8"\/><TRACK Key="999"\/><TRACK Key="007"\/>/,many));
+ await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Exact ID Order loaded'));
+ await page.locator('#next').click();
+ assert.equal((await rows('#originalRows')).length,1);
+ await page.getByRole('button',{name:'Remove revision row 101',exact:true}).click();
+ assert.equal((await rows('#revisionRows')).length,0);
+ assert.equal((await rows('#originalRows')).length,1);
+ await page.locator('#undo').click();
+ assert.deepEqual(await rows('#revisionRows'),await rows('#originalRows'));
  await page.locator('#clear').click();
  assert.equal((await rows('#originalRows')).length,0);
  assert.equal(await page.locator('#sourceDigest').textContent(),'—');
