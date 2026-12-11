@@ -355,3 +355,22 @@ test('Add and Swap score known tempo gaps and keep unknown edges unmeasured',asy
  assert.deepEqual(await order(page),known.ids);
  await record('add-swap-tempo', {known,gap,missing,addText,swapContext,swapText}, context);
 });
+
+test('C11A labels inherited artist scores and preserves CSV compatibility',async t=>{
+ const context=await open(t),{page}=context;
+ await importXML(page,'synthetic-fit-label.xml',tracks(36),'new');
+ await generate(page,true);
+ const preserved=await page.evaluate(()=>{
+  const track=playlist[1],fit=artistSimilarity(track),metric=swapMetric(track,0);
+  return {csv:csv(),percentage:Math.round(fit.score*85),fitLabel:fit.label,swap:swapReason(track,0,metric)};
+ });
+ assert.match(preserved.swap,/uncalibrated metadata score/);
+ assert.ok(preserved.csv.includes('"Metadata artist fit"'));
+ assert.ok(preserved.csv.includes('"'+preserved.percentage+'% '+preserved.fitLabel+'"'));
+ await nav(page,'insights');
+ assert.match(await page.locator('#studioArtistInsight').textContent(),/uncalibrated heuristic scores/);
+ assert.ok((await page.locator('#studioInsightRows').textContent()).includes(preserved.percentage+'% uncalibrated metadata score'));
+ assert.equal(await page.evaluate(()=>csv()),preserved.csv);
+ assert.match(await page.locator('#download').getAttribute('title'),/uncalibrated metadata heuristic scores/);
+ await record('c11a-artist-score-wording',{percentage:preserved.percentage,csvCompatible:true},context);
+});

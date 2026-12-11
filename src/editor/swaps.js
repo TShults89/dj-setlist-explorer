@@ -50,7 +50,7 @@ function swapReason(t,slot,metric){
  if(prev)parts.push(compared(tempoDelta(prev,t),'vs prior'));
  if(next)parts.push(compared(tempoDelta(t,next),'into next'));
  if(trackTempo(t)!==null&&Math.abs(metric.delta)>8)parts.push('Large tempo difference — audition transition');
- if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% fit');
+ if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% uncalibrated metadata score');
  return parts.join(' · ');
 }
 // Rank with the existing score first, then keep its best eligible representative
