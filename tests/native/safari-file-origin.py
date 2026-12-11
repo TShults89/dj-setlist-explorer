@@ -55,9 +55,37 @@ with tempfile.TemporaryDirectory(prefix="dj-native-") as scratch:
                 endpoint = "/execute/async" if asynchronous else "/execute/sync"
                 return command("POST", session + endpoint, {"script": script, "args": list(args)})
 
+            def describe():
+                return js("""return {url:document.URL,title:document.title,
+                 ready:document.readyState,sessionReady:document.body?.dataset.sessionReady||null,
+                 recoveryReady:document.body?.dataset.recoveryReady||null,boot:typeof startApplication,
+                 secure:isSecureContext,cryptoSubtle:!!globalThis.crypto?.subtle,
+                 error:document.querySelector('#libraryImportMessage')?.textContent||null,
+                 detail:document.querySelector('#autoSaveDetail')?.textContent||null,
+                 captured:globalThis.nativeProbeErrors||[]};""")
+            def navigate(target):
+                command("POST", session + "/url", {"url": target.as_uri()})
+
             def visit():
-                command("POST", session + "/url", {"url": html.as_uri()})
-                wait_for(lambda: js("return document.body.dataset.recoveryReady==='true'"))
+                navigate(html)
+                try:
+                    wait_for(lambda: js("return document.body.dataset.recoveryReady==='true'"))
+                except RuntimeError:
+                    exact_state=describe()
+                    print(json.dumps({"exactFileStartup":exact_state,"htmlSha256":hashlib.sha256(html.read_bytes()).hexdigest()}),flush=True)
+                    control=Path(scratch,"control.html")
+                    control.write_text("<!doctype html><title>Local Safari probe</title><body>Local Safari probe<script>document.body.dataset.sessionReady='true'</script>")
+                    navigate(control)
+                    print(json.dumps({"controlFileStartup":describe()}),flush=True)
+                    diagnostic=Path(scratch,"diagnostic.html")
+                    instrument="<script>globalThis.nativeProbeErrors=[];addEventListener('error',e=>nativeProbeErrors.push(String(e.error?.stack||e.message)));addEventListener('unhandledrejection',e=>nativeProbeErrors.push(String(e.reason?.stack||e.reason)));</script>"
+                    contents=html.read_text()
+                    assert '<head>' in contents
+                    diagnostic.write_text(contents.replace('<head>','<head>'+instrument,1))
+                    navigate(diagnostic)
+                    time.sleep(1)
+                    print(json.dumps({"diagnosticCopyState":describe(),"diagnosticOnly":True}),flush=True)
+                    raise
 
             visit()
             print(json.dumps({"browser": start["capabilities"], "htmlSha256": hashlib.sha256(html.read_bytes()).hexdigest(),
