@@ -1,0 +1,41 @@
+name: C11A native file-origin verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/c11a-native.yml'
+      - 'src/**'
+      - 'tests/native/safari-file-origin.py'
+      - 'tests/browser/technical-insights.test.mjs'
+permissions:
+  contents: read
+jobs:
+  chromium:
+    if: github.head_ref == 'c11a-technical-insights'
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: sw_vers && uname -m
+      - run: npm ci --ignore-scripts && npm run build && npx playwright install chromium
+      - run: |
+          export DJ_C11_HTML="$PWD/dist/dj-setlist-explorer.html"
+          export DJ_C11_HTML_SHA256="$(shasum -a 256 "$DJ_C11_HTML" | cut -d ' ' -f1)"
+          node --test --test-concurrency=1 tests/browser/technical-insights.test.mjs
+          node --test --test-name-pattern='renamed/newer HTML and a restarted persistent' tests/browser/autosave.test.mjs
+  safari:
+    if: github.head_ref == 'c11a-technical-insights'
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: sw_vers && uname -m && /usr/bin/safaridriver --version
+      - run: npm run build
+      - run: sudo -n /usr/bin/safaridriver --enable
+      - run: python3 tests/native/safari-file-origin.py dist/dj-setlist-explorer.html

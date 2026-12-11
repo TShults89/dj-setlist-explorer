@@ -17,6 +17,12 @@ function sectionLabel(i,n){
  return desiredEnergy(p)>cfg.energy-.6?'Peak / sustain':'Groove / hold';
 }
 function energyIsRated(t){return Object.hasOwn(cfg.energyRatings||{},String(t.id))}
+// A missing measured tempo makes the displayed estimate unavailable.
+function observedEnergy(track){
+ const rating=Number(cfg.energyRatings?.[String(track.id)]);
+ if(Number.isFinite(rating)&&rating>=1&&rating<=10)return rating;
+ return trackTempo(track)===null?null:energyGuess(track);
+}
 function setTrackEnergy(id,value){
  let changed=false;
  const committed=runEditorCommand(()=>{

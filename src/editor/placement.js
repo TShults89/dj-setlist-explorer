@@ -1,19 +1,20 @@
 function placeAnalysis(t,index){const n=playlist.length;const prev=index>0?playlist[index-1]:null,next=index<n?playlist[index]:null;
  const position=index/Math.max(1,n),tempo=desiredBpm(position),energy=desiredEnergy(position);
  let score=quality(t)*.6+preferenceImpact(t)*.75-Math.abs(t.bpm-tempo)*5-Math.abs(energyGuess(t)-energy)*7;
- const details=[],neighbors=[prev,next].filter(Boolean);let compatible=0,known=0;
- for(let other of neighbors){const bpmGap=Math.abs(other.bpm-t.bpm),good=match(other.key,t.key),haveKeys=!!(camel(other.key)&&camel(t.key));
+ const details=[],neighbors=[prev,next].filter(Boolean);let compatible=0,known=0,unknownTempo=0;
+ for(let other of neighbors){const gap=tempoDelta(other,t),good=match(other.key,t.key),haveKeys=!!(camel(other.key)&&camel(t.key));
    if(haveKeys){known++;if(good){compatible++;score+=32}else score-=17;}else score-=4;
-   score-=Math.max(0,bpmGap-1)*8;
+   if(gap===null)unknownTempo++;
+   else score-=Math.max(0,Math.abs(gap)-1)*8;
  }
  if(prev&&next){const existingCompatible=match(prev.key,next.key);if(existingCompatible)score-=9;}
  if(index===0&&t.bpm>cfg.start+6)score-=10;
  if(index===n&&t.bpm<cfg.peak-7)score-=10;
- const fmt=(x)=>x.title+' ('+x.bpm+' BPM, '+(camel(x.key)||'?')+')';
+ const fmt=(x)=>x.title+' ('+tempoLabel(x)+', '+(camel(x.key)||'?')+')';
  details.push(prev?'After '+fmt(prev):'Opening track');details.push(next?'Before '+fmt(next):'Closing track');
- details.push(`${compatible}/${neighbors.length} neighboring keys compatible`);
- if(neighbors.length)details.push('BPM gap'+(neighbors.length>1?'s':'')+': '+neighbors.map(x=>Number(Math.abs(x.bpm-t.bpm).toFixed(1))).join(' / '));
- return {index,score,details:details.join(' · '),compatible,known};
+ details.push(keyEvidenceLabel({compatible,known,unknown:neighbors.length-known},'neighboring'));
+ if(neighbors.length)details.push('BPM gap'+(neighbors.length>1?'s':'')+': '+neighbors.map(x=>{const gap=tempoDelta(x,t);return gap===null?'unknown':Number(Math.abs(gap).toFixed(1));}).join(' / '));
+ return {index,score,details:details.join(' · '),compatible,known,unknownTempo};
 }
 function addEligibility(t){if(!t)return 'Track not found';if(!Number.isFinite(t.bpm)||t.bpm<=0)return 'No usable BPM';
  if(t.stream&&!cfg.allowStreams)return 'Apple Music references are excluded. Enable under Advanced library exclusions and reimport XML';
@@ -22,7 +23,11 @@ function addEligibility(t){if(!t)return 'Track not found';if(!Number.isFinite(t.
  if(cfg.style==='blend'&&!['tech','house','deep','afro','melodic','funky','bass','unknown'].includes(genreFamily(t)))return 'Change Musical direction to DJ-led or Explore electronic to add this style';
  if(playlist.some(x=>String(x.id)===String(t.id)||recordingKey(x)===recordingKey(t)))return 'Already in set';return unresolvedCreditAdditionIssue(t,playlist);
 }
-function getPlacementChoices(t){return Array.from({length:playlist.length+1},(_,i)=>placeAnalysis(t,i)).sort((a,b)=>b.score-a.score);}
+// Rank placements with fewer unknown tempo comparisons first. An unmeasured
+// edge has no numeric penalty and cannot outrank a measured placement merely
+// by avoiding its measured gaps. The options remain available to the editor.
+function getPlacementChoices(t){return Array.from({length:playlist.length+1},(_,i)=>placeAnalysis(t,i))
+ .sort((a,b)=>a.unknownTempo-b.unknownTempo||b.score-a.score);}
 let addFromLibrary=false;
 function insertionTracks(track,index){const tracks=[...playlist];tracks.splice(index,0,track);return tracks;}
 function insertionIssue(track,index){
@@ -44,7 +49,7 @@ function openAddPicker(trackId,fromLibrary=false){const t=library.find(x=>String
  for(let i=0;i<=playlist.length;i++)if(insertionIssue(t,i))blocked.add(i);
  const picks=getPlacementChoices(t).filter(choice=>!blocked.has(choice.index)),options=document.getElementById('addPosition');
  document.getElementById('addTitle').textContent='Where should it go?';
- document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${t.bpm} BPM · ${camel(t.key)||t.key||'Unknown key'}`;
+ document.getElementById('addTrackDetail').textContent=`${t.title} · ${t.artist||'Artist not provided'} · ${tempoLabel(t)} · ${camel(t.key)||'Unknown key'}`;
  options.innerHTML=Array.from({length:playlist.length+1},(_,i)=>`<option value="${i}" ${blocked.has(i)?'disabled':''}>Position ${i+1} · ${i===0?'Before '+escapeHTML(playlist[0]?.title||'start'):'After '+escapeHTML(playlist[i-1].title)}${blocked.has(i)?' · unavailable':''}</option>`).join('');
  const best=picks.slice(0,3);document.getElementById('addPlacements').innerHTML=best.map((p,j)=>`<button type="button" class="placement-option" data-recommended-position="${p.index}"><div><strong>${j===0?'★ Best fit':`Option ${j+1}`} · Position ${p.index+1}</strong><small>${escapeHTML(p.details)}</small></div></button>`).join('');
  options.value=picks.length?String(picks[0].index):'';showPositionDetail();document.getElementById('addBackdrop').hidden=false;document.body.style.overflow='hidden';document.getElementById('closeAdd').focus();

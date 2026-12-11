@@ -33,7 +33,9 @@ function swapMetric(t,slot){
  if(['tech','house','groovy','bass'].includes(tagType(t)))score+=7;else if(tagType(t)==='other')score-=28;
  let hits=0,total=0;
  for(const neighbor of [prev,next])if(neighbor){total++;const keyGood=match(neighbor.key,t.key);if(keyGood){score+=38;hits++;}else score-=camel(t.key)&&camel(neighbor.key)?16:4;
-   const delta=Math.abs(neighbor.bpm-t.bpm);score-=Math.max(0,delta-1)*6;
+   // Every eligible candidate at this slot has the same missing neighbors.
+   const delta=tempoDelta(neighbor,t);
+   if(delta!==null)score-=Math.max(0,Math.abs(delta)-1)*6;
  }
  const artist=(t.artist||'').split(/[,/&]/)[0].toLowerCase().trim();
  if(artist.length>4&&[prev,next].some(n=>n&&n.artist.toLowerCase().includes(artist)))score-=10;
@@ -41,12 +43,14 @@ function swapMetric(t,slot){
  return {score,hits,total,delta:t.bpm-b,fit:artistSimilarity(t)};
 }
 function swapReason(t,slot,metric){
- let parts=[`${metric.hits}/${metric.total} adjacent keys compatible`,`${t.bpm} BPM`];
  const prev=playlist[slot-1],next=playlist[slot+1];
- if(prev)parts.push(`${(t.bpm-prev.bpm)>=0?'+':''}${Number((t.bpm-prev.bpm).toFixed(1))} vs prior`);
- if(next)parts.push(`${(next.bpm-t.bpm)>=0?'+':''}${Number((next.bpm-t.bpm).toFixed(1))} into next`);
- if(Math.abs(metric.delta)>8)parts.push('Large tempo difference — audition transition');
- if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% fit');
+ const keys=keyEvidence([prev,next].filter(Boolean).map(other=>keyTransition(other,t).state));
+ const parts=[keyEvidenceLabel(keys,'adjacent'),tempoLabel(t)];
+ const compared=(delta,label)=>delta===null?'BPM change unknown '+label:(delta>=0?'+':'')+Number(delta.toFixed(1))+' '+label;
+ if(prev)parts.push(compared(tempoDelta(prev,t),'vs prior'));
+ if(next)parts.push(compared(tempoDelta(t,next),'into next'));
+ if(trackTempo(t)!==null&&Math.abs(metric.delta)>8)parts.push('Large tempo difference — audition transition');
+ if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% uncalibrated metadata score');
  return parts.join(' · ');
 }
 // Rank with the existing score first, then keep its best eligible representative
@@ -73,15 +77,15 @@ function showSwapOptions(){
  results.innerHTML=candidates.length?candidates.map(({t,metric})=>{
   const reason=swapReason(t,swapSlot,metric),disabled=swapEligibility(t,swapSlot);
   const label=disabled?disabled:reason;
-  return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${t.bpm} BPM · ${escapeHTML(camel(t.key)||t.key||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div>${swapTab==='suggested'?exclusionActions(t,'swap'):''}</div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
+  return `<div class="swap-choice"><div class="swap-choice-main"><div class="track-name">${escapeHTML(t.title)}</div><div class="artist">${escapeHTML(t.artist||'Artist not provided')} · ${escapeHTML(t.genre||'Unlabeled')} · ${tempoLabel(t)} · ${escapeHTML(camel(t.key)||'Unknown key')}</div><div class="swap-reason">${escapeHTML(label)}</div>${swapTab==='suggested'?exclusionActions(t,'swap'):''}</div><button class="button ${disabled?'':'primary'}" type="button" data-use-track="${escapeHTML(t.id)}" ${disabled?'disabled title="'+escapeHTML(disabled)+'"':''}>${disabled?'Unavailable':'Use track'}</button></div>`;
  }).join(''):'<div class="swap-empty">No matching alternatives. Try another artist or title.</div>';
 }
 function openSwapPicker(slot){if(!playlist[slot])return;if(typeof editorExperience!=='undefined')editorExperience?.closeTrackTool();swapPreviousFocus=document.activeElement;swapSlot=slot;swapTab='suggested';
  document.getElementById('swapSuggestionHelp').textContent='Suggested alternatives favor tempo, neighboring keys, and musical direction.';
  const t=playlist[slot],prev=playlist[slot-1],next=playlist[slot+1],backdrop=document.getElementById('swapBackdrop');
  document.getElementById('swapTitle').textContent='Replace track '+(slot+1);
- document.getElementById('swapCurrent').textContent=t.title+' · '+(t.artist||'Artist unknown')+' · '+t.bpm+' BPM';
- const info=[prev?'Previous: '+prev.title+' ('+prev.bpm+' BPM, '+(camel(prev.key)||'?')+')':'Opening track',next?'Next: '+next.title+' ('+next.bpm+' BPM, '+(camel(next.key)||'?')+')':'Closing track'];
+ document.getElementById('swapCurrent').textContent=t.title+' · '+(t.artist||'Artist unknown')+' · '+tempoLabel(t);
+ const info=[prev?'Previous: '+prev.title+' ('+tempoLabel(prev)+', '+(camel(prev.key)||'?')+')':'Opening track',next?'Next: '+next.title+' ('+tempoLabel(next)+', '+(camel(next.key)||'?')+')':'Closing track'];
  document.getElementById('swapContext').textContent=info.join('   →   ');
  document.getElementById('swapSearch').value='';backdrop.hidden=false;document.body.style.overflow='hidden';setSwapTab('suggested');document.getElementById('closeSwap').focus();
 }
