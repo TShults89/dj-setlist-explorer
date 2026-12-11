@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{SCRIPT_HASH}}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Rekordbox playlist preview</title>
+<style>
+body{font:1rem/1.5 system-ui,sans-serif;max-width:82rem;margin:auto;padding:1.5rem;color:#171e32;background:#f2f5fb}
+h1,h2{line-height:1.15}section,header{border:1px solid #bbc7de;border-radius:1rem;background:white;padding:1rem;margin-block:1rem}
+.controls{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}button,select,input{font:inherit}button,select{padding:.25rem .55rem}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(28rem,100%),1fr));gap:1rem}.table{overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:23rem}td,th{border-bottom:1px solid #dadeeb;text-align:left;padding:.35rem}
+code,small,td{overflow-wrap:anywhere}small{display:block}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #1f5ac9;outline-offset:2px}
+</style></head>
+<body>
+<header><h1>Rekordbox playlist preview</h1><p>Open an XML file to inspect playlists and try a disposable revision. This page reads locally and keeps its working copy in memory. Closing it clears the preview.</p>
+<div class="controls"><label>Collection XML <input type="file" id="source" accept=".xml,text/xml,application/xml"></label><button type="button" id="clear">Clear local snapshots</button></div>
+<p id="status" role="status">Choose a Rekordbox XML file.</p></header>
+<section><div class="controls"><label>Playlist <select id="playlist" disabled></select></label><label><input type="checkbox" id="showBindings"> Show exact local path references on this screen</label></div>
+<p>Source SHA-256 <code id="sourceDigest">—</code></p><p>Revision SHA-256 <code id="revisionDigest">—</code></p>
+<div class="controls"><button id="previous" disabled>Previous</button><span id="pageInfo">No occurrences</span><button id="next" disabled>Next</button></div></section>
+<div class="tables">
+<section><h2>Original</h2><div class="table"><table><thead><tr><th>Position</th><th>Original key</th><th>Resolution</th><th>Track</th></tr></thead><tbody id="originalRows"></tbody></table></div></section>
+<section><h2>Disposable revision</h2><div class="controls"><button id="undo" disabled>Undo edit</button><button id="reset" disabled>Reset revision</button></div>
+<div class="table"><table><thead><tr><th>Position</th><th>Original key</th><th>Resolution</th><th>Track</th><th>Edit</th></tr></thead><tbody id="revisionRows"></tbody></table></div></section>
+</div>
+<script>{{SCRIPT}}</script>
+</body></html>
