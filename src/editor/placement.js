@@ -11,7 +11,7 @@ function placeAnalysis(t,index){const n=playlist.length;const prev=index>0?playl
  if(index===n&&t.bpm<cfg.peak-7)score-=10;
  const fmt=(x)=>x.title+' ('+x.bpm+' BPM, '+(camel(x.key)||'?')+')';
  details.push(prev?'After '+fmt(prev):'Opening track');details.push(next?'Before '+fmt(next):'Closing track');
- details.push(`${compatible}/${neighbors.length} neighboring keys compatible`);
+ details.push(keyEvidenceLabel({compatible,known,unknown:neighbors.length-known},'neighboring'));
  if(neighbors.length)details.push('BPM gap'+(neighbors.length>1?'s':'')+': '+neighbors.map(x=>Number(Math.abs(x.bpm-t.bpm).toFixed(1))).join(' / '));
  return {index,score,details:details.join(' · '),compatible,known};
 }

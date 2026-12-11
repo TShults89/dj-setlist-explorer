@@ -41,12 +41,13 @@ function swapMetric(t,slot){
  return {score,hits,total,delta:t.bpm-b,fit:artistSimilarity(t)};
 }
 function swapReason(t,slot,metric){
- let parts=[`${metric.hits}/${metric.total} adjacent keys compatible`,`${t.bpm} BPM`];
  const prev=playlist[slot-1],next=playlist[slot+1];
+ const keys=keyEvidence([prev,next].filter(Boolean).map(other=>keyTransition(other,t).state));
+ const parts=[keyEvidenceLabel(keys,'adjacent'),`${t.bpm} BPM`];
  if(prev)parts.push(`${(t.bpm-prev.bpm)>=0?'+':''}${Number((t.bpm-prev.bpm).toFixed(1))} vs prior`);
  if(next)parts.push(`${(next.bpm-t.bpm)>=0?'+':''}${Number((next.bpm-t.bpm).toFixed(1))} into next`);
  if(Math.abs(metric.delta)>8)parts.push('Large tempo difference — audition transition');
- if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% fit');
+ if(soundProfiles.length&&metric.fit.score>.3)parts.push(metric.fit.label+' · '+Math.round(metric.fit.score*85)+'% uncalibrated metadata score');
  return parts.join(' · ');
 }
 // Rank with the existing score first, then keep its best eligible representative
