@@ -13,7 +13,7 @@ function setInsightData(){
    targetBpm:desiredBpm(position),rated:energyIsRated(track),previous,
    transition:keyDescription(previous,track),fit:artistSimilarity(track)};
  });
- const warnings=selectionDiagnostics.map(message=>({message,id:null,kind:'selection'}));
+ const warnings=selectionDiagnostics.filter(message=>!message.startsWith('Could not include')).map(message=>({message,id:null,kind:'selection'}));
  for(const row of rows){
   const {track:t,index:i,energy:actual,target,previous:prev}=row;
   const add=(message,kind)=>warnings.push({message,id:String(t.id),kind});
@@ -35,6 +35,7 @@ function renderMusicalInsights(){
  el('flowCheck').innerHTML='<strong>Set progression check: '+(total?total+' potential issue'+(total===1?'':'s'):'No major metadata warnings')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Musical energy is estimated until you rate/audition tracks.</div>'+(total?'<div class="profile-warn">'+preview.slice(0,5).map(escapeHTML).join(' · ')+(total>5?' · …':'')+'</div>':'');
  el('studioInsightSummary').textContent=rows.length?rows.length+' selected tracks · '+rated+' manually rated · '+rows.filter(r=>r.previous&&match(r.previous.key,r.track.key)).length+'/'+Math.max(0,rows.length-1)+' compatible adjacent keys':'Import a library and build a set to see musical insights.';
  el('studioDurationNote').textContent=plannedDurationNote();
+ renderPlanningDetails();
  const byId=new Map(rows.map(row=>[String(row.track.id),row]));
  // Key guidance already appears in the per-track ledger. Surface the same
  // classifications here without adding new progression rules or thresholds.
@@ -54,6 +55,16 @@ function renderMusicalInsights(){
  el('studioArtistInsight').textContent=names?names+' · '+formatArtistInfluence(cfg.influence)+' sound influence · Direct inclusion '+(cfg.featureArtists?'on':'off')+'. '+rows.filter(r=>preferredDirectIds.has(r.track.id)).length+' selected tracks credit a preferred artist. Fit uses genre, tempo, label and artist metadata.':'No preferred artists selected. Add artist guidance in Build a Set to see metadata fit.';
  renderBpmJourney(rows);
  if(typeof applyInsightFilter==='function')applyInsightFilter();
+}
+function renderPlanningDetails(){
+ const byId=id=>document.getElementById(id),stages=generationPoolStages(lastPool),requests=protectedRequests();
+ const counts=generationPoolReadback(stages,requests);
+ byId('poolSize').textContent=counts.basic.toLocaleString();
+ byId('planningPoolDetails').textContent=counts.candidates.toLocaleString()+' eligible candidate entries for free slots · '+counts.families.toLocaleString()+' distinct recording families including protected songs. '+counts.protected+' protected songs, '+counts.reserved+' pool entries reserved, '+counts.exceptions+' protected exceptions outside ordinary candidacy.';
+ const issues=currentArtistInclusionIssues(playlist,stages.pool,requests);
+ byId('studioCurrentConstraints').textContent=issues.length?'Unresolved preferred-artist inclusion in this order: '+issues.join('; ')+'.':'';
+ byId('planningEnergyNotice').textContent=planningPeakNote();
+ byId('studioTimingDefinitions').textContent=planningTimingDefinitions();
 }
 function renderBpmJourney(rows){
  const chart=document.getElementById('studioBpmChart');
