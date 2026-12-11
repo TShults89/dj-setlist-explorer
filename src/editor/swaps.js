@@ -60,12 +60,19 @@ function rankedReplacementCandidates(slot,include=()=>true,limit=12,cycle='swap'
   .filter(({track})=>{const family=recordingKey(track),id=String(track.id);if(families.has(family)||ids.has(id))return false;families.add(family);ids.add(id);return true;})
   .slice(0,limit);
 }
+function suggestedSwapGenreAllowed(track){
+ if(['tech','house','groovy','bass','unknown'].includes(tagType(track)))return true;
+ // Explore already admits these explicit tags in its generation pool. Keep
+ // legacy filters, mixed tags, and the broader taxonomy on their current policy.
+ return cfg.style==='explore'&&cfg.allGenres&&
+  /^(techno|trance|drum (?:&|and) bass)$/i.test(track.genre.trim());
+}
 function showSwapOptions(){
  if(swapSlot===null||!playlist[swapSlot])return;
  const results=document.getElementById('swapResults');const query=document.getElementById('swapSearch').value.trim();
  let candidates;
  if(swapTab==='suggested'){
-  candidates=rankedReplacementCandidates(swapSlot,t=>['tech','house','groovy','bass','unknown'].includes(tagType(t))).map(({track:t,metric})=>({t,metric}));
+  candidates=rankedReplacementCandidates(swapSlot,suggestedSwapGenreAllowed).map(({track:t,metric})=>({t,metric}));
  }else{
   if(!query){results.innerHTML='<div class="swap-empty">Search by song or artist to browse all '+library.length.toLocaleString()+' Rekordbox entries.</div>';return;}
   candidates=searchLibraryTracks(query,{metadata:true}).slice(0,60).map(t=>({t,metric:swapMetric(t,swapSlot)}));
