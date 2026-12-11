@@ -15,4 +15,10 @@ const profileDescriptions={two:'Two crescendos separated by a purposeful dip, th
 
 function interpolate(points,p){for(let i=1;i<points.length;i++)if(p<=points[i][0]){let [a,b]=points[i-1],[c,d]=points[i];let u=minMax((p-a)/(c-a),0,1);return b+(d-b)*u*u*(3-2*u)}return points[points.length-1][1]}
 function desiredEnergy(p){return 2.8+(cfg.energy-2.8)*interpolate(shapes[cfg.profile],p)}
-function desiredBpm(p){let f=cfg.profile==='late'?p**1.45:cfg.profile==='festival'?Math.min(1,.3+p**.8*.7):p;let v=cfg.start+(cfg.peak-cfg.start)*f;if(cfg.profile==='two'&&p>.43&&p<.61)v-=1.4*Math.sin((p-.43)/.18*Math.PI);return minMax(v,110,150)}
+function desiredBpm(p,settings=cfg){let f=settings.profile==='late'?p**1.45:settings.profile==='festival'?Math.min(1,.3+p**.8*.7):p;let v=settings.start+(settings.peak-settings.start)*f;if(settings.profile==='two'&&p>.43&&p<.61)v-=1.4*Math.sin((p-.43)/.18*Math.PI);return minMax(v,110,150)}
+function bpmOpeningGuidance(settings=cfg){
+ const target=Number(desiredBpm(0,settings).toFixed(2));
+ return 'Opening target: '+target+' BPM. '+(settings.profile==='festival'
+  ?'Festival starts 30% into the configured BPM range.'
+  :'The selected profile sets the tempo progression after the opening.');
+}

@@ -45,10 +45,11 @@ function initializeBuildScreen(host,onCommitted){
    <h2 id="buildAdvancedTitle">Advanced Settings</h2>
    <div class="build-advanced-fields">
     <label>Peak energy <input type="number" min="1" max="10" step="any" required data-build-field="energy"></label>
-    <label>Starting BPM <input type="number" min="110" max="150" step="any" required data-build-field="start"></label>
+    <label>Starting BPM reference <input aria-describedby="buildTempoGuidance" type="number" min="110" max="150" step="any" required data-build-field="start"></label>
     <label>Peak BPM <input type="number" min="110" max="150" step="any" required data-build-field="peak"></label>
     <label>Average mix interval (minutes) <input type="number" min="0.1" max="120" step="any" required data-build-field="interval"></label>
    </div>
+   <p id="buildTempoGuidance" class="hint" aria-live="polite"></p>
    <label>Discovery mode
     <select data-build-field="discovery"><option value="balanced">Balanced</option><option value="fresh">Fresh</option><option value="deep">Deep discovery</option></select>
    </label>
@@ -118,7 +119,8 @@ function initializeBuildScreen(host,onCommitted){
    :EMPTY_LIBRARY_APPLE_REIMPORT+'.';
   el('buildGenerate').disabled=!library.length;
   el('buildDiscard').disabled=!cfg.buildDraft;
-  el('buildProfileHint').textContent=profileDescriptions[s.profile]||'';
+  el('buildProfileHint').textContent=(profileDescriptions[s.profile]||'')+' '+bpmOpeningGuidance(s);
+  el('buildTempoGuidance').textContent=bpmOpeningGuidance(s);
   el('buildArtistSummary').textContent=s.preferredArtists.join(', ')||'No preferred artists selected.';
   el('buildInfluenceValue').textContent=formatArtistInfluence(s.influence);
   for(const button of host.querySelectorAll('[data-build-duration]')){
@@ -253,6 +255,13 @@ function initializeBuildScreen(host,onCommitted){
   if(field.id==='buildArtistSearch')renderArtistResults();
   if(field.id==='buildTrackSearch')renderTrackResults();
   if(['text','range'].includes(field.type))updateField(field);
+  if(['start','peak'].includes(field.dataset.buildField)){
+   const start=host.querySelector('[data-build-field="start"]');
+   const peak=host.querySelector('[data-build-field="peak"]');
+   el('buildTempoGuidance').textContent=start.checkValidity()&&peak.checkValidity()&&start.valueAsNumber<=peak.valueAsNumber
+    ?bpmOpeningGuidance({...settings(),start:start.valueAsNumber,peak:peak.valueAsNumber})
+    :'Enter a valid BPM range to preview the opening target.';
+  }
  });
  host.addEventListener('change',event=>{
   const field=event.target;
