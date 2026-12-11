@@ -116,3 +116,24 @@ test('WA-INS-09 stays current and legacy peak remains exact through reopen, rati
  await page.evaluate(id=>setTrackEnergy(id,10),first);
  assert.equal(await page.evaluate(id=>cfg.energyRatings[id],first),10);
 });
+
+test('active artist and capacity evidence follows temporary exclusion changes and consumption', async t=>{
+ const page=await open(t);
+ const before=await page.evaluate(()=>{
+  cfg.preferredArtists=['Fictional Producer 18'];
+  cfg.manualOrder=library.filter(track=>track.artist!==cfg.preferredArtists[0]).slice(0,7).map(track=>track.id);
+  updateAndRender();
+  return JSON.stringify(payloadFromSession());
+ });
+ const status=page.locator('#studioCurrentConstraints');
+ const pool=page.locator('#planningPoolDetails');
+ const originalIssue=await status.textContent(),originalPool=await pool.textContent();
+ assert.match(originalIssue,/Fictional Producer 18/);
+ await page.evaluate(()=>library.filter(t=>preferredDirectIds.has(t.id)).forEach(t=>notThisTime(t,'next')));
+ assert.match(await status.textContent(),/no credited recordings pass the current generation filters/);
+ assert.notEqual(await pool.textContent(),originalPool);
+ await page.evaluate(()=>finishRecommendationCycle('next'));
+ assert.equal(await status.textContent(),originalIssue);
+ assert.equal(await pool.textContent(),originalPool);
+ assert.equal(await page.evaluate(()=>JSON.stringify(payloadFromSession())),before);
+});

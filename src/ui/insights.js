@@ -56,6 +56,15 @@ function renderMusicalInsights(){
  renderBpmJourney(rows);
  if(typeof applyInsightFilter==='function')applyInsightFilter();
 }
+let planningDetailsPending=false;
+function schedulePlanningDetails(){
+ if(planningDetailsPending||typeof document.defaultView?.queueMicrotask!=='function')return;
+ planningDetailsPending=true;
+ queueMicrotask(()=>{
+  planningDetailsPending=false;
+  renderPlanningDetails();
+ });
+}
 function renderPlanningDetails(){
  const byId=id=>document.getElementById(id),stages=generationPoolStages(lastPool),requests=protectedRequests();
  const counts=generationPoolReadback(stages,requests);
