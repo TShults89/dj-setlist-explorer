@@ -28,7 +28,7 @@ function validateMustPlayFrame(settings,ids,items,index=null){
 }
 function mustPlayHome(v,settings=cfg){
  if(v.placement==='peak'){
-  let best=-Infinity,home=.5;for(let i=0;i<=100;i++){const p=i/100,e=2.8+(settings.energy-2.8)*interpolate(shapes[settings.profile],p);if(e>best){best=e;home=p;}}return home;
+  return profilePeakHome(settings.profile);
  }
  return ({opening:0,early:.2,middle:.5,late:.8,closing:1})[v.placement]??.5;
 }

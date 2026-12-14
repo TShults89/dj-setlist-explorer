@@ -64,8 +64,7 @@ function hash(s,i,v){
  return ((Math.sin(n*.0000198+i*7.11+v*21.047)*43758.5453)%1+1)%1;
 }
 function filterPool(){let allowed=library.filter(t=>t.bpm>=Math.max(100,cfg.start-13)&&t.bpm<=Math.min(154,cfg.peak+13)&&t.seconds>=(!cfg.allowSamples?100:1)&&t.bpm>0&&(cfg.allowStreams||!t.stream)&&(cfg.allowSamples||!t.sample));
- allowed=allowed.filter(t=>genreFamily(t)!=='outside');
- if(cfg.style==='blend')allowed=allowed.filter(t=>['tech','house','deep','afro','melodic','funky','bass','unknown'].includes(genreFamily(t)));
+ allowed=allowed.filter(t=>automaticGenreAllowed(t));
  // DJ-led can explore all relevant styles, but strongly prefers those represented
  // by the selected DJs. Explore mode deliberately relaxes that preference.
  return allowed;}

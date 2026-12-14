@@ -82,6 +82,7 @@ function saveExclusionEntries(entries){
   stored=localStorage.getItem(key)===text;
  }catch{}
  requestAutoSave();
+ schedulePlanningDetails();
  return stored;
 }
 function setRecommendationExclusion(track,mode){
@@ -95,9 +96,17 @@ function notThisTime(track,cycle){
  const scope=collectionScope(),byScope=recommendationSkips[cycle];
  if(!byScope.has(scope))byScope.set(scope,new Set());
  byScope.get(scope).add(recordingKey(track));
+ if(cycle==='next')schedulePlanningDetails();
 }
-function finishRecommendationCycle(cycle){const skips=recommendationSkips[cycle];if(skips.size)skips.delete(collectionScope());}
-function clearRecommendationCycles(){for(const skips of Object.values(recommendationSkips))skips.clear();}
+function finishRecommendationCycle(cycle){
+ const skips=recommendationSkips[cycle];
+ if(skips.size&&skips.delete(collectionScope())&&cycle==='next')schedulePlanningDetails();
+}
+function clearRecommendationCycles(){
+ const affectsPlanning=recommendationSkips.next.size>0;
+ for(const skips of Object.values(recommendationSkips))skips.clear();
+ if(affectsPlanning)schedulePlanningDetails();
+}
 
 function resolveExclusionTracks(entries){
  const exact=new Map(),byId=new Map(library.map(track=>[String(track.id),track]));
@@ -145,4 +154,5 @@ if(typeof window.addEventListener==='function')window.addEventListener('storage'
  else if(event.key.startsWith(LEGACY_EXCLUSION_KEY))exclusionCache.delete(event.key.slice(LEGACY_EXCLUSION_KEY.length));
  else return;
  if(typeof renderBrowser==='function')renderBrowser();
+ schedulePlanningDetails();
 });

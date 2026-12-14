@@ -1,0 +1,15 @@
+[
+  {"id":"10","genre":"Tech House","legacy":"tech","family":"tech","evidence":"house-control"},
+  {"id":"11","genre":"Techno","legacy":"other","family":"techno","evidence":"explicit-electronic"},
+  {"id":"12","genre":"Trance","legacy":"other","family":"trance","evidence":"explicit-electronic"},
+  {"id":"13","genre":"Drum & Bass","legacy":"other","family":"dnb","evidence":"explicit-electronic"},
+  {"id":"14","genre":"Drum and Bass","legacy":"unknown","family":"dnb","evidence":"explicit-electronic"},
+  {"id":"15","genre":"Country","legacy":"unknown","family":"unknown","evidence":"explicit-outside"},
+  {"id":"16","genre":"Rock","legacy":"other","family":"outside","evidence":"explicit-outside"},
+  {"id":"17","genre":"Trance / Rock","legacy":"other","family":"trance","evidence":"ambiguous-hybrid"},
+  {"id":"18","genre":"Vocal Mix 2026","legacy":"unknown","family":"unknown","evidence":"inconclusive"},
+  {"id":"19","genre":"","legacy":"unknown","family":"unknown","evidence":"missing"},
+  {"id":"20","genre":"Organic House","legacy":"groovy","family":"deep","evidence":"house-control"},
+  {"id":"21","genre":"Electro House","legacy":"dance","family":"electro","evidence":"projection-disagreement"},
+  {"id":"22","genre":"UK Garage","legacy":"bass","family":"garage","evidence":"projection-disagreement"}
+]

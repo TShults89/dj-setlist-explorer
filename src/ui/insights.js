@@ -35,7 +35,8 @@ function setInsightData(){
  return {rows,warnings,information,keys:keyEvidence(rows.map(row=>row.keyState)),rated:rows.filter(row=>row.rated).length};
 }
 function renderMusicalInsights(){
- const el=id=>document.getElementById(id),data=setInsightData(),{rows,warnings,information,keys,rated}=data;
+ const el=id=>document.getElementById(id),data=setInsightData(),{rows,warnings:operationWarnings,information,keys,rated}=data;
+ const warnings=operationWarnings.filter(entry=>!entry.message.startsWith('Could not include'));
  const keyReviews=rows.filter(row=>row.keyState==='incompatible');
  const total=warnings.length+keyReviews.length;
  const preview=warnings.map(w=>w.message).concat(keyReviews.map(row=>'Tracks '+row.index+'→'+(row.index+1)+': '+row.transition));
@@ -43,6 +44,7 @@ function renderMusicalInsights(){
  el('studioInsightSummary').textContent=rows.length?rows.length+' selected tracks · '+rated+' manually rated · '+keyEvidenceLabel(keys,'adjacent'):'Import a library and build a set to see musical insights.';
  el('harmonic').textContent=keyEvidenceLabel(keys,'adjacent');
  el('studioDurationNote').textContent=plannedDurationNote();
+ renderPlanningDetails();
  const byId=new Map(rows.map(row=>[String(row.track.id),row]));
  // Key guidance already appears in the per-track ledger. Surface the same
  // classifications here without adding new progression rules or thresholds.
@@ -63,6 +65,25 @@ function renderMusicalInsights(){
  el('studioArtistInsight').textContent=names?names+' · '+formatArtistInfluence(cfg.influence)+' sound influence · Direct inclusion '+(cfg.featureArtists?'on':'off')+'. '+rows.filter(r=>preferredDirectIds.has(r.track.id)).length+' selected tracks credit a preferred artist. Fit percentages are uncalibrated heuristic scores from genre, tempo, label and artist metadata. Use them as relative guidance only.':'No preferred artists selected. Add artist guidance in Build a Set to see metadata fit.';
  renderBpmJourney(rows);
  if(typeof applyInsightFilter==='function')applyInsightFilter();
+}
+let planningDetailsPending=false;
+function schedulePlanningDetails(){
+ if(planningDetailsPending||typeof document.defaultView?.queueMicrotask!=='function')return;
+ planningDetailsPending=true;
+ queueMicrotask(()=>{
+  planningDetailsPending=false;
+  renderPlanningDetails();
+ });
+}
+function renderPlanningDetails(){
+ const byId=id=>document.getElementById(id),stages=generationPoolStages(lastPool),requests=protectedRequests();
+ const counts=generationPoolReadback(stages,requests);
+ byId('poolSize').textContent=counts.basic.toLocaleString();
+ byId('planningPoolDetails').textContent=counts.candidates.toLocaleString()+' eligible candidate entries for free slots · '+counts.families.toLocaleString()+' distinct recording families including protected songs. '+counts.protected+' protected songs, '+counts.reserved+' pool entries reserved, '+counts.exceptions+' protected exceptions outside ordinary candidacy.';
+ const issues=currentArtistInclusionIssues(playlist,stages.pool,requests);
+ byId('studioCurrentConstraints').textContent=issues.length?'Unresolved preferred-artist inclusion in this order: '+issues.join('; ')+'.':'';
+ byId('planningEnergyNotice').textContent=planningPeakNote();
+ byId('studioTimingDefinitions').textContent=planningTimingDefinitions();
 }
 function renderBpmJourney(rows){
  const chart=document.getElementById('studioBpmChart');

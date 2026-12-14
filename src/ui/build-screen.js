@@ -34,6 +34,8 @@ function initializeBuildScreen(host,onCommitted){
      <div id="buildRequiredList"></div>
     </section>
    </div>
+   <p id="buildCountPreview" class="hint" role="status"></p>
+   <p id="buildPlanningPeak" class="hint" role="status"></p>
    <p id="buildError" role="alert"></p>
    <div class="build-submit">
     <button type="submit" id="buildGenerate" class="button primary">Generate Set</button>
@@ -44,11 +46,12 @@ function initializeBuildScreen(host,onCommitted){
   <dialog id="buildAdvanced" class="build-dialog" aria-labelledby="buildAdvancedTitle">
    <h2 id="buildAdvancedTitle">Advanced Settings</h2>
    <div class="build-advanced-fields">
-    <label>Peak energy <input type="number" min="1" max="10" step="any" required data-build-field="energy"></label>
+    <label>Peak energy <input type="number" min="${MIN_PLANNING_PEAK}" max="10" step="any" required data-build-field="energy" aria-describedby="buildPeakHelp"></label>
     <label>Starting BPM reference <input aria-describedby="buildTempoGuidance" type="number" min="110" max="150" step="any" required data-build-field="start"></label>
     <label>Peak BPM <input type="number" min="110" max="150" step="any" required data-build-field="peak"></label>
     <label>Average mix interval (minutes) <input type="number" min="0.1" max="120" step="any" required data-build-field="interval"></label>
    </div>
+   <p id="buildPeakHelp" class="hint"></p>
    <p id="buildTempoGuidance" class="hint" aria-live="polite"></p>
    <label>Discovery mode
     <select data-build-field="discovery"><option value="balanced">Balanced</option><option value="fresh">Fresh</option><option value="deep">Deep discovery</option></select>
@@ -121,12 +124,19 @@ function initializeBuildScreen(host,onCommitted){
   el('buildDiscard').disabled=!cfg.buildDraft;
   el('buildProfileHint').textContent=(profileDescriptions[s.profile]||'')+' '+bpmOpeningGuidance(s);
   el('buildTempoGuidance').textContent=bpmOpeningGuidance(s);
+  renderPlanningPreview(s);
   el('buildArtistSummary').textContent=s.preferredArtists.join(', ')||'No preferred artists selected.';
   el('buildInfluenceValue').textContent=formatArtistInfluence(s.influence);
   for(const button of host.querySelectorAll('[data-build-duration]')){
    button.setAttribute('aria-pressed',String(Number(button.dataset.buildDuration)===s.duration));
   }
   if(!library.length)el('buildError').textContent='Import a Rekordbox library in Home & My Music to generate a set.';
+ }
+ function renderPlanningPreview(s){
+  const counts=generationTrackCounts(s);
+  el('buildCountPreview').textContent=counts.requested===counts.effective?'Requested and effective target: '+counts.effective+' tracks.':generationCountMessage(counts)+' Confirm the bounded target when generating.';
+  el('buildPlanningPeak').textContent=planningPeakNote(s);
+  el('buildPeakHelp').textContent=planningPeakNote(s);
  }
  function renderRequired(){
   const entries=settings().mustPlay;
@@ -255,6 +265,9 @@ function initializeBuildScreen(host,onCommitted){
   if(field.id==='buildArtistSearch')renderArtistResults();
   if(field.id==='buildTrackSearch')renderTrackResults();
   if(['text','range'].includes(field.type))updateField(field);
+  if(['duration','interval','energy'].includes(field.dataset.buildField)&&field.checkValidity()){
+   renderPlanningPreview({...settings(),[field.dataset.buildField]:field.valueAsNumber});
+  }
   if(['start','peak'].includes(field.dataset.buildField)){
    const start=host.querySelector('[data-build-field="start"]');
    const peak=host.querySelector('[data-build-field="peak"]');
@@ -278,7 +291,7 @@ function initializeBuildScreen(host,onCommitted){
     entry[key]=key==='locked'?field.checked:key==='slot'?Number(field.value)-1:field.value;
     if(entry.locked&&entry.slot===null&&!['opening','closing'].includes(entry.placement)){
      const current=playlist.findIndex(track=>track.id===entry.id);
-     const count=minMax(Math.round(pending.settings.duration/pending.settings.interval),7,70);
+     const count=generationTrackCounts(pending.settings).effective;
      entry.slot=current>=0?current:Math.round(mustPlayHome(entry,pending.settings)*Math.max(0,count-1));
     }
    });
@@ -351,6 +364,7 @@ function initializeBuildScreen(host,onCommitted){
   if(button.disabled)return;
   try{
    const pending=draft();
+   requirePlanningPeak(pending.settings);
    let changed;
    if(pending.mode==='new'&&(activeProject||hasPreviousBuildSession())){
     button.disabled=true;
