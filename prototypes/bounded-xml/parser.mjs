@@ -111,9 +111,11 @@ export async function readCollection(file,{projectTrack,finish,signal,limits=LIM
    check(depth>0&&XML_CHAR.test(value.slice(9,-3)),'Invalid XML CDATA section.');
   }else if(value.startsWith('<?')){
    const target=parsedName(value.slice(2),limits);
+   const instruction=value.slice(2+target.length,-2);
+   check(!instruction||/^[\t\n\r ]/.test(instruction),'Invalid XML processing instruction separator.');
    if(target.toLowerCase()==='xml'){
     check(target==='xml'&&!sawSignificantContent&&markupCount===0,'Misplaced XML declaration.');
-    check(/^<\?xml\s+version\s*=\s*(?:"1\.0"|'1\.0')(?:\s+encoding\s*=\s*(?:"UTF-8"|'UTF-8'|"utf-8"|'utf-8'))?(?:\s+standalone\s*=\s*(?:"(?:yes|no)"|'(?:yes|no)'))?\s*\?>$/.test(value),'Unsupported XML declaration.');
+    check(/^[\t\n\r ]+version[\t\n\r ]*=[\t\n\r ]*(?:"1\.0"|'1\.0')(?:[\t\n\r ]+encoding[\t\n\r ]*=[\t\n\r ]*(?:"UTF-8"|'UTF-8'|"utf-8"|'utf-8'))?(?:[\t\n\r ]+standalone[\t\n\r ]*=[\t\n\r ]*(?:"(?:yes|no)"|'(?:yes|no)'))?[\t\n\r ]*$/.test(instruction),'Unsupported XML declaration.');
    }
   }else if(value.startsWith('</')){
    const name=parsedName(value.slice(2),limits);
