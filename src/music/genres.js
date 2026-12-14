@@ -1,6 +1,68 @@
-function tagType(t){const g=t.genre.toLowerCase();const s=(t.title+' '+t.artist).toLowerCase();if(/tech house|minimal \/ deep tech|deep tech/.test(g))return 'tech';if(/bass house|uk garage|bassline/.test(g))return 'bass';if(/afro house|deep house|funky house|jackin house|nu disco|disco|organic house|soulful house/.test(g))return 'groovy';if(g==='house'||/progressive house|melodic house|indie dance/.test(g))return 'house';if(/electro house|dance \/ pop|dance|electronic|electronica/.test(g))return 'dance';if(!g)return 'unknown';if(/dubstep|drum & bass|trap|techno|trance|hardcore|blues|rock|pop|metal|hip hop/.test(g))return 'other';return 'unknown'}
-// Genre families are drawn from actual Rekordbox genre tags. Unknown tags remain available
-// but receive no falsely confident similarity score.
+// C12 decision contract. The projection functions below remain the C10
+// scoring inputs. Eligibility uses only the classification and direction.
+const GENRE_CLASSIFICATION_VERSION=1;
+const GENRE_ALIASES=new Map(Object.entries({
+ tech:['tech house','minimal / deep tech','deep tech','minimal house'],
+ house:['house','soulful house'],
+ bass:['bass house'],
+ garage:['uk garage','ukg','bassline','bass & garage','uk bass','breakbeat','breaks'],
+ afro:['afro house','afrobeats'],
+ deep:['deep house','organic house','downtempo'],
+ melodic:['melodic house','melodic house & techno','melodic techno','progressive house'],
+ funky:['funky house','jackin house','jackin','nu disco','disco','club house'],
+ dubstep:['dubstep','grime'],
+ dnb:['drum & bass','drum and bass','drum n bass','dnb','d&b','liquid drum & bass','liquid dnb'],
+ trance:['trance','progressive trance','uplifting trance','psytrance','psy trance','hard trance'],
+ trap:['trap','future bass','wave'],
+ mainstage:['mainstage','big room','hard dance','hard techno','hardcore','neo rave','hard bounce'],
+ techno:['techno','peak time techno','minimal techno','industrial techno','indie dance'],
+ electro:['electro house','electro','bass / club'],
+ electronic:['dance','edm','electronic','electronica','club','mash-up','mashup','lo-fi'],
+ outside:['country','country pop','classic country','americana','bluegrass','folk','blues','rock','classic rock',
+  'alternative','alternative rock','indie rock','punk','punk rock','metal','heavy metal','hip hop','hip-hop',
+  'rap','reggae','ska','jazz','smooth jazz','pop','pop rock','classical','opera','r&b','rnb','soul','gospel',
+  'soundtrack','pixar','loop samples','sample','spoken word','comedy','latin pop']
+}).flatMap(([family,labels])=>labels.map(label=>[label,family])));
+const HOUSE_DIRECTION_FAMILIES=new Set(['tech','house','deep','afro','melodic','funky','bass']);
+function genreLabel(raw){return String(raw??'').normalize('NFC').trim().toLowerCase().replace(/\s+/gu,' ');}
+function genreClassification(track){
+ const label=genreLabel(track.genre), matched=GENRE_ALIASES.get(label);
+ const result=(state,family=null,basis='genre')=>({version:GENRE_CLASSIFICATION_VERSION,state,family,basis});
+ if(matched&&!track.versionEvidence?.mix){
+  return matched==='outside'?result('outside'):result('electronic',matched);
+ }
+ const pieces=matched?[matched]:label.split(/\s*[/;,|+]\s*|\s+&\s+/u).map(part=>GENRE_ALIASES.get(part));
+ const families=[...new Set(pieces.filter(Boolean))];
+ const allOutside=families.length===1&&families[0]==='outside'&&pieces.every(Boolean);
+ const electronic=families.filter(family=>family!=='outside');
+ const remixLabel=genreLabel(track.versionEvidence?.mix).match(/^(.+) mix$/u)?.[1];
+ const remixFamily=remixLabel&&GENRE_ALIASES.get(remixLabel);
+ if(remixFamily&&remixFamily!=='outside'&&track.versionEvidence?.source==='rekordbox-xml'&&genreLabel(track.versionEvidence.remixer)){
+  const status=recordingVersion(track).status;
+  if(status==='conflict')return result('ambiguous',null,'conflicting-version');
+  if(status==='credited'){
+   if(electronic.some(family=>family!==remixFamily))return result('ambiguous',null,'conflicting-genre-and-version');
+   return result('electronic',remixFamily,'credited-mix');
+  }
+ }
+ if(allOutside)return result('outside');
+ if(electronic.length===1&&families.length===1&&pieces.every(Boolean))return result('electronic',electronic[0]);
+ if(families.length)return result('ambiguous',null,'mixed-label');
+ return result('unknown',null,label?'unclassified':'missing');
+}
+function automaticGenreAllowed(track,direction=cfg.style){
+ const classification=genreClassification(track);
+ if(classification.state==='outside'||classification.state==='ambiguous')return false;
+ const family=classification.family??genreFamily(track);
+ return family!=='outside'&&(direction!=='blend'||family==='unknown'||HOUSE_DIRECTION_FAMILIES.has(family));
+}
+function suggestedSwapGenreAllowed(track){
+ return cfg.allGenres||automaticGenreAllowed(track,'blend');
+}
+
+// Historical coarse scoring projection. Classification changes never change its output.
+function tagType(t){const g=t.genre.toLowerCase();if(/tech house|minimal \/ deep tech|deep tech/.test(g))return 'tech';if(/bass house|uk garage|bassline/.test(g))return 'bass';if(/afro house|deep house|funky house|jackin house|nu disco|disco|organic house|soulful house/.test(g))return 'groovy';if(g==='house'||/progressive house|melodic house|indie dance/.test(g))return 'house';if(/electro house|dance \/ pop|dance|electronic|electronica/.test(g))return 'dance';if(!g)return 'unknown';if(/dubstep|drum & bass|trap|techno|trance|hardcore|blues|rock|pop|metal|hip hop/.test(g))return 'other';return 'unknown'}
+// Historical fine-family projection for scoring, profiles and manual command compatibility.
 function genreFamily(t){
  const g=String(t.genre||'').trim().toLowerCase();if(!g)return 'unknown';
  if(/tech house|minimal \/ deep tech|deep tech|minimal house/.test(g))return 'tech';
