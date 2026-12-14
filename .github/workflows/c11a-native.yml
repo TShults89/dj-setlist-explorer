@@ -1,0 +1,21 @@
+name: Wave 4 exact C11A standalone macOS Chromium
+on:
+  push:
+    branches: [verify/wave4-c11a-native]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: sw_vers && uname -m
+      - run: npm ci --ignore-scripts && npx playwright install chromium
+      - run: npm run build
+      - run: |
+          echo '472ed7091ad12a55f97ade5241839773e8727e62d14d5df49ba068baa8b869ef  dist/dj-setlist-explorer.html' | shasum -a 256 -c
+          node --test --test-concurrency=1 tests/browser/c11a-independent.test.mjs
