@@ -60,7 +60,7 @@ function confirmAddPicker(){const t=addCandidate;if(!t)return;const reason=addEl
  const issue=insertionIssue(t,i);
  if(issue){showPositionDetail();return;}
  const next=insertionTracks(t,i).map(track=>String(track.id));
- if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and the mix interval has been recalculated.')){
+ if(!manualChange(next,'Added '+t.title+' at position '+(i+1)+'. Your order is saved, and implied row spacing has been recalculated. The configured interval is unchanged.')){
   document.getElementById('addPlacementReason').textContent=document.getElementById('libraryImportMessage').textContent;
   return;
  }
@@ -72,5 +72,5 @@ function renderManualState(){const active=Array.isArray(cfg.manualOrder),missing
  document.getElementById('orderHelp').innerHTML=active?'Your custom order is preserved across settings changes and new variations. <b>To let the generator choose and reorder songs again, return to automatic order.</b>':'Add songs from the library, or move rows using ↑ / ↓, drag and drop, or the position selector. Your first edit switches into manual arrangement mode.';
  renderUndoAction();
  document.getElementById('clearOrder').disabled=!active;
- document.getElementById('mix').textContent=playlist.length?(cfg.duration/playlist.length).toFixed(2)+'m':'—';
+ document.getElementById('mix').textContent=playlist.length?planningRowSpacing().toFixed(2)+'m':'—';
 }
