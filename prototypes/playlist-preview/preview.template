@@ -12,15 +12,19 @@ code,small,td{overflow-wrap:anywhere}small{display:block}button:focus-visible,se
 </style></head>
 <body>
 <header><h1>Rekordbox playlist preview</h1><p>Open an XML file to inspect playlists and try a disposable revision. This page reads locally and keeps its working copy in memory. Closing it clears the preview.</p>
-<div class="controls"><label>Collection XML <input type="file" id="source" accept=".xml,text/xml,application/xml"></label><button type="button" id="clear">Clear local snapshots</button></div>
+<div class="controls"><label>Collection XML <input type="file" id="source" accept=".xml,text/xml,application/xml"></label><button type="button" id="cancelSource" hidden>Cancel source check</button><button type="button" id="clear">Clear local snapshots</button></div>
 <p id="status" role="status">Choose a Rekordbox XML file.</p></header>
 <section><div class="controls"><label>Playlist <select id="playlist" disabled></select></label><label><input type="checkbox" id="showBindings"> Show exact local path references on this screen</label></div>
 <p>Source SHA-256 <code id="sourceDigest">—</code></p><p>Revision SHA-256 <code id="revisionDigest">—</code></p>
 <div class="controls"><button id="previous" disabled>Previous</button><span id="pageInfo">No occurrences</span><button id="next" disabled>Next</button></div></section>
 <div class="tables">
 <section><h2>Original</h2><div class="table"><table><thead><tr><th>Position</th><th>Original key</th><th>Resolution</th><th>Track</th></tr></thead><tbody id="originalRows"></tbody></table></div></section>
-<section><h2>Disposable revision</h2><div class="controls"><button id="undo" disabled>Undo edit</button><button id="reset" disabled>Reset revision</button></div>
+<section><h2>Disposable revision</h2><p id="dirtyStatus" role="status"></p><div class="controls"><button id="undo" disabled>Undo edit</button><button id="reset" disabled>Reset revision</button></div>
 <div class="table"><table><thead><tr><th>Position</th><th>Original key</th><th>Resolution</th><th>Track</th><th>Edit</th></tr></thead><tbody id="revisionRows"></tbody></table></div></section>
 </div>
+<dialog id="discardDialog" aria-labelledby="discardTitle">
+<form method="dialog"><h2 id="discardTitle">Keep or discard revision edits</h2><p id="discardAction"></p>
+<div class="controls"><button value="keep" autofocus>Keep revision</button><button value="discard">Discard edits</button></div>
+</form></dialog>
 <script>{{SCRIPT}}</script>
 </body></html>

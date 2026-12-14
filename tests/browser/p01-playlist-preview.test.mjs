@@ -92,3 +92,53 @@ test('P01 opens synthetic XML offline, preserves Original, and rejects malformed
  assert.deepEqual(failures,[]);
  console.log(JSON.stringify({engine,version:browser.version(),sourceDigest:digest,revisionDigest:savedHash,negativeFixtures:negatives.length,originalBytesUnchanged:true,zeroOutbound:true}));
 });
+
+test('P01 protects an edited revision across replacement, switching, reset and cancellation',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'p01-lifecycle-'));
+ t.after(()=>rm(directory,{force:true,recursive:true}));
+ const prototype=new URL('../../prototypes/playlist-preview/',import.meta.url), html=join(directory,'preview.html');
+ execFileSync(process.execPath,[new URL('build.mjs',prototype).pathname,html]);
+ const xml=await readFile(new URL('synthetic-playlists.fixture.txt',prototype),'utf8');
+ const engine=process.env.DJ_P01_ENGINE||'chromium', browser=await {chromium,firefox,webkit}[engine].launch();
+ t.after(()=>browser.close());
+ const context=await browser.newContext({offline:engine!=='webkit'}), page=await context.newPage();
+ const outbound=[];
+ await context.route(/^https?:\/\//,route=>{outbound.push(route.request().url());return route.abort();});
+ await page.goto(pathToFileURL(html).href);
+ const put=text=>page.locator('#source').setInputFiles({name:'synthetic.xml',mimeType:'text/xml',buffer:Buffer.from(text)});
+ const captured=()=>page.evaluate(async()=>({source:snapshot?.sourceSha256,bytes:sourceBytes&&await digest(sourceBytes),rev:revision&&await revision.checksum(),ids:revision?.entries().map(row=>row.occurrenceId),picker:document.querySelector('#playlist').value}));
+ await put(xml);
+ await page.waitForFunction(()=>Boolean(revision));
+ await page.getByRole('button',{name:'Move down revision row 1',exact:true}).click();
+ const edited=await captured();
+ assert.equal(edited.source,edited.bytes);
+ await page.locator('#playlist').selectOption('1');
+ assert.ok(await page.locator('#discardDialog').isVisible());
+ await page.getByRole('button',{name:'Keep revision'}).click();
+ assert.deepEqual(await captured(),edited);
+ await page.locator('#reset').click();
+ await page.keyboard.press('Escape');
+ assert.deepEqual(await captured(),edited);
+ await put(xml.replace('Synthetic House','Synthetic Second Folder'));
+ await page.locator('#discardDialog').waitFor();
+ await page.getByRole('button',{name:'Keep revision'}).click();
+ assert.deepEqual(await captured(),edited);
+ // Delay acceptance after the bytes have been checked and cancel the operation
+ // while the read is still tentative. Late completion must not open a dialog.
+ await page.evaluate(()=>{
+  const parse=parsePlaylistSnapshot;
+  parsePlaylistSnapshot=async input=>{const model=await parse(input);await new Promise(resolve=>window.releaseFixture=resolve);return model;};
+ });
+ await put(xml);
+ await page.waitForFunction(()=>typeof window.releaseFixture==='function');
+ await page.locator('#cancelSource').click();
+ await page.evaluate(()=>window.releaseFixture());
+ assert.deepEqual(await captured(),edited);
+ assert.equal(await page.locator('#discardDialog').isVisible(),false);
+ await page.locator('#playlist').selectOption('1');
+ await page.getByRole('button',{name:'Discard edits'}).click();
+ await page.waitForFunction(()=>playlistIndex===1);
+ assert.equal((await captured()).ids.length,0);
+ assert.deepEqual(outbound,[]);
+ console.log(JSON.stringify({engine,immutableSourceBytes:edited.source,editedDigest:edited.rev,exactOnCancelledReplacement:true,zeroOutbound:true}));
+});

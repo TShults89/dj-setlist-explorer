@@ -98,14 +98,21 @@ function openRevision(original) {
    if (from === to) return;
    expect(history.length < 40, 'The prototype revision has reached its 40-step Undo limit.');
    const next = [...current];
-   next.splice(to, 0, ...next.splice(from, 1)); history.push(current); current = Object.freeze(next);
+   next.splice(to, 0, ...next.splice(from, 1)); history.push({from:to, to:from}); current = Object.freeze(next);
   },
   remove(index) {
    expect(Number.isInteger(index) && index >= 0 && index < current.length, 'Invalid revision position.');
    expect(history.length < 40, 'The prototype revision has reached its 40-step Undo limit.');
-   history.push(current); current = Object.freeze(current.filter((_, position) => position !== index));
+   history.push({index, row:current[index]}); current = Object.freeze(current.filter((_, position) => position !== index));
   },
-  undo() { if (history.length) current = history.pop(); },
+  undo() {
+   const edit=history.pop();
+   if(!edit)return;
+   const next=[...current];
+   if(edit.row)next.splice(edit.index,0,edit.row);
+   else next.splice(edit.to,0,...next.splice(edit.from,1));
+   current=Object.freeze(next);
+  },
   async checksum() {
    return digest(utf8.encode(JSON.stringify(['P01-revision-v1', original.id, current.map(row => [row.occurrenceId, row.rawKey, row.state])])));
   }
@@ -114,7 +121,35 @@ function openRevision(original) {
 
 const byId = id => document.getElementById(id);
 const message = value => { byId('status').textContent = value; };
-let snapshot = null, original = null, revision = null, request = 0, paintSequence = 0, pageIndex = 0;
+let snapshot = null, original = null, revision = null, sourceBytes = null;
+let request = 0, reader = null, paintSequence = 0, pageIndex = 0, playlistIndex = 0;
+const warnOnClose = event => { event.preventDefault(); event.returnValue = ''; };
+const dirty = () => Boolean(revision?.canUndo());
+function cancelRead(){
+ request++;
+ reader?.abort();
+ reader=null;
+ byId('cancelSource').hidden=true;
+}
+function confirmDiscard(action){
+ if(!dirty())return Promise.resolve(true);
+ const dialog=byId('discardDialog');
+ if(dialog.open)return Promise.resolve(false);
+ byId('discardAction').textContent=action;
+ dialog.returnValue='keep';
+ dialog.showModal();
+ return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='discard'),{once:true}));
+}
+function readSource(file){
+ return new Promise((resolve,reject)=>{
+  const active=new FileReader();
+  reader=active;
+  active.addEventListener('load',()=>resolve(active.result),{once:true});
+  active.addEventListener('error',()=>reject(Error('The selected file could not be read.')),{once:true});
+  active.addEventListener('abort',()=>reject(Error('Reading was cancelled.')),{once:true});
+  active.readAsArrayBuffer(file);
+ });
+}
 const pageSize = 100;
 async function paint() {
  const sequence = ++paintSequence;
@@ -123,6 +158,9 @@ async function paint() {
  byId('revisionDigest').textContent = '—';
  byId('playlist').disabled = !snapshot?.playlists.length;
  byId('undo').disabled = !edit?.canUndo();
+ byId('dirtyStatus').textContent=dirty()?'Revision has local edits.':'';
+ if(dirty())window.addEventListener('beforeunload',warnOnClose);
+ else window.removeEventListener('beforeunload',warnOnClose);
  byId('reset').disabled = !edit;
  const local = byId('showBindings').checked;
  const visibleLength = Math.max(rows.length, original?.entries.length || 0);
@@ -165,39 +203,65 @@ async function paint() {
  }
 }
 function choose(index) {
+ playlistIndex=index;
  original = snapshot?.playlists[index] || null;
  revision = original && openRevision(original);
  pageIndex = 0;
- if (original) message(original.path.join(' / ') + ' loaded. Original remains immutable.');
+ if (original) {
+  byId('playlist').value=String(index);
+  message(original.path.join(' / ') + ' loaded. Original remains immutable.');
+ }
  return paint();
 }
 byId('source').addEventListener('change', async event => {
  const [file] = event.target.files;
  event.target.value = '';
  if (!file) return;
- const selected = ++request;
+ cancelRead();
+ const selected=request;
+ byId('cancelSource').hidden=false;
  message('Checking XML before display…');
  try {
   expect(file.size <= LIMITS.bytes, 'XML exceeds the 24 MiB prototype limit.');
-  const candidate = await parsePlaylistSnapshot(await file.arrayBuffer());
-  if (selected !== request) return;
+  const bytes=await readSource(file);
+  if(selected!==request)return;
+  reader=null;
+  const candidate=await parsePlaylistSnapshot(bytes);
+  if(selected!==request)return;
+  if(!await confirmDiscard('Open the checked source and discard this revision?')){
+   if(selected===request)message('The current source and revision were kept.');
+   return;
+  }
+  if(selected!==request)return;
   const options = candidate.playlists.map((value, index) => new Option(value.path.join(' / '), String(index)));
+  sourceBytes=bytes;
   snapshot = candidate;
   byId('showBindings').checked = false;
   byId('playlist').replaceChildren(...options);
   await choose(0);
   if (!options.length) message('Valid snapshot. No leaf playlists found.');
  } catch (error) { if (selected === request) message('XML not opened. ' + error.message); }
+ finally{if(selected===request){reader=null;byId('cancelSource').hidden=true;}}
 });
-byId('clear').addEventListener('click', () => {
- request++; snapshot = original = revision = null; byId('showBindings').checked = false;
+byId('cancelSource').addEventListener('click',()=>{cancelRead();message('Source check cancelled. The current revision was kept.');});
+byId('clear').addEventListener('click', async () => {
+ if(!await confirmDiscard('Clear the source and discard this revision?'))return;
+ cancelRead(); snapshot = original = revision = sourceBytes = null; byId('showBindings').checked = false;
  byId('playlist').replaceChildren(); pageIndex = 0; message('Local snapshots cleared.'); void paint();
 });
-byId('playlist').addEventListener('change', event => { void choose(Number(event.target.value)); });
+byId('playlist').addEventListener('change',async event=>{
+ const index=Number(event.target.value);
+ event.target.value=String(playlistIndex);
+ if(index===playlistIndex||!await confirmDiscard('Switch playlists and discard this revision?'))return;
+ cancelRead(); void choose(index);
+});
 byId('showBindings').addEventListener('change', () => { void paint(); });
 byId('previous').addEventListener('click', () => { pageIndex--; void paint(); });
 byId('next').addEventListener('click', () => { pageIndex++; void paint(); });
-byId('reset').addEventListener('click', () => { revision = openRevision(original); message('Revision reset to the immutable Original.'); void paint(); });
+byId('reset').addEventListener('click',async()=>{
+ if(!await confirmDiscard('Reset the revision and discard its edits?'))return;
+ cancelRead(); revision=openRevision(original); message('Revision reset to the immutable Original.'); void paint();
+});
 byId('undo').addEventListener('click', () => { revision.undo(); message('Revision edit undone.'); void paint(); });
 byId('revisionRows').addEventListener('click', event => {
  const button = event.target.closest('button[data-action]');
