@@ -1,0 +1,9 @@
+.playlist-workspace{width:min(1120px,calc(100vw - 24px))}
+.playlist-workspace .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.playlist-workspace section,.playlist-workspace .tables{margin-top:16px}
+.playlist-workspace .tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+.playlist-workspace .table{overflow:auto}
+.playlist-workspace code,.playlist-workspace small{overflow-wrap:anywhere}
+.playlist-workspace th,.playlist-workspace td{vertical-align:top}
+.playlist-workspace .table button{margin:2px}
+#p01-discardDialog{max-width:min(500px,90vw);background:#181a22;color:inherit;border:1px solid #514866;border-radius:10px}
