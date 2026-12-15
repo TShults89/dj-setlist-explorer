@@ -66,10 +66,10 @@ function xml(count,suffix=''){
 }
 await page.evaluate(source=>{
  const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
- const w=new Worker(url),messages=[],start=new Map(),transfers=new Map(),longTasks=[];
+ const w=new Worker(url),messages=[],start=new Map(),transfers=new Map(),longTasks=[],phases=[];
  performance.setResourceTimingBufferSize(100);
  if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
-  const observer=new PerformanceObserver(records=>longTasks.push(...records.getEntries().map(e=>e.duration)));
+  const observer=new PerformanceObserver(records=>longTasks.push(...records.getEntries().map(e=>({start:e.startTime,duration:e.duration}))));
   observer.observe({type:'longtask',buffered:false});
  }
  let active=0,current=null;
@@ -84,7 +84,7 @@ await page.evaluate(source=>{
  window.workerReplay={
   send(kind,id,mode,text){if(kind==='parse'){active=id;start.set(id,performance.now());}
    w.postMessage({kind,id,mode,file:text===undefined?null:new File([text],'synthetic-worker.xml')});},
-  messages,longTasks,transfers, catalog:()=>current, clear:()=>{current=null;},
+  messages,longTasks,phases,transfers, catalog:()=>current, clear:()=>{current=null;},
   stop:()=>{w.terminate();URL.revokeObjectURL(url);}
  };
 },code);
@@ -98,11 +98,13 @@ const readDigest=()=>page.evaluate(async()=>{
  return {hash,length:result.length,ids:result.slice(0,3).map(t=>t.id)};
 });
 const startPayload=await page.evaluate(()=>JSON.stringify(payloadFromSession()));
+const phase=label=>page.evaluate(label=>workerReplay.phases.push({label,at:performance.now()}),label);
 const reports=[];
 let id=0;
 try{
  for(const count of [3206,10000,100000]){
   const input=xml(count);
+  await phase('production DOM reference '+count);
   const legacy=await page.evaluate(async text=>{
    const previous=extractRekordboxXML(text);
    window.oldCatalog=previous;
@@ -116,6 +118,7 @@ try{
    else await page.evaluate(()=>{window.savedOld=null;window.oldCatalog=null;});
    const request=++id;
    const before={main:await mainHeap(),worker:await workerHeap(),processes:await rss()};
+   await phase('worker input and '+mode+' '+count);
    await page.evaluate(({id,mode,input})=>workerReplay.send('parse',id,mode==='tokenizer'?'tokenizer':'catalog',input),{id:request,mode,input});
    const first=await waitReceipt(request,'chunk');
    assert.equal(first.kind,'chunk',JSON.stringify(first));
@@ -126,12 +129,14 @@ try{
    const workerHeld={main:await mainHeap(),worker:await workerHeap(),processes:await rss()};
    let afterCopy=null,copyTime=null;
    if(mode!=='tokenizer'){
+    await phase('structured clone '+mode+' '+count);
     copyTime=await page.evaluate(id=>new Promise(resolve=>{
      const started=performance.now();
      workerReplay.transfers.set(id,done=>{workerReplay.transfers.delete(id);resolve(done-started);});
      workerReplay.send('transfer',id);
     }),request);
     afterCopy={main:await mainHeap(),worker:await workerHeap(),processes:await rss()};
+    await phase('main-thread exact digest '+mode+' '+count);
     const actual=await readDigest();
     assert.equal(actual.hash,legacy.hash);
     assert.equal(actual.length,count);
@@ -142,11 +147,15 @@ try{
    const released={main:await mainHeap(),worker:await workerHeap(),processes:await rss()};
    reports.push({count,mode,inputSha256:sha(input),priorCatalogHeap:retain,chunks:ready.chunks,stats:ready.stats,
     parseMs:ready.elapsed,cloneAndReceiveMs:copyTime,legacyDigest:legacy.hash,before,during,workerHeld,afterCopy,released});
-   if(mode==='candidate')await page.evaluate(text=>{window.savedOld=extractRekordboxXML(text);},input);
+   if(mode==='candidate'){
+    await phase('production DOM reference for concurrent old catalog '+count);
+    await page.evaluate(text=>{window.savedOld=extractRekordboxXML(text);},input);
+   }
   }
   await page.evaluate(()=>{window.oldCatalog=null;window.savedOld=null;});
  }
  const ordered=++id,fixture=await readFile(playlistFixture,'utf8');
+ await phase('playlist grammar and negative controls');
  await page.evaluate(({id,fixture})=>workerReplay.send('parse',id,'playlist',fixture),{id:ordered,fixture});
  const grammar=(await waitReceipt(ordered,'ready')).playlists;
  assert.deepEqual(grammar.leaves.map(l=>l.mode),['0','1']);
@@ -166,6 +175,7 @@ try{
  }
  const rejectedMemory={main:await mainHeap(),worker:await workerHeap(),processes:await rss()};
  const cancelling=++id,replacement=++id;
+ await phase('worker cancellation and supersession');
  await page.evaluate(({id,input})=>workerReplay.send('parse',id,'catalog',input),{id:cancelling,input:xml(100000)});
  await waitReceipt(cancelling,'chunk');
  const cancellationStart=await page.evaluate(({id,next,input})=>{
@@ -182,5 +192,6 @@ try{
  assert.deepEqual(requests,[]);
  console.log(JSON.stringify({artifactSha256:sha(await readFile(artifact)),workerSha256:sha(code),browser:browser.version(),
   reports,grammar,rejectedCases:6,rejectedMemory,cancellationLatencyMs,lateSuppression:true,unchangedProductionPayload:true,
-  longTasks:await page.evaluate(()=>workerReplay.longTasks),zeroOutbound:true},null,2));
+  longTasks:await page.evaluate(()=>workerReplay.longTasks.map(task=>({...task,
+   phase:[...workerReplay.phases].reverse().find(mark=>mark.at<=task.start)?.label??'setup'}))),zeroOutbound:true},null,2));
 }finally{await page.evaluate(()=>workerReplay.stop()).catch(()=>{});await browser.close();}
