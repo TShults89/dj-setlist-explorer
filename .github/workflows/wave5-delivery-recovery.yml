@@ -1,0 +1,35 @@
+name: Recover verified Wave 5 builds and hosted evidence
+on:
+  push:
+    branches: [verify/wave5-delivery-recovery]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Rebuild exact Clean artifacts and collect existing CI logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/wave5-recovery/package.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wave5-recovered-evidence
+          path: |
+            recovery-delivery/DJ_Setlist_Explorer_Wave_5_Recovered_Evidence.zip
+            recovery-delivery/DJ_Setlist_Explorer_Wave_5_SHA256SUMS.txt
+            recovery-delivery/DJ_Setlist_Explorer_Wave_5_Recovery_Handoff.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wave5-accepted-clean
+          path: recovery-delivery/DJ_Setlist_Explorer_Wave_5_Main_Clean.html
+          if-no-files-found: error
