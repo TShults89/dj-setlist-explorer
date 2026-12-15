@@ -33,6 +33,8 @@ function applyInsightFilter(){
  const filter=document.getElementById('insightWarningFilter').value;
  const cards=[...document.querySelectorAll('#studioWarnings [data-warning-kind]')];
  for(const card of cards)card.hidden=filter!=='all'&&card.dataset.warningKind!==filter;
+ const information=document.getElementById('studioInformation');
+ if(information)information.hidden=(filter!=='all'&&filter!=='selection')||!information.childElementCount;
  const empty=document.getElementById('insightNoWarnings');
  if(empty)empty.hidden=cards.some(card=>!card.hidden);
 }
