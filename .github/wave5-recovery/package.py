@@ -60,7 +60,7 @@ for slot, row in plan.items():
 def archive_job(args):
     slot, row, job = args
     info = json.loads(call('gh', 'api', f'repos/{repository}/actions/jobs/{job}'))
-    log = call('gh', 'api', f'repos/{repository}/actions/jobs/{job}/logs')
+    log = call('gh', 'api', '--allow-escape-sequences', f'repos/{repository}/actions/jobs/{job}/logs')
     file = evidence / 'ci' / f'job-{job}.log'
     file.write_bytes(log)
     text = log.decode('utf-8', errors='replace')
