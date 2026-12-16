@@ -1,0 +1,48 @@
+name: Wave 5 focused worker qualification
+on:
+  push:
+    branches: [verify/wave5-worker-qualification]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --user 1001
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - name: Verify and replay exact artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          worker=bc64ee71765663b942908ac6a217200d33399ea9
+          export_head=fb2eeedc8c678b6d429a7ae6983fcc5dfcccd825
+          git fetch origin "$worker" "$export_head"
+          test "$(git show -s --format=%T "$worker")" = 7635d85cbeb4df1700b93989a435a3ae21e53c6a
+          mkdir -p worker-receipts worker-source
+          git archive "$worker" prototypes/browser-worker-xml | tar -x -C worker-source
+          git show "$export_head:tests/fixtures/wave5/p02-synthetic.fixture.txt" > worker-source/fixture.xml
+          echo '309d1d6cc97fbecdf0e75c93b01673b85d27ab0cac560310bdcdb9835b92a551  worker-source/fixture.xml' | sha256sum -c -
+          curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16933819117/zip" -o worker-source/clean.zip
+          unzip -oq worker-source/clean.zip -d worker-source
+          clean=worker-source/DJ_Setlist_Explorer_Wave_5_Main_Clean.html
+          echo "472ed7091ad12a55f97ade5241839773e8727e62d14d5df49ba068baa8b869ef  $clean" | sha256sum -c -
+          script_dir=worker-source/prototypes/browser-worker-xml
+          python3 .github/wave5-recovery/prepare-bounded-worker-replay.py "$script_dir/replay.mjs" "$script_dir/bounded.mjs"
+          timeout --kill-after=5s 120s node "$script_dir/bounded.mjs" "$PWD" "$clean" worker-source/fixture.xml > worker-receipts/worker-hosted.json
+          node -e 'const r=require("./worker-receipts/worker-hosted.json"); if(r.reports.length!==9||r.rejectedCases!==6||!r.lateSuppression||!r.zeroOutbound||!r.unchangedProductionPayload) process.exit(1)'
+        shell: bash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wave5-focused-worker-evidence
+          path: worker-receipts/
