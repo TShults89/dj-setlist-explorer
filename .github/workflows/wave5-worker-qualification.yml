@@ -19,6 +19,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
       - run: npm ci --ignore-scripts
       - name: Verify and replay exact artifacts
         env:
@@ -33,7 +36,7 @@ jobs:
           git show "$export_head:tests/fixtures/wave5/p02-synthetic.fixture.txt" > worker-source/fixture.xml
           echo '309d1d6cc97fbecdf0e75c93b01673b85d27ab0cac560310bdcdb9835b92a551  worker-source/fixture.xml' | sha256sum -c -
           curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16933819117/zip" -o worker-source/clean.zip
-          unzip -oq worker-source/clean.zip -d worker-source
+          python3 -m zipfile -e worker-source/clean.zip worker-source
           clean=worker-source/DJ_Setlist_Explorer_Wave_5_Main_Clean.html
           echo "472ed7091ad12a55f97ade5241839773e8727e62d14d5df49ba068baa8b869ef  $clean" | sha256sum -c -
           script_dir=worker-source/prototypes/browser-worker-xml
