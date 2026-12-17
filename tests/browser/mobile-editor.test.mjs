@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 import {build} from '../../scripts/build-offline.mjs';
 import {makeCatalog,toXml} from '../helpers/synthetic.mjs';
@@ -9,7 +10,8 @@ import {makeCatalog,toXml} from '../helpers/synthetic.mjs';
 test('coarse editor controls, modal focus and exact validated edits at phone and desktop dimensions',async t=>{
  const browser=await chromium.launch();
  t.after(()=>browser.close());
- const html=await build(),digest=createHash('sha256').update(await readFile(html)).digest('hex');
+ const html=process.env.DJ_W5_MOBILE_HTML?pathToFileURL(process.env.DJ_W5_MOBILE_HTML):await build();
+ const digest=createHash('sha256').update(await readFile(html)).digest('hex');
  for(const [width,height,touch] of [[320,568,true],[390,844,true],[844,390,true],[1050,850,false]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,offline:true});
   const requests=[],page=await context.newPage();
@@ -26,7 +28,7 @@ test('coarse editor controls, modal focus and exact validated edits at phone and
     await saveProjectAs('Synthetic phone set');
     return activeProject.id;
    });
-   const durable=()=>page.evaluate(async id=>JSON.stringify((await readProject(id)).payload),savedId);
+   const durable=(target=page)=>target.evaluate(async id=>JSON.stringify((await readProject(id)).payload),savedId);
    const durableBefore=await durable();
    await activate('.application-nav [data-application-screen="editor"]');
    const initial=await page.evaluate(()=>playlist.map(t=>t.id));
@@ -69,6 +71,7 @@ test('coarse editor controls, modal focus and exact validated edits at phone and
    await page.locator('#studioLock').selectOption('position');
    await activate('#editorTrackDialog [data-editor-close]');
    const protectedFrame=await payload();
+   assert.ok(await page.locator('#editorSwap').isDisabled());
    await activate('#editorMove');
    assert.ok(await page.locator('#studioPosition').isDisabled());
    await page.keyboard.press('Escape');
@@ -80,12 +83,23 @@ test('coarse editor controls, modal focus and exact validated edits at phone and
    await page.locator('#studioPosition').selectOption('3');
    await activate('#editorTrackDialog [data-editor-close]');
    assert.deepEqual(await page.evaluate(()=>playlist.map(t=>t.id)),[...initial.slice(1,4),initial[0],...initial.slice(4)]);
+   const movedFrame=await payload();
+   assert.notEqual(movedFrame,protectedFrame);
+   assert.equal(await page.evaluate(()=>flushAutoSave(true)),true);
+   assert.equal(await durable(),movedFrame);
    await activate('#undoOrder');
    assert.deepEqual(await page.evaluate(()=>playlist.map(t=>t.id)),initial);
    assert.equal(await page.evaluate(()=>flushAutoSave(true)),true);
-   assert.deepEqual(JSON.parse(await durable()),JSON.parse(await payload()));
+   const undoneFrame=await payload();
+   assert.equal(await durable(),undoneFrame);
+   const reopened=await context.newPage();
+   await reopened.goto(html.href);
+   await reopened.waitForFunction(()=>document.body.dataset.sessionReady==='true'&&document.body.dataset.recoveryReady==='true');
+   assert.equal(await reopened.evaluate(id=>openSavedProject(id),savedId),true);
+   assert.equal(await reopened.evaluate(()=>JSON.stringify(payloadFromSession())),undoneFrame);
+   assert.equal(await durable(reopened),undoneFrame);
    assert.deepEqual(requests,[]);
-   console.log(JSON.stringify({width,height,touch,artifactSha256:digest,...layout,exactUntouchedPayload:true,protectedMoveRefused:true,moveUndoExact:true}));
+   console.log(JSON.stringify({width,height,touch,artifactSha256:digest,...layout,exactUntouchedPayload:true,protectedMoveRefused:true,protectedSwapDisabled:true,moveUndoExact:true,exactIndexedDBAndNamedReopen:true}));
   }finally{await context.close();}
  }
 });
