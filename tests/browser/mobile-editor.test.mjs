@@ -50,6 +50,14 @@ test('coarse editor controls, modal focus and exact validated edits at phone and
    assert.match(await page.locator('#editorTrackDialog').getAttribute('aria-describedby'),/studioTrackTitle/);
    await page.keyboard.press('Escape');
    await page.waitForFunction(()=>document.activeElement.id==='editorTrackMore');
+   await activate('#editorTrackMore');
+   const adjacent=await page.evaluate(()=>new Promise(resolve=>{
+    const dialog=document.getElementById('editorTrackDialog');
+    dialog.addEventListener('close',()=>resolve(document.activeElement.id),{once:true});
+    dialog.close();
+    document.getElementById('editorMove').focus();
+   }));
+   assert.equal(adjacent,'editorMove','a queued close must preserve an intentional next control');
    await page.locator('#editorMove').focus();
    await page.keyboard.press('Enter');
    await page.waitForFunction(()=>document.activeElement.id==='studioPosition');

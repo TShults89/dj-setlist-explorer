@@ -168,9 +168,14 @@ function initializeContextualEditor(root,returnToEditor){
   }
  });
  el('editorTrackDialog').addEventListener('close',()=>{
-  if(el('editorTrackDialog').open||!isActive()||el('application-editor').hidden)return;
+  const dialog=el('editorTrackDialog');
+  if(dialog.open||!isActive()||el('application-editor').hidden)return;
   const opener=trackToolOpener;
   trackToolOpener=null;
+  // Native dialog close may have restored focus already. Its queued close
+  // event must not steal focus from a control the user has since selected.
+  const active=document.activeElement;
+  if(active!==document.body&&active!==opener&&!dialog.contains(active))return;
   revealSelected();
   if(opener&&!opener.disabled&&opener.getClientRects().length)opener.focus({preventScroll:true});
   else if(!bar.hidden)el('editorTrackMore').focus({preventScroll:true});
