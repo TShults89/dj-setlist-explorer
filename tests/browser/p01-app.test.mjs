@@ -33,12 +33,18 @@ test('P01 in the application keeps Original, dirty Revision and the production p
  await page.waitForFunction(()=>readPlaylistRevision()?.entries.length===5);
  const inspect=()=>page.evaluate(async()=>{const r=readPlaylistRevision();return {source:r.sourceSha256,name:r.name,mode:r.mode,rows:r.entries.map(row=>[row.occurrenceId,row.rawKey,row.state]),digest:await r.checksum()};});
  const original=await inspect();
+ assert.deepEqual(await panel.locator('#p01-playlist option').allTextContents(),[
+  'ROOT / Synthetic House / Exact ID Order','ROOT / Synthetic House / Empty','ROOT / Exact Location Order'
+ ]);
+ const originalTable=await panel.locator('#p01-originalRows').innerHTML();
  assert.equal(original.source,sourceSha);
  assert.equal(new Set(original.rows.map(row=>row[0])).size,5);
  assert.deepEqual(original.rows.map(row=>row.slice(1)),[['8','resolved'],['7','resolved'],['8','resolved'],['999','missing'],['007','missing']]);
  assert.equal(await panel.locator('#p01-showBindings').isChecked(),false);
  await panel.getByRole('button',{name:'Move down revision row 1',exact:true}).click();
  const edited=await inspect();
+ assert.equal(await panel.locator('#p01-originalRows').innerHTML(),originalTable);
+ assert.equal(await page.evaluate(()=>{const r=readPlaylistRevision();return Object.isFrozen(r.entries)&&r.entries.every(row=>Object.isFrozen(row));}),true);
  assert.deepEqual(edited.rows,[original.rows[1],original.rows[0],...original.rows.slice(2)]);
  await panel.locator('#p01-playlist').selectOption('2');
  await page.getByRole('button',{name:'Keep revision',exact:true}).click();
@@ -60,6 +66,13 @@ test('P01 in the application keeps Original, dirty Revision and the production p
  await page.waitForFunction(()=>readPlaylistRevision()?.mode==='1');
  assert.deepEqual((await inspect()).rows.map(row=>row[2]),['resolved','resolved','ambiguous','missing']);
  assert.deepEqual(await page.evaluate(async()=>({working:JSON.stringify(payloadFromSession()),stored:JSON.stringify((await readProject(activeProject.id)).payload)})),originalProject);
+ const reloaded=await context.newPage();
+ await reloaded.goto(page.url());
+ await reloaded.waitForFunction(()=>document.body.dataset.recoveryReady==='true');
+ assert.equal(await reloaded.evaluate(()=>readPlaylistRevision()),null);
+ const savedId=await page.evaluate(()=>activeProject.id);
+ assert.equal(await reloaded.evaluate(id=>openSavedProject(id),savedId),true);
+ assert.equal(await reloaded.evaluate(()=>JSON.stringify(payloadFromSession())),originalProject.working);
  assert.deepEqual(requests,[]);
- console.log(JSON.stringify({engine,sourceSha,existingProjectExact:true,dirtyCancelAndReopen:true,zeroOutbound:true}));
+ console.log(JSON.stringify({engine,sourceSha,existingProjectExact:true,dirtyCancelAndReopen:true,sourceHierarchyExact:true,originalUnchanged:true,ephemeralAfterReload:true,zeroOutbound:true}));
 });
