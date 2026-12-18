@@ -16,7 +16,8 @@
     "styles/build-screen.css",
     "styles/contextual-editor.css",
     "styles/application-integration.css",
-    "styles/saved-projects.css"
+    "styles/saved-projects.css",
+    "styles/playlist-review.css"
   ],
   "scripts": [
     "state/session.js",
@@ -80,6 +81,7 @@
     "ui/build-screen.js",
     "ui/contextual-editor.js",
     "ui/exclusions.js",
+    "ui/playlist-workspace.js",
     "ui/home-screen.js",
     "ui/saved-projects.js",
     "ui/application-shell.js",
