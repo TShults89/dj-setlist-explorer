@@ -1,4 +1,19 @@
-function planGeneratedSet({confirmBounded=false}={}){
+function legacyGenerationCandidateScore(t,{i,p,b,e,prev,following,recent,recency,family,count}){
+    let score=quality(t)*.85-Math.abs(t.bpm-b)*4.8-Math.abs(energyGuess(t)-e)*14.5+preferenceImpact(t)*.8-recordingRecencyCost(recency.get(family));
+    let ty=tagType(t);if(cfg.style==='blend'){score+=p<.2?(ty==='groovy'||ty==='house'?5:ty==='bass'?-5:0):p>.38&&ty==='tech'?6:0;}
+    if(prev){let delta=Math.abs(t.bpm-prev.bpm);score-=Math.max(0,delta-1.2)*8.5;if(match(prev.key,t.key))score+=9;else if(camel(prev.key)&&camel(t.key))score-=5;else score-=1;score-=profileSlopePenalty(t,prev,p,count);}
+     // A fixed/kept track about to enter the mix also influences the preceding selection.
+     if(following){score+=match(t.key,following.key)?9:(camel(t.key)&&camel(following.key)?-5:0);score-=transitionPenalty(t,following)*1.25;}
+    const a=(t.artist||'').split(/[,/&]/)[0].toLowerCase().trim();if(a.length>4&&recent.some(x=>x.artist.toLowerCase().includes(a)))score-=13;
+    const minMix=Math.max(1.25,cfg.interval-1.35);if(t.seconds/60<minMix)score-=24;
+     // Variation now influences comparable tracks meaningfully. BPM, key, and genre still dominate.
+     const jitter=cfg.discovery==='deep'?21:cfg.discovery==='balanced'?8:14;
+    score+=Math.min(5,t.plays*.33)+hash(t.id,i,cfg.variation)*jitter;
+    // Avoid defaulting the set to unlabeled recovered duplicates when genre is trustworthy.
+    if(!t.genre)score-=5;
+ return score;
+}
+function planGeneratedSet({confirmBounded=false,candidateScore=legacyGenerationCandidateScore,observeCandidate=null}={}){
  if(library.length)requirePlanningPeak();
  buildProfiles();
  const {basic:eligible,excluded,pool}=generationPoolStages();
@@ -18,18 +33,8 @@ function planGeneratedSet({confirmBounded=false}={}){
   if(pins.slots.has(i)){winner=pins.slots.get(i).track;out.push(winner);used.add(winner.id);names.add(recordingKey(winner));recent=out.slice(-7);continue;}
   for(let t of pool){const family=recordingKey(t);
    if(used.has(t.id)||names.has(family)||pins.reservedIds.has(t.id)||pins.reservedNames.has(family)||!canSelectFreeCandidate(t))continue;
-    let score=quality(t)*.85-Math.abs(t.bpm-b)*4.8-Math.abs(energyGuess(t)-e)*14.5+preferenceImpact(t)*.8-recordingRecencyCost(recency.get(family));
-    let ty=tagType(t);if(cfg.style==='blend'){score+=p<.2?(ty==='groovy'||ty==='house'?5:ty==='bass'?-5:0):p>.38&&ty==='tech'?6:0;}
-    if(prev){let delta=Math.abs(t.bpm-prev.bpm);score-=Math.max(0,delta-1.2)*8.5;if(match(prev.key,t.key))score+=9;else if(camel(prev.key)&&camel(t.key))score-=5;else score-=1;score-=profileSlopePenalty(t,prev,p,count);}
-     // A fixed/kept track about to enter the mix also influences the preceding selection.
-     const following=pins.slots.get(i+1)?.track;if(following){score+=match(t.key,following.key)?9:(camel(t.key)&&camel(following.key)?-5:0);score-=transitionPenalty(t,following)*1.25;}
-    const a=(t.artist||'').split(/[,/&]/)[0].toLowerCase().trim();if(a.length>4&&recent.some(x=>x.artist.toLowerCase().includes(a)))score-=13;
-    const minMix=Math.max(1.25,cfg.interval-1.35);if(t.seconds/60<minMix)score-=24;
-     // Variation now influences comparable tracks meaningfully. BPM, key, and genre still dominate.
-     const jitter=cfg.discovery==='deep'?21:cfg.discovery==='balanced'?8:14;
-    score+=Math.min(5,t.plays*.33)+hash(t.id,i,cfg.variation)*jitter;
-    // Avoid defaulting the set to unlabeled recovered duplicates when genre is trustworthy.
-    if(!t.genre)score-=5;
+   const score=candidateScore(t,{i,p,b,e,prev,following:pins.slots.get(i+1)?.track,recent,recency,family,count});
+   observeCandidate?.(i,t.id,score);
     if(score>best){winner=t;best=score;}
   }
   if(!winner)throw new ConstraintError('Not enough distinct eligible tracks to fill the unprotected slots. Previous set retained.');

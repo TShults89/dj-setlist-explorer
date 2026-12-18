@@ -68,6 +68,8 @@
     "persistence/projects.js",
     "persistence/autosave.js",
     "ui/discovery.js",
+    "music/musical-facts.js",
+    "music/musical-shadow-operations.js",
     "ui/insights.js",
     "ui/workspace.js",
     "ui/must-play.js",
