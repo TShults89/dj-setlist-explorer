@@ -135,3 +135,42 @@
  .application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #discoverTable{min-width:0;width:100%}
  .application-active :is(#editorLibraryDialog,#editorSwapLibraryHost) #discoverTable :is(th,td):nth-child(3){display:none}
 }
+@media(pointer:coarse){
+ .application-active :is(#editorToolbar,#editorTrackBar,#editorTrackDialog) :is(button,select){
+  min-width:44px;
+  min-height:44px;
+ }
+ .application-active #editorToolbar{column-gap:6px;row-gap:4px}
+ .application-active #editorToolbar .button{white-space:normal}
+ .application-active .editor-track-actions{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(64px,1fr));
+  width:100%;
+ }
+ .application-active .editor-track-actions .button{
+  white-space:normal;
+  padding-inline:4px;
+ }
+ .application-active .editor-selection strong{
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+ }
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:450px){
+ .application-active #application-editor:not([hidden]){padding-block:5px}
+ .application-active #studioWorkspace .studio-order{padding-block:5px}
+ .application-active #studioWorkspace .studio-heading{margin-bottom:4px}
+ .application-active #editorTrackBar:not([hidden]){
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+  padding-top:5px;
+ }
+ .application-active #editorToolbar{margin-bottom:5px}
+}
+@media(pointer:coarse) and (max-height:600px){
+ .application-active #application-editor:not([hidden]){overflow-y:auto}
+ .application-active #studioWorkspace .studio-order{overflow:visible}
+ .application-active #studioList{min-height:96px}
+}

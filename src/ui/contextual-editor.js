@@ -11,7 +11,7 @@ function initializeContextualEditor(root,returnToEditor){
   ['editorLibraryDialog','Browse music']
  ];
  root.insertAdjacentHTML('beforeend',nativeDialogs.map(([id,title])=>`
-  <dialog id="${id}" class="editor-dialog" aria-labelledby="${id}Title">
+  <dialog id="${id}" class="editor-dialog" aria-labelledby="${id}Title"${id==='editorTrackDialog'?' aria-describedby="studioTrackTitle"':''}>
    <header><h2 id="${id}Title">${title}</h2><button class="button" type="button" data-editor-close>Done</button></header>
   </dialog>`).join(''));
  const toolbar=document.createElement('div');
@@ -26,14 +26,16 @@ function initializeContextualEditor(root,returnToEditor){
  const bar=document.createElement('div');
  bar.id='editorTrackBar';
  bar.hidden=true;
+ bar.setAttribute('role','group');
+ bar.setAttribute('aria-labelledby','editorSelectedTitle');
  bar.innerHTML=`
   <div class="editor-selection"><strong id="editorSelectedTitle"></strong><span id="editorSelectedFacts"></span></div>
   <div class="editor-track-actions">
    <button class="button" id="editorSwap" type="button" data-editor-command="studioSwap">Swap</button>
-   <button class="button" id="editorMove" type="button" data-editor-tool="move">Move</button>
-   <button class="button" id="editorProtection" type="button" data-editor-tool="protection">Keep / Lock</button>
+   <button class="button" id="editorMove" type="button" data-editor-tool="move" aria-haspopup="dialog" aria-controls="editorTrackDialog">Move</button>
+   <button class="button" id="editorProtection" type="button" data-editor-tool="protection" aria-haspopup="dialog" aria-controls="editorTrackDialog">Keep / Lock</button>
    <button class="button" id="editorRemove" type="button" data-editor-command="studioRemove">Remove</button>
-   <button class="button" id="editorTrackMore" type="button" data-editor-tool="more" aria-label="More track actions">More</button>
+   <button class="button" id="editorTrackMore" type="button" data-editor-tool="more" aria-label="More track actions" aria-haspopup="dialog" aria-controls="editorTrackDialog">More</button>
   </div>`;
  el('studioList').after(bar);
  el('editorSetDialog').insertAdjacentHTML('beforeend',`
@@ -67,6 +69,7 @@ function initializeContextualEditor(root,returnToEditor){
  }
  let mode='';
  let libraryOpener=null;
+ let trackToolOpener=null;
  let wasCompatibility=null;
  const isActive=()=>document.body.classList.contains('application-active');
  function place(compatibility){
@@ -121,8 +124,12 @@ function initializeContextualEditor(root,returnToEditor){
   exclusions.innerHTML=tool==='more'?exclusionActions(playlist.find(track=>String(track.id)===studioSelectedId),'next'):'';
   el('editorTrackDialogTitle').textContent=tool==='move'?'Move track':tool==='protection'?'Keep / Lock':tool==='rating'?'Rate track':'More track actions';
   el('editorTrackNotice').textContent='';
-  if(!dialog.open)dialog.showModal();
-  if(focusId&&!el(focusId).disabled)el(focusId).focus({preventScroll:true});
+  if(!dialog.open){
+   trackToolOpener=document.activeElement;
+   dialog.showModal();
+  }
+  const control=el(focusId||(tool==='move'?'studioPosition':''));
+  if(control&&!control.disabled&&control.getClientRects().length)control.focus({preventScroll:true});
  }
  function openLibrary(opener=document.activeElement){
   libraryOpener=opener;
@@ -159,6 +166,20 @@ function initializeContextualEditor(root,returnToEditor){
    mode='';
    libraryOpener?.focus({preventScroll:true});
   }
+ });
+ el('editorTrackDialog').addEventListener('close',()=>{
+  const dialog=el('editorTrackDialog');
+  if(dialog.open||!isActive()||el('application-editor').hidden)return;
+  const opener=trackToolOpener;
+  trackToolOpener=null;
+  // Native dialog close may have restored focus already. Its queued close
+  // event must not steal focus from a control the user has since selected.
+  const active=document.activeElement;
+  if(active!==document.body&&active!==opener&&!dialog.contains(active))return;
+  revealSelected();
+  if(opener&&!opener.disabled&&opener.getClientRects().length)opener.focus({preventScroll:true});
+  else if(!bar.hidden)el('editorTrackMore').focus({preventScroll:true});
+  else el('studioSetTitle').focus({preventScroll:true});
  });
  el('editorAdd').addEventListener('click',event=>openLibrary(event.currentTarget));
  el('editorMore').addEventListener('click',()=>{
