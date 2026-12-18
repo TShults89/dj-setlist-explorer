@@ -50,20 +50,26 @@ test('Q01 operation adapters compare 3206 and 10000 track inputs without committ
   assert.ok(generation.scoreCount>0&&generation.scoresAgree);
   assert.equal(generation.shadow.ids[0],'0007');
   const candidates=plain(app.run(`(()=>{
-   const candidate=library[9];
+   const candidate=library[9],adds=q01AddShadow(candidate),swaps=q01SwapShadow(1);
    const pack=({index,score,compatible,known})=>({index,score,compatible,known});
-   return {legacyAdd:getPlacementChoices(candidate).map(pack),shadowAdd:q01AddShadow(candidate).map(pack),
-    refusalAtOpening:q01AddShadow(candidate).find(row=>row.index===0).refusal,
+   return {legacyAdd:getPlacementChoices(candidate).map(pack),shadowAdd:adds.map(pack),
+    refusalAtOpening:adds.find(row=>row.index===0).refusal,
     legacySwap:rankedReplacementCandidates(1).map(({track,metric})=>[track.id,metric.score,metric.hits,metric.total]),
-    shadowSwap:q01SwapShadow(1).map(row=>[row.id,row.score,row.hits,row.total]),
-    blockedSwap:q01SwapShadow(0),edge:q01SwapShadow(1)[0].edges[0]};
+    shadowSwap:swaps.map(row=>[row.id,row.score,row.hits,row.total]),
+    blockedSwap:q01SwapShadow(0),edges:swaps[0].edges,
+    expectedOutgoing:playlist[2].bpm-library.find(row=>row.id===swaps[0].id).bpm,
+    outgoingAdd:adds.find(row=>row.index===1).edges[1].tempoDelta,
+    expectedAdd:playlist[1].bpm-candidate.bpm,zeroLimit:q01SwapShadow(1,0)};
   })()`));
   assert.deepEqual(candidates.shadowAdd,candidates.legacyAdd);
   assert.deepEqual(candidates.shadowSwap,candidates.legacySwap);
   assert.match(candidates.refusalAtOpening,/locked slot/);
   assert.deepEqual(candidates.blockedSwap,[]);
-  assert.equal(candidates.edge.harmonic,'unknown');
-  assert.equal(candidates.edge.tempoDelta,null);
+  assert.equal(candidates.edges[0].harmonic,'unknown');
+  assert.equal(candidates.edges[0].tempoDelta,null);
+  assert.equal(candidates.edges[1].tempoDelta,candidates.expectedOutgoing);
+  assert.equal(candidates.outgoingAdd,candidates.expectedAdd);
+  assert.deepEqual(candidates.zeroLimit,[]);
   assert.equal(app.run('JSON.stringify(payloadFromSession())'),before);
   assert.equal(app.run('csv()'),csv);
   assert.equal(JSON.stringify([...app.storage]),storage);

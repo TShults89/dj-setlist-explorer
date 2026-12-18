@@ -49,7 +49,7 @@ function q01AddShadow(track){
   const previous=playlist[index-1],next=playlist[index];
   const position=index/Math.max(1,n);
   const neighbors=[previous,next].filter(Boolean).map(get);
-  const edges=neighbors.map(neighbor=>musicalTransitionFacts(neighbor,fact));
+  const edges=[previous&&musicalTransitionFacts(get(previous),fact),next&&musicalTransitionFacts(fact,get(next))].filter(Boolean);
   let score=quality(track)*.6+preferenceImpact(track)*.75-Math.abs(tempo-desiredBpm(position))*5-
    Math.abs(fact.energy.legacy-desiredEnergy(position))*7;
   let compatible=0,known=0;
@@ -66,10 +66,11 @@ function q01AddShadow(track){
  }).sort((a,b)=>b.score-a.score);
 }
 function q01SwapShadow(slot,limit=12){
- if(!Number.isInteger(slot)||!playlist[slot])return [];
+ if(limit===0||!Number.isInteger(slot)||!playlist[slot])return [];
  const get=q01OperationFacts(),original=get(playlist[slot]);
  const pos=slot/Math.max(1,playlist.length-1),bpm=desiredBpm(pos),energy=desiredEnergy(pos);
- const neighbors=[playlist[slot-1],playlist[slot+1]].filter(Boolean).map(get);
+ const previous=playlist[slot-1],next=playlist[slot+1];
+ const neighbors=[previous,next].filter(Boolean).map(get);
  const ranked=[];
  for(const track of filterRecommendationPool('swap')){
   if(swapEligibility(track,slot)||!suggestedSwapGenreAllowed(track))continue;
@@ -81,7 +82,7 @@ function q01SwapShadow(slot,limit=12){
   else if(tag==='other'||tag==='dance')score-=15;
   if(['tech','house','groovy','bass'].includes(tag))score+=7;
   else if(tag==='other')score-=28;
-  const edges=neighbors.map(neighbor=>musicalTransitionFacts(neighbor,fact));
+  const edges=[previous&&musicalTransitionFacts(get(previous),fact),next&&musicalTransitionFacts(fact,get(next))].filter(Boolean);
   let hits=0;
   for(const [i,edge] of edges.entries()){
    if(edge.harmonic==='compatible'){score+=38;hits++;}
@@ -98,7 +99,6 @@ function q01SwapShadow(slot,limit=12){
  for(const row of ranked){
   if(ids.has(row.id)||families.has(row.family))continue;
   ids.add(row.id);families.add(row.family);readback.push(row);
-  if(readback.length===limit)break;
  }
- return readback;
+ return readback.slice(0,limit);
 }
