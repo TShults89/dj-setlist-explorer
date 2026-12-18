@@ -65,6 +65,7 @@ function renderMusicalInsights(){
  el('studioArtistInsight').textContent=names?names+' · '+formatArtistInfluence(cfg.influence)+' sound influence · Direct inclusion '+(cfg.featureArtists?'on':'off')+'. '+rows.filter(r=>preferredDirectIds.has(r.track.id)).length+' selected tracks credit a preferred artist. Fit percentages are uncalibrated heuristic scores from genre, tempo, label and artist metadata. Use them as relative guidance only.':'No preferred artists selected. Add artist guidance in Build a Set to see metadata fit.';
  renderBpmJourney(rows);
  if(typeof applyInsightFilter==='function')applyInsightFilter();
+ observeQ01Insights(data,{pool:el('planningPoolDetails').textContent,constraints:el('studioCurrentConstraints').textContent,harmonic:el('harmonic').textContent});
 }
 let planningDetailsPending=false;
 function schedulePlanningDetails(){
