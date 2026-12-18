@@ -1,0 +1,38 @@
+name: Verify exact Wave 5 P01 checkpoint
+on:
+  push:
+    branches: [verify/wave5-pr74-p01]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - name: Verify and test the P01-only tree
+        shell: bash
+        run: |
+          p01=dfb8e16b92de5af7e1e47c9b6661a631dbaa69ce
+          tree=cd382755b0e062e797dd1f612cfee47fc2603334
+          test "$(git rev-parse HEAD^)" = "$p01"
+          test "$(git rev-parse "$p01^{tree}")" = "$tree"
+          git show -s --format='Exact P01 %H %T %P' "$p01"
+          mkdir p01-exact
+          git archive "$p01" | tar -x -C p01-exact
+          cd p01-exact
+          npm ci --ignore-scripts
+          node scripts/build-offline.mjs
+          echo 'e2ae1f8cdd309b4be3386738da8cc2623de1d507430db3acb952c9e11dfd51a2  dist/dj-setlist-explorer.html' | sha256sum -c -
+          for browser in chromium firefox webkit; do
+            DJ_W5_PLAYLIST_ENGINE="$browser" node --test tests/browser/p01-app.test.mjs
+          done
