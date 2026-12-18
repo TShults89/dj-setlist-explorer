@@ -2,6 +2,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
  const mode=document.getElementById('xmlImportMode')?.value||'review';
  if(projectBusy||importBusy||autoRecovering||refreshBusy){importNotice('Finish the current library, project, recovery or refresh operation before importing.','error');return;}
+ const fixtureRequested=takeFixtureImportRequest?.()??false;
  const originalStamp=autosaveStamp();
  importBusy=true;
  const btn=document.querySelector('label[for="newXmlFile"]');
@@ -30,6 +31,7 @@ document.getElementById('newXmlFile').addEventListener('change',async e=>{
   if(activeProject&&!update)throw Error('Start a new set before importing a different collection. Your named set stays saved.');
   let historyReset=false,starterCancelled='';
   applyLibrary(next,{name:file.name,importedAt:new Date().toISOString(),excludedAppleMusic:excludedApple,xmlEntries:allParsed.length,revision},true,update,{onHistoryReset:()=>{historyReset=true;},onStarterCancelled:message=>{starterCancelled=message;}});
+  void captureFixtureImport?.(file,fixtureRequested,library);
   const summary=catalogStats(library);
 
   let note='ACTIVE LIBRARY VERIFIED: '+file.name+' · '+summary.count.toLocaleString()+' tracks indexed · '+summary.apple.toLocaleString()+' of '+appleTotal.toLocaleString()+' source Apple Music references indexed. '+(excludedApple?'Excluded '+excludedApple.toLocaleString()+' Apple Music '+(excludedApple===1?'entry':'entries')+' from imported XML. '+reimportApple+'. ':'')+'Signature '+summary.fingerprint+'. '+added.toLocaleString()+' added / '+removed.toLocaleString()+' removed TrackIDs. Your preferred artists and musical controls are preserved. '+(update?'Confirmed same-collection update; exact prior set retained.':'New collection: previous track annotations, locks, order and histories were cleared; Undo restores the exact previous session.');
