@@ -27,7 +27,8 @@ async function fixtureExportSource(file){
  for(const node of collection.children){
   if(node.localName!=='TRACK')continue;
   const id=node.getAttribute('TrackID'),location=node.getAttribute('Location'),path=fixtureLocalPath(location);
-  byId.set(id,{node,location,path,evidence:fixtureRecordingEvidence(normalized.get(id))});
+  const track=normalized.get(id);
+  byId.set(id,{node,location,path,evidence:fixtureRecordingEvidence(track),editionStatus:recordingVersion(track).status});
   if(path)paths.set(path,(paths.get(path)||0)+1);
  }
  return {digest,doc,byId,paths};
@@ -42,7 +43,9 @@ function playlistFixtureDecision(rows,source){
   if(!reason&&!actual)reason='Missing exact source TrackID.';
   if(!reason&&(!actual.path||source.paths.get(actual.path)!==1))reason='Missing or ambiguous local media reference.';
   if(!reason&&actual.location!==row.location)reason='Relocated source reference.';
-  if(!reason&&actual.evidence!==row.evidence)reason='Changed or unresolved recording-version binding.';
+  if(!reason&&(actual.evidence!==row.evidence||['unknown','conflict'].includes(actual.editionStatus))){
+   reason='Changed or unresolved recording-version binding.';
+  }
   return {...row,reason,actual};
  });
 }

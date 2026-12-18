@@ -52,13 +52,18 @@ test('P02 exact Clean application binds both workflows and supplies only confirm
    {...base,occurrence:'changed-location',location:'file://localhost/synthetic/elsewhere.wav'},
    {...base,occurrence:'missing-id',id:'9999'},{...base,occurrence:'unresolved',refusal:'Original source occurrence is ambiguous.'}];
   const binding=playlistFixtureDecision(rows,source);
+  sourceEntry.editionStatus='conflict';
+  const conflictedVersion=playlistFixtureDecision([base],source)[0].reason;
+  sourceEntry.editionStatus='credited';
   source.paths.set(sourceEntry.path,2);
-  return {same:binding[0].reason,refused:binding.slice(1).map(row=>row.reason),ambiguousPath:playlistFixtureDecision([base],source)[0].reason};
+  return {same:binding[0].reason,refused:binding.slice(1).map(row=>row.reason),conflictedVersion,
+   ambiguousPath:playlistFixtureDecision([base],source)[0].reason};
  },xml.toString());
  assert.equal(refusal.same,'');
  assert.deepEqual(refusal.refused,['Ambiguous occurrence identity.','Changed or unresolved recording-version binding.',
   'Relocated source reference.','Missing exact source TrackID.','Original source occurrence is ambiguous.']);
  assert.match(refusal.ambiguousPath,/ambiguous local media reference/);
+ assert.equal(refusal.conflictedVersion,'Changed or unresolved recording-version binding.');
  await home();await open();
  const working=()=>page.evaluate(()=>JSON.stringify(payloadFromSession()));
  const productionBefore=await working();
