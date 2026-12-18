@@ -50,19 +50,66 @@ test('Q01 operation adapters compare 3206 and 10000 track inputs without committ
   assert.ok(generation.scoreCount>0&&generation.scoresAgree);
   assert.equal(generation.shadow.ids[0],'0007');
   const candidates=plain(app.run(`(()=>{
-   const candidate=library[9],adds=q01AddShadow(candidate),swaps=q01SwapShadow(1);
+   const candidate=library[9],adds=q01AddShadow(candidate),swaps=q01SwapShadow(1,library.length);
    const pack=({index,score,compatible,known})=>({index,score,compatible,known});
    return {legacyAdd:getPlacementChoices(candidate).map(pack),shadowAdd:adds.map(pack),
     refusalAtOpening:adds.find(row=>row.index===0).refusal,
-    legacySwap:rankedReplacementCandidates(1).map(({track,metric})=>[track.id,metric.score,metric.hits,metric.total]),
+    legacySwap:rankedReplacementCandidates(1,()=>true,library.length).map(({track,metric})=>[track.id,metric.score,metric.hits,metric.total]),
     shadowSwap:swaps.map(row=>[row.id,row.score,row.hits,row.total]),
     blockedSwap:q01SwapShadow(0),edges:swaps[0].edges,
     expectedOutgoing:playlist[2].bpm-library.find(row=>row.id===swaps[0].id).bpm,
     outgoingAdd:adds.find(row=>row.index===1).edges[1].tempoDelta,
-    expectedAdd:playlist[1].bpm-candidate.bpm,zeroLimit:q01SwapShadow(1,0)};
+    expectedAdd:playlist[1].bpm-candidate.bpm,zeroLimit:q01SwapShadow(1,0),
+    tieCount:swaps.filter((row,i)=>i>0&&row.score===swaps[i-1].score).length,
+    poolIds:filterRecommendationPool('swap').map(row=>row.id)};
+  })()`));
+  const componentDelta=plain(app.run(`(()=>{
+   const candidate=library[9],neighbor=playlist[2],bpm=neighbor.bpm;
+   const snapshot=()=>({
+    legacyAdd:placeAnalysis(candidate,2).score,
+    shadowAdd:q01AddShadow(candidate).find(row=>row.index===2).score,
+    legacySwap:swapMetric(candidate,1).score,
+    shadowSwap:q01SwapShadow(1,library.length).find(row=>row.id===candidate.id).score
+   });
+   const generationProbe=planner=>{
+    const stop={};let first;
+    const observe=(slot,id,score)=>{first={slot,id,score};throw stop;};
+    try{planner(observe);}catch(error){if(error!==stop)throw error;}
+    return first;
+   };
+   const authoritative=observeCandidate=>planGeneratedSet({observeCandidate});
+   const originalQuality=quality;
+   const controlLegacy=generationProbe(authoritative),controlShadow=generationProbe(q01GenerationShadow);
+   let raisedLegacy,raisedShadow;
+   try{
+    quality=track=>originalQuality(track)+4;
+    raisedLegacy=generationProbe(authoritative);raisedShadow=generationProbe(q01GenerationShadow);
+   }finally{quality=originalQuality;}
+   try{
+    neighbor.bpm=candidate.bpm;
+    const control=snapshot();
+    neighbor.bpm=candidate.bpm+10;
+    const measured=snapshot();
+    return {neighbor:Object.fromEntries(Object.keys(control).map(k=>[k,control[k]-measured[k]])),
+     generation:{controlLegacy,controlShadow,raisedLegacy,raisedShadow}};
+   }finally{neighbor.bpm=bpm;}
   })()`));
   assert.deepEqual(candidates.shadowAdd,candidates.legacyAdd);
   assert.deepEqual(candidates.shadowSwap,candidates.legacySwap);
+  assert.ok(candidates.tieCount>0,'fixture must exercise exact score ties');
+  const poolOrder=new Map(candidates.poolIds.map((id,i)=>[id,i]));
+  for(const [i,row] of candidates.shadowSwap.entries()){
+   if(i>0&&row[1]===candidates.shadowSwap[i-1][1]){
+    assert.ok(poolOrder.get(candidates.shadowSwap[i-1][0])<poolOrder.get(row[0]),'equal scores keep pool order');
+   }
+  }
+  assert.deepEqual(componentDelta.neighbor,{legacyAdd:72,shadowAdd:72,legacySwap:54,shadowSwap:54});
+  const {controlLegacy,controlShadow,raisedLegacy,raisedShadow}=componentDelta.generation;
+  assert.deepEqual(controlLegacy,controlShadow);
+  assert.deepEqual(raisedLegacy,raisedShadow);
+  assert.equal(raisedLegacy.id,controlLegacy.id);
+  assert.equal(raisedLegacy.slot,controlLegacy.slot);
+  assert.ok(Math.abs(raisedLegacy.score-controlLegacy.score-3.4)<1e-8);
   assert.match(candidates.refusalAtOpening,/locked slot/);
   assert.deepEqual(candidates.blockedSwap,[]);
   assert.equal(candidates.edges[0].harmonic,'unknown');
@@ -76,6 +123,6 @@ test('Q01 operation adapters compare 3206 and 10000 track inputs without committ
   assert.equal(app.run("manualChange(['4','0007','9007199254740993','9007199254740994'],'synthetic refused')"),false);
   assert.equal(app.run('JSON.stringify(payloadFromSession())'),before);
   console.log(JSON.stringify({count,generationScores:generation.scoreCount,addPositions:candidates.shadowAdd.length,
-   swapRanked:candidates.shadowSwap.length,protectedRollbackExact:true,unchangedPayloadAndCsv:true}));
+   swapRanked:candidates.shadowSwap.length,exactSwapTies:candidates.tieCount,componentDelta,protectedRollbackExact:true,unchangedPayloadAndCsv:true}));
  }
 });
