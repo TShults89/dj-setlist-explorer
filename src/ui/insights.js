@@ -12,9 +12,10 @@ function selectionDiagnostic(message){
  return {message,id:null,kind:'selection',severity};
 }
 function setInsightData(){
- const n=playlist.length,rows=playlist.map((track,index)=>{
+ const n=playlist.length;
+ const rows=playlist.map((track,index)=>{
   const position=index/Math.max(1,n-1),previous=playlist[index-1];
-  return {track,index,position,energy:energyGuess(track),target:desiredEnergy(position),
+  return {track,index,position,bpm:trackTempo(track),energy:observedEnergy(track),target:desiredEnergy(position),
    targetBpm:desiredBpm(position),rated:energyIsRated(track),previous,
    keyState:keyTransition(previous,track).state,transition:keyDescription(previous,track),fit:artistSimilarity(track)};
  });
@@ -22,32 +23,38 @@ function setInsightData(){
  const information=diagnostics.filter(entry=>entry.severity==='info');
  const warnings=diagnostics.filter(entry=>entry.severity!=='info');
  for(const row of rows){
-  const {track:t,index:i,energy:actual,target,previous:prev}=row;
-  const add=(message,kind)=>warnings.push({message,id:String(t.id),kind,severity:'warning'});
-  if(Math.abs(actual-target)>2)add('Track '+(i+1)+': energy '+actual.toFixed(1)+' vs planned '+target.toFixed(1),'energy');
-  if(prev){
-   const jump=Math.abs(t.bpm-prev.bpm),shift=actual-energyGuess(prev),expected=target-desiredEnergy((i-1)/Math.max(1,n-1));
-   if(jump>2.6)add('Tracks '+i+'→'+(i+1)+': '+jump.toFixed(1)+' BPM jump','tempo');
-   if(Math.abs(shift)>1.9)add('Tracks '+i+'→'+(i+1)+': energy '+(shift>0?'+':'')+shift.toFixed(1),'energy');
-   if(expected>.2&&shift<-.7||expected<-.2&&shift>.7)add('Tracks '+i+'→'+(i+1)+': moves against planned energy','energy');
-  }
+  const {track,index,energy,target,previous}=row;
+  const add=(message,kind)=>warnings.push({message,id:String(track.id),kind,severity:'warning'});
+  if(energy!==null&&Math.abs(energy-target)>2)add('Track '+(index+1)+': energy '+energy.toFixed(1)+' vs planned '+target.toFixed(1),'energy');
+  if(!previous)continue;
+  const delta=tempoDelta(previous,track);
+  if(delta!==null&&Math.abs(delta)>2.6)add('Tracks '+index+'→'+(index+1)+': '+Math.abs(delta).toFixed(1)+' BPM jump','tempo');
+  const previousEnergy=rows[index-1].energy;
+  if(energy===null||previousEnergy===null)continue;
+  const shift=energy-previousEnergy,expected=target-rows[index-1].target;
+  if(Math.abs(shift)>1.9)add('Tracks '+index+'→'+(index+1)+': energy '+(shift>0?'+':'')+shift.toFixed(1),'energy');
+  if(expected>.2&&shift<-.7||expected<-.2&&shift>.7)add('Tracks '+index+'→'+(index+1)+': moves against planned energy','energy');
  }
- return {rows,warnings,information,keys:keyEvidence(rows.map(row=>row.keyState)),rated:rows.filter(row=>row.rated).length};
+ return {rows,warnings,information,keys:keyEvidence(rows.map(row=>row.keyState)),
+  rated:rows.filter(row=>row.rated).length};
 }
-function renderMusicalInsights(){
- const el=id=>document.getElementById(id),data=setInsightData(),{rows,warnings:operationWarnings,information,keys,rated}=data;
+function renderMusicalInsights(data=setInsightData()){
+ const el=id=>document.getElementById(id),{rows,warnings:operationWarnings,information,keys,rated}=data;
  const warnings=operationWarnings.filter(entry=>!entry.message.startsWith('Could not include'));
  const keyReviews=rows.filter(row=>row.keyState==='incompatible');
  const total=warnings.length+keyReviews.length;
  const preview=warnings.map(w=>w.message).concat(keyReviews.map(row=>'Tracks '+row.index+'→'+(row.index+1)+': '+row.transition));
- el('flowCheck').innerHTML='<strong>Set progression check: '+(total?total+' potential issue'+(total===1?'':'s'):'No major metadata warnings')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Musical energy is estimated until you rate/audition tracks.</div>'+(total?'<div class="profile-warn">'+preview.slice(0,5).map(escapeHTML).join(' · ')+(total>5?' · …':'')+'</div>':'');
- el('studioInsightSummary').textContent=rows.length?rows.length+' selected tracks · '+rated+' manually rated · '+keyEvidenceLabel(keys,'adjacent'):'Import a library and build a set to see musical insights.';
+ el('flowCheck').innerHTML='<strong>Set progression check: '+(total?total+' potential issue'+(total===1?'':'s'):rows.length?'No major metadata warnings':'No selected tracks')+'</strong><div class="profile-help">Planned profile: '+escapeHTML(profileDescriptions[cfg.profile]||'')+' · '+rated+' manually rated song'+(rated===1?'':'s')+'. Energy uses metadata estimates or your ratings.</div>'+(total?'<div class="profile-warn">'+preview.slice(0,5).map(escapeHTML).join(' · ')+(total>5?' · …':'')+'</div>':'');
+ const tempos=rows.filter(row=>row.bpm!==null).map(row=>row.bpm);
+ const tempoPairs=rows.filter(row=>row.previous&&tempoDelta(row.previous,row.track)!==null).length;
  el('harmonic').textContent=keyEvidenceLabel(keys,'adjacent');
+ el('bpm').textContent=tempos.length?Math.min(...tempos)+'–'+Math.max(...tempos):rows.length?'Unknown BPM':'—';
+ el('studioInsightSummary').textContent=rows.length?rows.length+' selected tracks · '+rated+' manually rated · '+
+  keyEvidenceLabel(keys,'adjacent')+' · BPM on '+tempos.length+'/'+rows.length+' tracks · '+tempoPairs+'/'+(rows.length-1)+' tempo pairs known':
+  'Import a library and build a set to see musical insights.';
  el('studioDurationNote').textContent=plannedDurationNote();
  renderPlanningDetails();
  const byId=new Map(rows.map(row=>[String(row.track.id),row]));
- // Key guidance already appears in the per-track ledger. Surface the same
- // classifications here without adding new progression rules or thresholds.
  const reviewButton=(id,title,focus)=>'<button type="button" class="button" data-insight-track="'+escapeHTML(id)+'" data-insight-focus="'+focus+'" aria-label="Review '+escapeHTML(title)+'">Review track</button>';
  const warningCards=warnings.map(w=>{
   const row=byId.get(w.id);
@@ -57,9 +64,11 @@ function renderMusicalInsights(){
  const keyCards=keyReviews.map(({track,previous,index,transition})=>'<div class="insight-key-warning" data-warning-kind="key"><span>Tracks '+index+'→'+(index+1)+': '+escapeHTML(transition)+'<small>'+escapeHTML(previous.title)+' → '+escapeHTML(track.title)+'</small></span>'+reviewButton(track.id,track.title,'studioSwap')+'</div>');
  el('studioWarnings').innerHTML=warningCards.concat(keyCards).join('')+'<p class="hint" id="insightNoWarnings">'+(rows.length?'No transitions to review in this category.':'Build a set to review its transitions.')+'</p>';
  el('studioInformation').innerHTML=information.length?'<strong>Selection information</strong><ul>'+information.map(note=>'<li data-severity="info">'+escapeHTML(note.message)+'</li>').join('')+'</ul>':'';
- el('studioInsightRows').innerHTML=rows.map(({track:t,index,energy,target,rated,transition,fit})=>{
-  const id=escapeHTML(t.id),lock=selectedLock(t.id);
-  return '<tr><td><strong>#'+(index+1)+' · '+escapeHTML(t.title)+'</strong><small>'+escapeHTML(t.artist||'Artist not provided')+'</small><small>'+escapeHTML(sectionLabel(index,rows.length))+' · '+(lock?.mode==='position'?'Fixed slot':lock?'Kept song':'Replaceable')+'</small></td><td>'+t.bpm+' BPM · '+escapeHTML(camel(t.key)||t.key||'Unknown key')+'<small>'+escapeHTML(transition)+'</small></td><td>'+energy.toFixed(1)+' / '+target.toFixed(1)+'<small>'+(rated?'Your rating':'Metadata estimate')+'</small></td><td>'+(soundProfiles.length?escapeHTML(fit.label||'No metadata match')+'<small>'+Math.round(fit.score*85)+'% uncalibrated metadata score</small>':'No artist guidance selected')+'</td><td><div class="insight-row-actions"><button type="button" class="button" data-insight-track="'+id+'" data-insight-focus="studioRating">Review #'+(index+1)+'</button><button type="button" class="button" data-insight-swap="'+id+'" '+(lock?'disabled title="Unlock this protected track in its editor first"':'')+'>Find replacement</button></div></td></tr>';
+ el('studioInsightRows').innerHTML=rows.map(({track,index,energy,target,rated,transition,keyState,fit})=>{
+  const id=escapeHTML(track.id),lock=selectedLock(track.id);
+  const energyLabel=energy===null?'Unknown':energy.toFixed(1);
+  const source=energy===null?'Energy unknown · missing tempo':rated?'Your rating':'Metadata estimate';
+  return '<tr><td><strong>#'+(index+1)+' · '+escapeHTML(track.title)+'</strong><small>'+escapeHTML(track.artist||'Artist not provided')+'</small><small>'+escapeHTML(sectionLabel(index,rows.length))+' · '+(lock?.mode==='position'?'Fixed slot':lock?'Kept song':'Replaceable')+'</small></td><td data-key-state="'+keyState+'">'+tempoLabel(track)+' · '+escapeHTML(camel(track.key)||'Unknown key')+'<small>'+escapeHTML(transition)+'</small></td><td>'+energyLabel+' / '+target.toFixed(1)+'<small>'+escapeHTML(source)+'</small></td><td>'+(soundProfiles.length?escapeHTML(fit.label||'No metadata match')+'<small>'+Math.round(fit.score*85)+'% uncalibrated metadata score</small>':'No artist guidance selected')+'</td><td><div class="insight-row-actions"><button type="button" class="button" data-insight-track="'+id+'" data-insight-focus="studioRating">Review #'+(index+1)+'</button><button type="button" class="button" data-insight-swap="'+id+'" '+(lock?'disabled title="Unlock this protected track in its editor first"':'')+'>Find replacement</button></div></td></tr>';
  }).join('');
  const names=cfg.preferredArtists.join(', ');
  el('studioArtistInsight').textContent=names?names+' · '+formatArtistInfluence(cfg.influence)+' sound influence · Direct inclusion '+(cfg.featureArtists?'on':'off')+'. '+rows.filter(r=>preferredDirectIds.has(r.track.id)).length+' selected tracks credit a preferred artist. Fit percentages are uncalibrated heuristic scores from genre, tempo, label and artist metadata. Use them as relative guidance only.':'No preferred artists selected. Add artist guidance in Build a Set to see metadata fit.';
@@ -85,13 +94,34 @@ function renderPlanningDetails(){
  byId('planningEnergyNotice').textContent=planningPeakNote();
  byId('studioTimingDefinitions').textContent=planningTimingDefinitions();
 }
+// Split the observed trace at every unavailable observation. A marker makes
+// isolated known observations visible even when no line can be drawn.
+function observedTrace(values,x,y,color,series){
+ const elements=[];
+ let segment=[];
+ function flush(){
+  if(segment.length>1)elements.push('<polyline data-series="'+series+'" points="'+segment.join(' ')+'" stroke="'+color+'" stroke-width="2" fill="none"/>');
+  segment=[];
+ }
+ values.forEach((value,index)=>{
+  if(value===null){flush();return;}
+  const cx=x(index),cy=y(value);
+  segment.push(cx+','+cy);
+  elements.push('<circle data-series="'+series+'" data-slot="'+index+'" cx="'+cx+'" cy="'+cy+'" r="2.7" fill="'+color+'"/>');
+ });
+ flush();
+ return elements.join('');
+}
 function renderBpmJourney(rows){
  const chart=document.getElementById('studioBpmChart');
  if(!rows.length){chart.innerHTML='<text x="20" y="90" fill="currentColor">No selected tracks yet</text>';return;}
- const values=rows.flatMap(r=>[r.track.bpm,r.targetBpm]),lo=Math.floor(Math.min(...values)-1),hi=Math.ceil(Math.max(...values)+1);
+ const actual=rows.map(row=>row.bpm),unknown=actual.filter(value=>value===null).length;
+ const values=rows.map(row=>row.targetBpm).concat(actual.filter(value=>value!==null));
+ const lo=Math.floor(Math.min(...values)-1),hi=Math.ceil(Math.max(...values)+1);
  const y=v=>145-(v-lo)/Math.max(1,hi-lo)*120,x=i=>40+680*i/Math.max(1,rows.length-1);
- const line=key=>rows.map((r,i)=>x(i)+','+y(key(r))).join(' ');
- chart.innerHTML='<title>Target and actual track tempo, '+lo+' to '+hi+' BPM</title><path d="M40 25H720M40 85H720M40 145H720" fill="none" stroke="#353743" stroke-dasharray="4 6"/><polyline points="'+line(r=>r.targetBpm)+'" stroke="#ba9bff" stroke-width="2" fill="none"/><polyline points="'+line(r=>r.track.bpm)+'" stroke="#79e3cc" stroke-width="2" fill="none"/><g fill="currentColor" font-size="11"><text x="3" y="29">'+hi+'</text><text x="3" y="149">'+lo+'</text><text x="40" y="172">Track 1</text><text x="665" y="172">Track '+rows.length+'</text></g>';
+ const targets=rows.map((row,index)=>x(index)+','+y(row.targetBpm)).join(' ');
+ const missing=unknown?' · '+unknown+' track'+(unknown===1?'':'s')+' with unknown BPM (gaps)':'';
+ chart.innerHTML='<title>Target and available track tempo'+missing+'</title><path d="M40 25H720M40 85H720M40 145H720" fill="none" stroke="#353743" stroke-dasharray="4 6"/><polyline points="'+targets+'" stroke="#ba9bff" stroke-width="2" fill="none"/>'+observedTrace(actual,x,y,'#79e3cc','track-tempo')+'<g fill="currentColor" font-size="11"><text x="3" y="29">'+hi+'</text><text x="3" y="149">'+lo+'</text><text x="40" y="172">Track 1</text><text x="665" y="172">Track '+rows.length+'</text></g>';
 }
 function initializeMusicalInsights(){
  const area=document.getElementById('studioInsights');if(!area)return;
