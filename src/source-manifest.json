@@ -82,6 +82,7 @@
     "ui/contextual-editor.js",
     "ui/exclusions.js",
     "ui/playlist-workspace.js",
+    "ui/playlist-fixture-export.js",
     "ui/home-screen.js",
     "ui/saved-projects.js",
     "ui/application-shell.js",
