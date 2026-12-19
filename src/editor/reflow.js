@@ -9,7 +9,7 @@ function renderMoveAssist(){
  if(index<0){box.hidden=true;return;}
  moveAssist.index=index;box.hidden=false;
  const t=playlist[index];
- document.getElementById('moveAnchor').textContent='Fixed at #'+(index+1)+' · '+t.bpm+' BPM · '+(camel(t.key)||'Key unknown');
+ document.getElementById('moveAnchor').textContent='Fixed at #'+(index+1)+' · '+tempoLabel(t)+' · '+(camel(t.key)||'Key unknown');
  document.getElementById('moveAssistDescription').textContent='“'+t.title+'” stays at track #'+(index+1)+'. Replace just the neighboring tracks, or reselect and rearrange the rest of the set to flow into and out of this position.';
  const container=document.getElementById('moveNeighborSuggestions');container.hidden=!moveAssist.show;
  if(!moveAssist.show)return;
@@ -17,7 +17,7 @@ function renderMoveAssist(){
  container.innerHTML=sides.map(({label,slot})=>{
   if(slot<0||slot>=playlist.length)return '<div class="move-neighbor"><h4>'+label+' the moved track</h4><p class="current">'+(slot<0?'Start of the set':'End of the set')+'. No adjacent song on this side.</p></div>';
   const curr=playlist[slot],opts=neighborCandidates(slot);
-  return `<div class="move-neighbor"><h4>${label} the moved track · #${slot+1}</h4><div class="current">Current: <b>${escapeHTML(curr.title)}</b> · ${curr.bpm} BPM · ${escapeHTML(camel(curr.key)||'Unknown key')}</div>${opts.length?opts.map(({track,metric})=>`<div class="move-choice"><div><div class="track-name">${escapeHTML(track.title)}</div><div class="small-note">${escapeHTML(track.artist||'Unknown artist')} · ${escapeHTML(swapReason(track,slot,metric))}</div>${exclusionActions(track,'neighbor')}</div><button type="button" class="button tiny" data-move-swap-slot="${slot}" data-move-swap-id="${escapeHTML(track.id)}">Use</button></div>`).join(''):'<p class="current">No eligible replacements in the current library filters.</p>'}<button type="button" class="button tiny" data-move-browse="${slot}">Browse more alternatives</button></div>`;
+  return `<div class="move-neighbor"><h4>${label} the moved track · #${slot+1}</h4><div class="current">Current: <b>${escapeHTML(curr.title)}</b> · ${tempoLabel(curr)} · ${escapeHTML(camel(curr.key)||'Unknown key')}</div>${opts.length?opts.map(({track,metric})=>`<div class="move-choice"><div><div class="track-name">${escapeHTML(track.title)}</div><div class="small-note">${escapeHTML(track.artist||'Unknown artist')} · ${escapeHTML(swapReason(track,slot,metric))}</div>${exclusionActions(track,'neighbor')}</div><button type="button" class="button tiny" data-move-swap-slot="${slot}" data-move-swap-id="${escapeHTML(track.id)}">Use</button></div>`).join(''):'<p class="current">No eligible replacements in the current library filters.</p>'}<button type="button" class="button tiny" data-move-browse="${slot}">Browse more alternatives</button></div>`;
  }).join('');
 }
 function suggestMoveNeighbors(){if(!moveAssist)return;moveAssist.show=true;renderMoveAssist();document.getElementById('moveAssistNotice').textContent='Suggested changes are optional. Your moved song stays fixed.';}
