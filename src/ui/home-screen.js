@@ -19,6 +19,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
      <button class="button" type="button" data-home-task="homeImportDialog">Import / update XML</button>
      <button class="button" type="button" data-home-task="homeVerifyDialog" id="homeVerify">Verify library</button>
      <button class="button" type="button" id="appBrowseMusic">Browse music</button>
+     <button class="button" type="button" id="openPlaylistWorkspace" aria-haspopup="dialog">Playlist preview</button>
      <button class="button" type="button" id="manageExcludedTracks">Manage Excluded Tracks</button>
     </div>
    </section>
@@ -41,6 +42,7 @@ function initializeHomeScreen(root,goToEditor,openLibrary){
   ['homeBackupsDialog','Saved HTML backups',['portableBackupTools','libraryRestoreTools']]
  ];
  initializeExclusionManagement(root);
+ initializePlaylistWorkspace(root,el('openPlaylistWorkspace'));
  for(const [id,title,nodes] of dialogs){
   root.insertAdjacentHTML('beforeend',`
    <dialog id="${id}" class="editor-dialog home-dialog" aria-labelledby="${id}Title">
