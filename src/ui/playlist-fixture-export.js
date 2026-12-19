@@ -161,7 +161,12 @@ function initializeFixtureExport(root,opener){
  }
  function currentPreview(){
   if(!source)throw Error('Select the exact authorized fixture XML first.');
-  const name=get('fixtureName').value.trim(),format=get('fixtureFormat').value,mode=get('fixtureMode').value;
+  const rawName=get('fixtureName').value,format=get('fixtureFormat').value,mode=get('fixtureMode').value;
+  // The Unicode flag treats a valid surrogate pair as one allowed XML code point.
+  if(format==='xml'&&/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(rawName)){
+   throw Error('Remove the invalid character from the XML playlist name, then verify the preview again.');
+  }
+  const name=rawName.trim();
   if(!name||name.length>80||/[\x00-\x1f\x7f]/.test(name))throw Error('Enter a valid playlist name.');
   const rows=playlistFixtureDecision(readSelection(),source);
   return {rows,name,format,mode,signature:JSON.stringify([source.digest,name,format,mode,

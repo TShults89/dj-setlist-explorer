@@ -94,6 +94,47 @@ test('P02 exact Clean application binds both workflows and supplies only confirm
    reports.push({workflow,format,count:expected.length,ids:expected,sha256:createHash('sha256').update(content).digest('hex')});
   }
  }
+ async function verifyXmlNames(){
+  const name=page.locator('#fixtureName'),download=page.locator('#fixtureDownload');
+  const valid='Synthetic Écho & "mix" 🎵';
+  await page.locator('#fixtureFormat').selectOption('xml');
+  for(const codePoint of [0xFFFF,0xFFFE,0xD800,0xDFFF]){
+   await name.fill(valid);
+   await verify();
+   assert.ok(await download.isEnabled());
+   const previousDownloads=downloads.length;
+   const exactInput=await name.evaluate((input,code)=>{
+    input.value='Synthetic '+String.fromCharCode(code)+' name';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    return input.value.charCodeAt('Synthetic '.length);
+   },codePoint);
+   assert.equal(exactInput,codePoint);
+   assert.ok(await download.isDisabled(),'Editing the name invalidates the previous preview');
+   await verify();
+   assert.match(await status(),/Remove the invalid character.*XML playlist name/);
+   assert.ok(await download.isDisabled(),'The invalid XML name cannot be downloaded');
+   assert.equal(downloads.length,previousDownloads);
+  }
+  await name.fill(valid);
+  await verify();
+  const staleCount=downloads.length;
+  await name.evaluate(input=>{input.value='Synthetic \uFFFF name';});
+  await download.click();
+  assert.match(await status(),/Remove the invalid character.*XML playlist name/);
+  assert.ok(await download.isDisabled());
+  assert.equal(downloads.length,staleCount);
+
+  await name.fill(valid);
+  await verify();
+  const waiting=page.waitForEvent('download');
+  await download.click();
+  const content=await readFile(await (await waiting).path(),'utf8');
+  const exportedName=await page.evaluate(text=>{
+   const doc=new DOMParser().parseFromString(text,'application/xml');
+   return doc.querySelector('parsererror')?null:doc.querySelector('NODE[KeyType]')?.getAttribute('Name');
+  },content);
+  assert.equal(exportedName,valid);
+ }
  await reviewAndDownload('finalized',finalized);
  await verify();
  // A preview cannot survive a change in the underlying working order.
@@ -103,6 +144,7 @@ test('P02 exact Clean application binds both workflows and supplies only confirm
  assert.equal(downloads.length,2);
  await page.evaluate(()=>undoManualEdit());
  assert.equal(await working(),productionBefore);
+ await verifyXmlNames();
  await assign('fixtureSource',xml.toString().replace('/synthetic/','/synthetic/relocated/'));
  await page.waitForFunction(()=>document.getElementById('fixtureStatus').textContent.startsWith('Stale or unauthorized'));
  assert.ok(await page.locator('#fixtureDownload').isDisabled());
@@ -126,10 +168,11 @@ test('P02 exact Clean application binds both workflows and supplies only confirm
   await page.locator('[data-playlist-close]').click();await open();
   await page.locator('#fixtureMode').selectOption('revision');
   await reviewAndDownload('revision-keytype-'+mode,['007','007','0007']);
+  if(mode==='1')await verifyXmlNames();
   await close();await page.locator('#openPlaylistWorkspace').click();
  }
  assert.equal(await working(),productionBefore);
- assert.equal(downloads.length,6);
+ assert.equal(downloads.length,8);
  assert.deepEqual(requests,[]);
- console.log(JSON.stringify({engine,artifactSha256,reports,refusal,independentCapture:true,exactWorkingPayload:true,zeroOutbound:true}));
+ console.log(JSON.stringify({engine,artifactSha256,reports,refusal,xmlNameControls:{routes:['finalized','revision'],invalidCodePoints:['FFFF','FFFE','D800','DFFF'],validUnicodeRoundTrips:2,stalePreviewRefused:true},independentCapture:true,exactWorkingPayload:true,zeroOutbound:true}));
 });
